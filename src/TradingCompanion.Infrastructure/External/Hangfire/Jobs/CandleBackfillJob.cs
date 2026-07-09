@@ -64,7 +64,10 @@ public class CandleBackfillJob
             _backgroundJobClient.Enqueue(() =>
                 BackfillSymbolTimeframeAsync(symbol.Code, symbol.AngelOneToken, symbol.Exchange, symbol.Id, TimeFrame.FiveMinute, 0, 1));
 
-            _logger.LogInformation("CandleBackfillJob: Enqueued 3 backfill tasks for {Symbol}", symbol.Code);
+            _backgroundJobClient.Enqueue(() =>
+                BackfillSymbolTimeframeAsync(symbol.Code, symbol.AngelOneToken, symbol.Exchange, symbol.Id, TimeFrame.OneMinute, 0, 1));
+
+            _logger.LogInformation("CandleBackfillJob: Enqueued 4 backfill tasks for {Symbol}", symbol.Code);
         }
     }
 

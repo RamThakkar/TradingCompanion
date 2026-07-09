@@ -207,7 +207,7 @@ public class AngelOneWebSocketService : BackgroundService
 
                 if (result.MessageType == WebSocketMessageType.Binary && result.Count > 0)
                 {
-                    await ProcessBinaryTickAsync(buffer.AsSpan(0, result.Count));
+                    await ProcessBinaryTickAsync(buffer, result.Count);
                 }
                 else if (result.MessageType == WebSocketMessageType.Text)
                 {
@@ -241,28 +241,27 @@ public class AngelOneWebSocketService : BackgroundService
     /// 
     /// For LTP mode (mode=1): only first 51 bytes.
     /// </summary>
-    private async Task ProcessBinaryTickAsync(ReadOnlySpan<byte> data)
+    private async Task ProcessBinaryTickAsync(byte[] data, int length)
     {
         try
         {
-            if (data.Length < 51) return; // Minimum LTP packet size
+            if (length < 51) return; // Minimum LTP packet size
 
             // Parse token (bytes 2-26, null-terminated string)
-            var tokenBytes = data.Slice(2, 25);
-            var token = ParseToken(tokenBytes);
+            var token = ParseToken(data, 2, 25);
 
             if (string.IsNullOrEmpty(token) || !_tokenToSymbol.TryGetValue(token, out var symbol))
                 return;
 
             // Parse last traded price (bytes 43-50, int64 in paise)
-            var ltpPaise = BinaryPrimitives.ReadInt64LittleEndian(data.Slice(43, 8));
+            var ltpPaise = BinaryPrimitives.ReadInt64LittleEndian(data.AsSpan(43, 8));
             var ltp = ltpPaise / 100m; // Convert paise to rupees
 
             // Parse volume if available (Quote mode, byte 59+)
             decimal volume = 0;
-            if (data.Length >= 63)
+            if (length >= 63)
             {
-                volume = BinaryPrimitives.ReadInt32LittleEndian(data.Slice(59, 4));
+                volume = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(59, 4));
             }
 
             var now = DateTime.Now; // IST
@@ -296,12 +295,18 @@ public class AngelOneWebSocketService : BackgroundService
         }
     }
 
-    private static string ParseToken(ReadOnlySpan<byte> data)
+    private static string ParseToken(byte[] data, int offset, int length)
     {
         // Find null terminator
-        var len = data.IndexOf((byte)0);
-        if (len <= 0) len = data.Length;
-        return Encoding.ASCII.GetString(data.Slice(0, len)).Trim();
+        var end = offset + length;
+        var len = 0;
+        for (var i = offset; i < end; i++)
+        {
+            if (data[i] == 0) break;
+            len++;
+        }
+        if (len == 0) return string.Empty;
+        return Encoding.ASCII.GetString(data, offset, len).Trim();
     }
 
     /// <summary>

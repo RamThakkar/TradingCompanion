@@ -11,7 +11,6 @@ namespace TradingCompanion.Infrastructure.Data.Repositories;
 /// </summary>
 public class RegimeRepository : GenericRepository<RegimeLog>, IRegimeRepository
 {
-    // ✅ REMOVED: private readonly ApplicationDbContext _context;
 
     public RegimeRepository(ApplicationDbContext context) : base(context)
     {

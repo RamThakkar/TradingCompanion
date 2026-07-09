@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using TradingCompanion.Core.Backtesting;
 using TradingCompanion.Core.Engine;
 using TradingCompanion.Core.Setups;
 using TradingCompanion.Core.Setups.MorningScalps;
@@ -32,6 +33,12 @@ public static class CoreServiceCollectionExtensions
 
         // Register Signal Engine
         services.AddScoped<ISignalEngine, SignalEngine>();
+
+        // Register Backtest Engine
+        services.AddScoped<Backtesting.BacktestEngine>();
+
+        // Register Performance Service
+        services.AddScoped<IPerformanceService, PerformanceService>();
 
         // ===== REGISTER ALL SETUPS =====
         // Morning Scalps

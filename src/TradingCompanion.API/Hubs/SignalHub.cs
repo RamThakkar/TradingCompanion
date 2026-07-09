@@ -1,127 +1,202 @@
 using Microsoft.AspNetCore.SignalR;
-using System.Threading.Tasks;
+using TradingCompanion.Domain.Interfaces.Services;
 
-namespace TradingCompanion.API.Hubs
+namespace TradingCompanion.API.Hubs;
+
+/// <summary>
+/// SignalR Hub for real-time communication between server and dashboard.
+/// On connect: sends cached signals, price, and context for all symbols so the
+/// dashboard is immediately populated even after a page refresh.
+/// </summary>
+public class SignalHub : Hub
 {
-    /// <summary>
-    /// SignalR Hub for real-time communication between server and dashboard
-    /// </summary>
-    public class SignalHub : Hub
+    private readonly ILogger<SignalHub> _logger;
+    private readonly IRedisCacheService _cacheService;
+
+    private static readonly string[] AllSymbols = { "NIFTY", "BANKNIFTY", "SENSEX" };
+
+    public SignalHub(
+        ILogger<SignalHub> logger,
+        IRedisCacheService cacheService)
     {
-        private readonly ILogger<SignalHub> _logger;
+        _logger = logger;
+        _cacheService = cacheService;
+    }
 
-        public SignalHub(ILogger<SignalHub> logger)
+    /// <summary>
+    /// Client subscribes to a symbol group for live updates.
+    /// </summary>
+    public async Task SubscribeToSymbol(string symbol)
+    {
+        await Groups.AddToGroupAsync(Context.ConnectionId, symbol.ToUpper());
+
+        await Clients.Caller.SendAsync("SubscriptionConfirmed", new
         {
-            _logger = logger;
-        }
+            Symbol = symbol.ToUpper(),
+            Message = $"Subscribed to {symbol} signals"
+        });
+    }
 
-        /// <summary>
-        /// Client subscribes to receive signals for a specific symbol
-        /// </summary>
-        public async Task SubscribeToSymbol(string symbol)
+    /// <summary>
+    /// Client unsubscribes from a symbol group.
+    /// </summary>
+    public async Task UnsubscribeFromSymbol(string symbol)
+    {
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, symbol.ToUpper());
+    }
+
+    /// <summary>
+    /// Called on page load/refresh. Sends ALL cached data for ALL symbols
+    /// so the dashboard populates immediately without waiting for live ticks.
+    /// </summary>
+    public async Task GetRecentSignals()
+    {
+        try
         {
-            // Add client to a group based on symbol
-            await Groups.AddToGroupAsync(Context.ConnectionId, symbol);
-            _logger.LogInformation($"Client {Context.ConnectionId} subscribed to {symbol}");
-
-            // Send a confirmation back
-            await Clients.Caller.SendAsync("SubscriptionConfirmed", new
+            foreach (var symbol in AllSymbols)
             {
-                Symbol = symbol,
-                Message = $"Subscribed to {symbol} signals"
-            });
-        }
+                // Send cached signals
+                var signals = await _cacheService.GetSignalsAsync(symbol);
+                if (signals.Any())
+                {
+                    await Clients.Caller.SendAsync("ReceiveSignals", signals.Select(s => new
+                    {
+                        Symbol = symbol,
+                        s.Setup,
+                        s.SignalType,
+                        s.EntryPrice,
+                        s.StopLoss,
+                        s.Target1,
+                        s.Target2,
+                        s.RiskReward,
+                        s.ConfidenceScore,
+                        s.ProbabilityScore,
+                        s.Reason,
+                        s.IsRecommended,
+                        s.Rank,
+                        SetupName = s.Setup.ToString(),
+                        GeneratedAt = DateTime.UtcNow
+                    }));
+                }
 
-        /// <summary>
-        /// Client unsubscribes from a symbol
-        /// </summary>
-        public async Task UnsubscribeFromSymbol(string symbol)
-        {
-            await Groups.RemoveFromGroupAsync(Context.ConnectionId, symbol);
-            _logger.LogInformation($"Client {Context.ConnectionId} unsubscribed from {symbol}");
-        }
+                // Send cached price
+                var price = await _cacheService.GetAsync<decimal?>($"price:{symbol}");
+                if (price != null && price > 0)
+                {
+                    await Clients.Caller.SendAsync("TickUpdate", new
+                    {
+                        Symbol = symbol,
+                        Price = price,
+                        Timestamp = DateTime.UtcNow
+                    });
+                }
 
-        /// <summary>
-        /// Broadcast a new signal to all clients subscribed to that symbol
-        /// </summary>
-        public async Task BroadcastSignal(string symbol, object signal)
-        {
-            await Clients.Group(symbol).SendAsync("NewSignal", signal);
-        }
-
-        /// <summary>
-        /// Broadcast tick update to all clients
-        /// </summary>
-        public async Task BroadcastTick(object tick)
-        {
-            await Clients.All.SendAsync("TickUpdate", tick);
-        }
-
-        /// <summary>
-        /// Broadcast market context to all clients
-        /// </summary>
-        public async Task BroadcastMarketContext(object context)
-        {
-            await Clients.All.SendAsync("MarketContext", context);
-        }
-
-        /// <summary>
-        /// Broadcast active setups to all clients
-        /// </summary>
-        public async Task BroadcastSetups(object setups)
-        {
-            await Clients.All.SendAsync("SetupsUpdate", setups);
-        }
-
-        // ✅ ===== NEW: Broadcast Signal to Specific Symbol Group =====
-        public async Task BroadcastSignalToGroup(string symbol, object signal)
-        {
-            await Clients.Group(symbol).SendAsync("NewSignal", signal);
-        }
-
-        // ✅ ===== NEW: Broadcast Tick to Specific Symbol Group =====
-        public async Task BroadcastTickToGroup(string symbol, object tick)
-        {
-            await Clients.Group(symbol).SendAsync("TickUpdate", tick);
-        }
-
-        // ✅ ===== NEW: Broadcast Trade Update =====
-        public async Task BroadcastTradeUpdate(object trade)
-        {
-            await Clients.All.SendAsync("TradeUpdate", trade);
-        }
-
-        /// <summary>
-        /// Called when a client connects
-        /// </summary>
-        public override async Task OnConnectedAsync()
-        {
-            _logger.LogInformation($"Client connected: {Context.ConnectionId}");
-            await base.OnConnectedAsync();
-        }
-
-        /// <summary>
-        /// Called when a client disconnects
-        /// </summary>
-        public override async Task OnDisconnectedAsync(Exception? exception)
-        {
-            if (exception != null)
-            {
-                _logger.LogError(exception, $"Client disconnected with error: {Context.ConnectionId}");
+                // Send cached market context
+                var context = await _cacheService.GetMarketContextAsync(symbol);
+                if (context != null)
+                {
+                    await Clients.Caller.SendAsync("MarketContext", new
+                    {
+                        Symbol = symbol,
+                        Regime = context.Regime.ToString(),
+                        context.VIX,
+                        context.ADX,
+                        context.ATR,
+                        context.IsExpiryDay,
+                        context.TradesToday
+                    });
+                }
             }
-            else
-            {
-                _logger.LogInformation($"Client disconnected: {Context.ConnectionId}");
-            }
-            await base.OnDisconnectedAsync(exception);
         }
-
-        /// <summary>
-        /// Ping to check connection health
-        /// </summary>
-        public async Task Ping()
+        catch (Exception ex)
         {
-            await Clients.Caller.SendAsync("Pong", DateTime.UtcNow);
+            _logger.LogError(ex, "Error sending cached data to client {ConnectionId}", Context.ConnectionId);
         }
+    }
+
+    /// <summary>
+    /// Called on tab switch. Sends cached data for a specific symbol.
+    /// </summary>
+    public async Task GetSignalsForSymbol(string symbol)
+    {
+        try
+        {
+            var sym = symbol.ToUpper();
+
+            var signals = await _cacheService.GetSignalsAsync(sym);
+            if (signals.Any())
+            {
+                await Clients.Caller.SendAsync("ReceiveSignals", signals.Select(s => new
+                {
+                    Symbol = sym,
+                    s.Setup,
+                    s.SignalType,
+                    s.EntryPrice,
+                    s.StopLoss,
+                    s.Target1,
+                    s.Target2,
+                    s.RiskReward,
+                    s.ConfidenceScore,
+                    s.ProbabilityScore,
+                    s.Reason,
+                    s.IsRecommended,
+                    s.Rank,
+                    SetupName = s.Setup.ToString(),
+                    GeneratedAt = DateTime.UtcNow
+                }));
+            }
+
+            var price2 = await _cacheService.GetAsync<decimal?>($"price:{sym}");
+            if (price2 != null && price2 > 0)
+            {
+                await Clients.Caller.SendAsync("TickUpdate", new
+                {
+                    Symbol = sym,
+                    Price = price2,
+                    Timestamp = DateTime.UtcNow
+                });
+            }
+
+            var context2 = await _cacheService.GetMarketContextAsync(sym);
+            if (context2 != null)
+            {
+                await Clients.Caller.SendAsync("MarketContext", new
+                {
+                    Symbol = sym,
+                    Regime = context2.Regime.ToString(),
+                    context2.VIX,
+                    context2.ADX,
+                    context2.ATR,
+                    context2.IsExpiryDay,
+                    context2.TradesToday
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting data for {Symbol}", symbol);
+        }
+    }
+
+    /// <summary>Ping/pong for connection health check.</summary>
+    public async Task Ping()
+    {
+        await Clients.Caller.SendAsync("Pong", DateTime.UtcNow);
+    }
+
+    public override async Task OnConnectedAsync()
+    {
+        _logger.LogInformation("Client connected: {ConnectionId}", Context.ConnectionId);
+        await base.OnConnectedAsync();
+    }
+
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        if (exception != null)
+            _logger.LogError(exception, "Client disconnected with error: {ConnectionId}", Context.ConnectionId);
+        else
+            _logger.LogInformation("Client disconnected: {ConnectionId}", Context.ConnectionId);
+
+        await base.OnDisconnectedAsync(exception);
     }
 }

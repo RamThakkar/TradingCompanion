@@ -45,7 +45,7 @@ public class Setup12_ExpiryPin : SetupBase
     {
         if (!context.IsMonthlyExpiry) return Task.FromResult<SignalEvaluation?>(null);
         if (candles.Count < 2) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsTimeMatch()) return Task.FromResult<SignalEvaluation?>(null);
+        if (!IsTimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
         if (!IsRegimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
         if (!IsDayMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
 
@@ -67,9 +67,8 @@ public class Setup12_ExpiryPin : SetupBase
         var support = _weeklySupport.First(s => Math.Abs(currentCandle.Low - s) < 30);
 
         var entry = Math.Round(currentCandle.Close, 2);
-        var sl = Math.Round(support - 15, 2);
-        var t1 = Math.Round(entry + 50, 2);
-        var t2 = Math.Round(entry + 100, 2);
+        var sl = Math.Round(entry - 40, 2);
+        var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
 
         return Task.FromResult<SignalEvaluation?>(CreateSignal(
             SignalType.BuyCall,

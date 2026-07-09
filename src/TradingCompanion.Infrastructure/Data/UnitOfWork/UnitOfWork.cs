@@ -7,27 +7,37 @@ using TradingCompanion.Infrastructure.Data.Repositories;
 
 namespace TradingCompanion.Infrastructure.Data.UnitOfWork;
 
-public class UnitOfWork : IUnitOfWork
+/// <summary>
+/// Unit of Work implementation — wraps the EF Core DbContext and provides
+/// repository access with shared change tracking and transaction support.
+/// Registered as Scoped (one per request/job).
+/// </summary>
+public sealed class UnitOfWork : IUnitOfWork
 {
     private readonly ApplicationDbContext _context;
-    private readonly Dictionary<Type, object> _repositories = new();
+    private readonly Dictionary<Type, object> _genericRepositories = new();
     private IDbContextTransaction? _transaction;
     private bool _disposed;
 
     public UnitOfWork(ApplicationDbContext context)
     {
-        _context = context;
+        _context = context ?? throw new ArgumentNullException(nameof(context));
     }
+
+    // ===== GENERIC REPOSITORY =====
 
     public IRepository<T> Repository<T>() where T : class
     {
         var type = typeof(T);
-        if (!_repositories.ContainsKey(type))
+        if (!_genericRepositories.TryGetValue(type, out var repo))
         {
-            _repositories[type] = new GenericRepository<T>(_context);
+            repo = new GenericRepository<T>(_context);
+            _genericRepositories[type] = repo;
         }
-        return (IRepository<T>)_repositories[type];
+        return (IRepository<T>)repo;
     }
+
+    // ===== TYPED REPOSITORIES (lazy-initialized) =====
 
     private ICandleRepository? _candleRepository;
     public ICandleRepository CandleRepository =>
@@ -57,58 +67,61 @@ public class UnitOfWork : IUnitOfWork
     public IPerformanceRepository PerformanceRepository =>
         _performanceRepository ??= new PerformanceRepository(_context);
 
-    // ✅ ADD THIS - SymbolRepository
     private ISymbolRepository? _symbolRepository;
     public ISymbolRepository SymbolRepository =>
         _symbolRepository ??= new SymbolRepository(_context);
 
-    // ===== TRANSACTIONS =====
+    // ===== PERSISTENCE =====
+
     public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         => await _context.SaveChangesAsync(cancellationToken);
 
+    // ===== TRANSACTIONS =====
+
     public async Task BeginTransactionAsync(CancellationToken cancellationToken = default)
     {
+        if (_transaction != null)
+            throw new InvalidOperationException("A transaction is already active. Commit or rollback before starting a new one.");
+
         _transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
     }
 
     public async Task CommitTransactionAsync(CancellationToken cancellationToken = default)
     {
-        if (_transaction != null)
-        {
-            await _transaction.CommitAsync(cancellationToken);
-            await _transaction.DisposeAsync();
-            _transaction = null;
-        }
+        if (_transaction == null)
+            throw new InvalidOperationException("No active transaction to commit.");
+
+        await _transaction.CommitAsync(cancellationToken);
+        await _transaction.DisposeAsync();
+        _transaction = null;
     }
 
     public async Task RollbackTransactionAsync(CancellationToken cancellationToken = default)
     {
-        if (_transaction != null)
-        {
-            await _transaction.RollbackAsync(cancellationToken);
-            await _transaction.DisposeAsync();
-            _transaction = null;
-        }
+        if (_transaction == null) return; // Safe to call even without active transaction
+
+        await _transaction.RollbackAsync(cancellationToken);
+        await _transaction.DisposeAsync();
+        _transaction = null;
     }
 
     public bool HasActiveTransaction => _transaction != null;
 
+    // ===== DISPOSAL =====
+
     public void Dispose()
     {
-        Dispose(true);
-        GC.SuppressFinalize(this);
+        if (_disposed) return;
+        _transaction?.Dispose();
+        _context.Dispose();
+        _disposed = true;
     }
 
-    protected virtual void Dispose(bool disposing)
+    public async ValueTask DisposeAsync()
     {
-        if (!_disposed)
-        {
-            if (disposing)
-            {
-                _transaction?.Dispose();
-                _context.Dispose();
-            }
-            _disposed = true;
-        }
+        if (_disposed) return;
+        if (_transaction != null) await _transaction.DisposeAsync();
+        await _context.DisposeAsync();
+        _disposed = true;
     }
 }

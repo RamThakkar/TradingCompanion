@@ -1,4 +1,6 @@
+using AutoMapper;
 using Microsoft.AspNetCore.Mvc;
+using TradingCompanion.Application.DTOs;
 using TradingCompanion.Domain.Enums;
 using TradingCompanion.Domain.Interfaces;
 using TradingCompanion.Domain.Interfaces.Services;
@@ -6,102 +8,56 @@ using TradingCompanion.Domain.Interfaces.Services;
 namespace TradingCompanion.API.Controllers;
 
 /// <summary>
-/// Controller for market data
+/// Controller for market data (candles, daily data, VIX, context).
 /// </summary>
 [Route("api/[controller]")]
 public class DataController : BaseApiController
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IRedisCacheService _cacheService;
-    private readonly ILogger<DataController> _logger;
+    private readonly IMapper _mapper;
 
-    public DataController(
-        IUnitOfWork unitOfWork,
-        IRedisCacheService cacheService,
-        ILogger<DataController> logger)
+    public DataController(IUnitOfWork unitOfWork, IRedisCacheService cacheService, IMapper mapper)
     {
         _unitOfWork = unitOfWork;
         _cacheService = cacheService;
-        _logger = logger;
+        _mapper = mapper;
     }
 
-    /// <summary>
-    /// Get candles for a symbol
-    /// </summary>
+    /// <summary>Get latest candles for a symbol.</summary>
     [HttpGet("candles/{symbol}")]
     public async Task<IActionResult> GetCandles(
         string symbol,
         [FromQuery] string timeframe = "FifteenMinute",
         [FromQuery] int count = 50)
     {
-        try
-        {
-            var timeFrame = Enum.Parse<TimeFrame>(timeframe);
-            var candles = await _unitOfWork.CandleRepository.GetLatestCandlesAsync(
-                symbol.ToUpper(), timeFrame, count);
-
-            return OkResult(candles);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error getting candles for {Symbol}", symbol);
-            return ErrorResult($"Error retrieving candles: {ex.Message}");
-        }
+        var tf = Enum.Parse<TimeFrame>(timeframe);
+        var candles = await _unitOfWork.CandleRepository.GetLatestCandlesAsync(symbol.ToUpper(), tf, count);
+        return Ok(_mapper.Map<List<CandleDto>>(candles));
     }
 
-    /// <summary>
-    /// Get daily data for a symbol
-    /// </summary>
+    /// <summary>Get latest daily technical data for a symbol.</summary>
     [HttpGet("daily/{symbol}")]
     public async Task<IActionResult> GetDailyData(string symbol)
     {
-        try
-        {
-            var dailyData = await _unitOfWork.DailyDataRepository.GetLatestAsync(symbol.ToUpper());
-            return OkResult(dailyData);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error getting daily data for {Symbol}", symbol);
-            return ErrorResult($"Error retrieving daily data: {ex.Message}");
-        }
+        var dailyData = await _unitOfWork.DailyDataRepository.GetLatestAsync(symbol.ToUpper());
+        return Ok(_mapper.Map<DailyDataDto?>(dailyData));
     }
 
-    /// <summary>
-    /// Get India VIX data
-    /// </summary>
+    /// <summary>Get India VIX data for a date range.</summary>
     [HttpGet("vix")]
-    public async Task<IActionResult> GetVIX([FromQuery] int count = 30)
+    public async Task<IActionResult> GetVIX([FromQuery] int days = 30)
     {
-        try
-        {
-            var vixData = await _unitOfWork.VIXRepository.GetRangeAsync(
-                DateTime.UtcNow.AddDays(-count), DateTime.UtcNow);
-
-            return OkResult(vixData);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error getting VIX data");
-            return ErrorResult($"Error retrieving VIX data: {ex.Message}");
-        }
+        var vixData = await _unitOfWork.VIXRepository.GetRangeAsync(
+            DateTime.UtcNow.AddDays(-days), DateTime.UtcNow);
+        return Ok(vixData);
     }
 
-    /// <summary>
-    /// Get current market context for a symbol
-    /// </summary>
+    /// <summary>Get current market context (regime, indicators, expiry status).</summary>
     [HttpGet("context/{symbol}")]
     public async Task<IActionResult> GetMarketContext(string symbol)
     {
-        try
-        {
-            var context = await _cacheService.GetMarketContextAsync(symbol.ToUpper());
-            return OkResult(context);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error getting market context for {Symbol}", symbol);
-            return ErrorResult($"Error retrieving market context: {ex.Message}");
-        }
+        var context = await _cacheService.GetMarketContextAsync(symbol.ToUpper());
+        return Ok(context);
     }
 }

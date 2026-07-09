@@ -30,7 +30,7 @@ public class Setup2_GapFillScalp : SetupBase
     {
     }
 
-    // ✅ FIXED: Removed 'async' and added 'Task.FromResult'
+
     public override Task<SignalEvaluation?> EvaluateAsync(
         string symbolCode,
         IReadOnlyList<Candle> candles,
@@ -38,7 +38,7 @@ public class Setup2_GapFillScalp : SetupBase
         MarketContext context)
     {
         if (candles.Count < 2) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsTimeMatch()) return Task.FromResult<SignalEvaluation?>(null);
+        if (!IsTimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
         if (!IsRegimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
         if (!IsDayMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
 
@@ -57,15 +57,15 @@ public class Setup2_GapFillScalp : SetupBase
         if (gap < 0 && currentCandle.IsBullish && IsStrongCandle(currentCandle))
         {
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(entry - 10, 2);
-            var t1 = Math.Round(dailyData.PDC, 2);
+            var sl = Math.Round(entry - 30, 2);
+            var (t1, t2) = CalculateTargets(entry, sl, minT1: 30, minT2: 60);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyCall,
                 entry,
                 sl,
                 t1,
-                t1,
+                t2,
                 $"Gap Fill Scalp: Gap down of {Math.Abs(gap):F2} pts. Targeting PDC at {dailyData.PDC}",
                 5m));
         }
@@ -74,15 +74,15 @@ public class Setup2_GapFillScalp : SetupBase
         if (gap > 0 && currentCandle.IsBearish && IsStrongCandle(currentCandle))
         {
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(entry + 10, 2);
-            var t1 = Math.Round(dailyData.PDC, 2);
+            var sl = Math.Round(entry + 30, 2);
+            var (t1, t2) = CalculateTargets(entry, sl, minT1: 30, minT2: 60);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyPut,
                 entry,
                 sl,
                 t1,
-                t1,
+                t2,
                 $"Gap Fill Scalp: Gap up of {Math.Abs(gap):F2} pts. Targeting PDC at {dailyData.PDC}",
                 5m));
         }

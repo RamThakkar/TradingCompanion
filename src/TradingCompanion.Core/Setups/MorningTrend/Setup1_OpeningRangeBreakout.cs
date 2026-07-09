@@ -30,7 +30,7 @@ public class Setup1_OpeningRangeBreakout : SetupBase
     {
     }
 
-    // ✅ FIXED: Removed 'async' and added 'Task.FromResult'
+
     public override Task<SignalEvaluation?> EvaluateAsync(
         string symbolCode,
         IReadOnlyList<Candle> candles,
@@ -41,7 +41,7 @@ public class Setup1_OpeningRangeBreakout : SetupBase
         if (candles.Count < 2) return Task.FromResult<SignalEvaluation?>(null);
 
         // Check time window
-        if (!IsTimeMatch()) return Task.FromResult<SignalEvaluation?>(null);
+        if (!IsTimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
         if (!IsRegimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
         if (!IsDayMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
 
@@ -60,8 +60,8 @@ public class Setup1_OpeningRangeBreakout : SetupBase
         if (currentCandle.Close > openingHigh && IsStrongCandle(currentCandle))
         {
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(entry - 8, 2);
-            var (t1, t2) = CalculateTargets(entry, sl, 1.5m);
+            var sl = Math.Round(entry - 30, 2);
+            var (t1, t2) = CalculateTargets(entry, sl, minT1: 30, minT2: 60);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyCall,
@@ -77,8 +77,8 @@ public class Setup1_OpeningRangeBreakout : SetupBase
         if (currentCandle.Close < openingLow && IsStrongCandle(currentCandle))
         {
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(entry + 8, 2);
-            var (t1, t2) = CalculateTargets(entry, sl, 1.5m);
+            var sl = Math.Round(entry + 30, 2);
+            var (t1, t2) = CalculateTargets(entry, sl, minT1: 30, minT2: 60);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyPut,

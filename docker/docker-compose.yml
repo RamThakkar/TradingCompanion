@@ -1,68 +1,88 @@
-version: '3.8'
+# ============================================================
+# TradingCompanion - Docker Compose
+# Services: SQL Server, Redis, API
+# Usage: docker-compose up -d
+# ============================================================
 
 services:
+
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
-    container_name: trading-sqlserver
+    container_name: tc-sqlserver
     environment:
-      SA_PASSWORD: "Trading@2024#Strong"
       ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${SA_PASSWORD:-Trading@2024#Strong}"
     ports:
       - "1433:1433"
     volumes:
       - sqlserver_data:/var/opt/mssql
     networks:
-      - trading-network
+      - tc-network
+    restart: unless-stopped
+    healthcheck:
+      test: /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -Q "SELECT 1" -C || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   redis:
-    image: redis:7.0-alpine
-    container_name: trading-redis
+    image: redis:7-alpine
+    container_name: tc-redis
     ports:
       - "6379:6379"
     volumes:
       - redis_data:/data
     networks:
-      - trading-network
+      - tc-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
 
   api:
     build:
-      context: .
+      context: ..
       dockerfile: docker/Dockerfile
-    container_name: trading-api
+    container_name: tc-api
     environment:
-      - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=TradingCompanion;User=sa;Password=Trading@2024#Strong;TrustServerCertificate=True
-      - Redis__ConnectionString=redis:6379
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: "http://+:8080"
+      ConnectionStrings__DefaultConnection: "Server=sqlserver;Database=TradingCompanion;User=sa;Password=${SA_PASSWORD:-Trading@2024#Strong};TrustServerCertificate=True"
+      Redis__ConnectionString: "redis:6379,abortConnect=false"
+      AngelOne__ClientCode: "${ANGELONE_CLIENT_CODE}"
+      AngelOne__ClientPIN: "${ANGELONE_CLIENT_PIN}"
+      AngelOne__TOTPSecret: "${ANGELONE_TOTP_SECRET}"
+      AngelOne__APIKey: "${ANGELONE_API_KEY}"
     ports:
-      - "5000:80"
-      - "5001:443"
+      - "5000:8080"
     depends_on:
-      - sqlserver
-      - redis
+      sqlserver:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     networks:
-      - trading-network
+      - tc-network
+    restart: unless-stopped
     volumes:
-      - ./logs:/app/logs
-
-  hangfire:
-    image: trading-api
-    container_name: trading-hangfire
-    command: ["dotnet", "TradingCompanion.API.dll", "--hangfire"]
-    environment:
-      - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=TradingCompanion;User=sa;Password=Trading@2024#Strong;TrustServerCertificate=True
-    ports:
-      - "6000:80"
-    depends_on:
-      - sqlserver
-      - redis
-    networks:
-      - trading-network
+      - app_logs:/app/logs
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
 
 volumes:
   sqlserver_data:
+    driver: local
   redis_data:
+    driver: local
+  app_logs:
+    driver: local
 
 networks:
-  trading-network:
+  tc-network:
     driver: bridge

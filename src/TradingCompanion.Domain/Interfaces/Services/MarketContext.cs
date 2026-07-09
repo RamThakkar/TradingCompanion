@@ -9,6 +9,7 @@ public class MarketContext
 {
     public string? Symbol { get; set; }
     public DayOfWeek CurrentDay { get; set; }
+    public TimeSpan CurrentTime { get; set; }
     public bool IsExpiryDay { get; set; }
     public bool IsMonthlyExpiry { get; set; }
     public bool IsQuarterlyExpiry { get; set; }

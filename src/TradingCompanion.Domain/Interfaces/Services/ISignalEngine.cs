@@ -1,4 +1,5 @@
 using TradingCompanion.Domain.Entities;
+using TradingCompanion.Domain.Models;
 using TradingCompanion.Domain.Enums;
 
 namespace TradingCompanion.Domain.Interfaces.Services;

@@ -100,9 +100,8 @@ public class Setup7_TrendDayBreakout : SetupBase
         if (isHHHL)
         {
             var entry = Math.Round(first4[3].Close, 2);
-            var sl = Math.Round(first4[0].Low - 15, 2);
-            var t1 = Math.Round(entry + range * 1.5m, 2);
-            var t2 = Math.Round(entry + range * 2.5m, 2);
+            var sl = Math.Round(entry - 40, 2);
+            var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyCall,
@@ -118,9 +117,8 @@ public class Setup7_TrendDayBreakout : SetupBase
         if (isLHLL)
         {
             var entry = Math.Round(first4[3].Close, 2);
-            var sl = Math.Round(first4[0].High + 15, 2);
-            var t1 = Math.Round(entry - range * 1.5m, 2);
-            var t2 = Math.Round(entry - range * 2.5m, 2);
+            var sl = Math.Round(entry + 40, 2);
+            var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyPut,

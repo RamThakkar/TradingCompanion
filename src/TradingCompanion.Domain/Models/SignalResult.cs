@@ -1,9 +1,10 @@
 using TradingCompanion.Domain.Enums;
 
-namespace TradingCompanion.Domain.Entities;
+namespace TradingCompanion.Domain.Models;
 
 /// <summary>
-/// Signal result for broadcasting to clients
+/// Signal result DTO for broadcasting to clients via SignalR.
+/// This is NOT a database entity — it's a transient model used for real-time communication.
 /// </summary>
 public class SignalResult
 {

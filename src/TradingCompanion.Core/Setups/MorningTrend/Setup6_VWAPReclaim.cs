@@ -36,7 +36,7 @@ public class Setup6_VWAPReclaim : SetupBase
     {
     }
 
-    // ✅ FIXED: Removed 'async' and added 'Task.FromResult'
+
     public override Task<SignalEvaluation?> EvaluateAsync(
         string symbolCode,
         IReadOnlyList<Candle> candles,
@@ -44,7 +44,7 @@ public class Setup6_VWAPReclaim : SetupBase
         MarketContext context)
     {
         if (candles.Count < 3) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsTimeMatch()) return Task.FromResult<SignalEvaluation?>(null);
+        if (!IsTimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
         if (!IsRegimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
         if (!IsDayMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
 
@@ -74,9 +74,8 @@ public class Setup6_VWAPReclaim : SetupBase
         if (IsRejectionCandle(breakCandle)) return Task.FromResult<SignalEvaluation?>(null);
 
         var entry = Math.Round(breakCandle.Close, 2);
-        var sl = Math.Round(dailyData.PDO - 15, 2);
-        var t1 = Math.Round(entry + 40, 2);
-        var t2 = Math.Round(entry + 60, 2);
+        var sl = Math.Round(entry - 30, 2);
+        var (t1, t2) = CalculateTargets(entry, sl, minT1: 30, minT2: 60);
 
         return Task.FromResult<SignalEvaluation?>(CreateSignal(
             SignalType.BuyCall,

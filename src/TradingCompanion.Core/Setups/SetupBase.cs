@@ -83,13 +83,14 @@ public abstract class SetupBase
     }
 
     /// <summary>
-    /// Check if current time is within the setup's time window
+    /// Check if current time is within the setup's time window.
+    /// Uses MarketContext.CurrentTime (works correctly in both live and backtest).
     /// </summary>
-    protected bool IsTimeMatch()
+    protected bool IsTimeMatch(MarketContext context)
     {
-        var now = DateTime.Now.TimeOfDay;
+        var time = context.CurrentTime;
         var (start, end) = TimeWindow;
-        return now >= start && now <= end;
+        return time >= start && time <= end;
     }
 
     /// <summary>
@@ -145,16 +146,43 @@ public abstract class SetupBase
     /// </summary>
     protected decimal CalculateATRStopLoss(decimal price, Candle latest, int multiplier = 1)
     {
-        var atr = latest.Range; // Simplified: use candle range
+        var atr = latest.Range;
         return Math.Round(price - (atr * multiplier), 2);
     }
 
     /// <summary>
-    /// Calculate targets based on ATR
+    /// Calculate targets with a minimum floor.
+    /// Target = MAX(calculated value, minimum floor)
+    /// 
+    /// This way:
+    /// - On volatile days: targets are bigger (calculated wins)
+    /// - On quiet days: targets hit the floor (minimum guaranteed R:R)
+    /// 
+    /// Usage:
+    ///   var (t1, t2) = CalculateTargets(entry, sl, minT1: 30, minT2: 60);  // Scalp
+    ///   var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);  // Trend
     /// </summary>
-    protected (decimal T1, decimal T2) CalculateTargets(decimal entry, decimal sl, decimal riskMultiplier = 1.5m)
+    protected (decimal T1, decimal T2) CalculateTargets(
+        decimal entry,
+        decimal sl,
+        decimal minT1,
+        decimal minT2,
+        decimal riskMultiplierT1 = 1.5m,
+        decimal riskMultiplierT2 = 2.5m)
     {
         var risk = Math.Abs(entry - sl);
-        return (entry + (risk * riskMultiplier), entry + (risk * riskMultiplier * 1.67m));
+        var direction = entry > sl ? 1 : -1; // 1 for Long, -1 for Short
+
+        var calculatedT1 = risk * riskMultiplierT1;
+        var calculatedT2 = risk * riskMultiplierT2;
+
+        // Apply minimum floor: use whichever is BIGGER
+        var t1Distance = Math.Max(calculatedT1, minT1);
+        var t2Distance = Math.Max(calculatedT2, minT2);
+
+        return (
+            Math.Round(entry + (t1Distance * direction), 2),
+            Math.Round(entry + (t2Distance * direction), 2)
+        );
     }
 }

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using TradingCompanion.Domain.Entities;
+using TradingCompanion.Domain.Models;
 using TradingCompanion.Domain.Enums;
 using TradingCompanion.Domain.Interfaces.Services;
 
@@ -21,7 +22,7 @@ public class SignalGeneratorJob
 
     public async Task ExecuteAsync()
     {
-        _logger.LogInformation("🔄 Generating dummy signal for testing...");
+        _logger.LogInformation("Generating dummy signal for testing...");
 
         // Generate a random signal
         var signal = new SignalResult
@@ -46,6 +47,7 @@ public class SignalGeneratorJob
 
         // Broadcast to dashboard
         await _eventBroadcaster.BroadcastSignalAsync("NIFTY", signal);
-        _logger.LogInformation($"📢 Signal broadcasted: {signal.SignalType} at {signal.EntryPrice}");
+        _logger.LogInformation("Signal broadcasted: {SignalType} at {EntryPrice}",
+            signal.SignalType, signal.EntryPrice);
     }
 }

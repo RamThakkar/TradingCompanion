@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
 using TradingCompanion.Domain.Entities;
 using TradingCompanion.Domain.Enums;
-using TradingCompanion.Domain.Interfaces.Repositories;
+using TradingCompanion.Domain.Interfaces;
 using TradingCompanion.Domain.Interfaces.Services;
 
 namespace TradingCompanion.Core.Engine;
@@ -11,16 +11,16 @@ namespace TradingCompanion.Core.Engine;
 /// </summary>
 public class ProbabilityEngine : IProbabilityEngine
 {
-    private readonly IPerformanceRepository _performanceRepository;
+    private readonly IUnitOfWork _unitOfWork;
     private readonly IRedisCacheService _cacheService;
     private readonly ILogger<ProbabilityEngine> _logger;
 
     public ProbabilityEngine(
-        IPerformanceRepository performanceRepository,
+        IUnitOfWork unitOfWork,
         IRedisCacheService cacheService,
         ILogger<ProbabilityEngine> logger)
     {
-        _performanceRepository = performanceRepository;
+        _unitOfWork = unitOfWork;
         _cacheService = cacheService;
         _logger = logger;
     }
@@ -41,8 +41,8 @@ public class ProbabilityEngine : IProbabilityEngine
         try
         {
             // Get historical accuracy data
-            var accuracy6M = await _performanceRepository.GetSetupAccuracyAsync(setup.ToString(), 6);
-            var accuracy12M = await _performanceRepository.GetSetupAccuracyAsync(setup.ToString(), 12);
+            var accuracy6M = await _unitOfWork.PerformanceRepository.GetSetupAccuracyAsync(setup.ToString(), 6);
+            var accuracy12M = await _unitOfWork.PerformanceRepository.GetSetupAccuracyAsync(setup.ToString(), 12);
 
             // Base Win Rate (from setup definition)
             var baseWinRate = GetBaseWinRate(setup);
@@ -98,11 +98,12 @@ public class ProbabilityEngine : IProbabilityEngine
 
             score.FinalScore = Math.Round(score.FinalScore, 2);
 
-            _logger.LogDebug($"Probability for {setup}: {score.FinalScore}% ({score.Recommendation})");
+            _logger.LogDebug("Probability for {Setup}: {Score}% ({Recommendation})",
+                setup, score.FinalScore, score.Recommendation);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, $"Error calculating probability for {setup}");
+            _logger.LogError(ex, "Error calculating probability for {Setup}", setup);
             score.FinalScore = GetBaseWinRate(setup);
             score.Recommendation = "Normal (Fallback)";
         }
@@ -185,7 +186,7 @@ public class ProbabilityEngine : IProbabilityEngine
         try
         {
             // Get existing accuracy for 6-month window
-            var accuracy = await _performanceRepository.GetSetupAccuracyAsync(setupType, 6);
+            var accuracy = await _unitOfWork.PerformanceRepository.GetSetupAccuracyAsync(setupType, 6);
 
             if (accuracy != null)
             {
@@ -211,18 +212,19 @@ public class ProbabilityEngine : IProbabilityEngine
                 };
             }
 
-            await _performanceRepository.UpdateSetupAccuracyAsync(accuracy);
-            _logger.LogDebug($"Updated accuracy for {setupType}: {accuracy.WinRate}% ({accuracy.TotalSignals} signals)");
+            await _unitOfWork.PerformanceRepository.UpdateSetupAccuracyAsync(accuracy);
+            _logger.LogDebug("Updated accuracy for {SetupType}: {WinRate}% ({TotalSignals} signals)",
+                setupType, accuracy.WinRate, accuracy.TotalSignals);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, $"Error updating accuracy for {setupType}");
+            _logger.LogError(ex, "Error updating accuracy for {SetupType}", setupType);
         }
     }
 
     public async Task<SetupAccuracy?> GetSetupAccuracyAsync(string setupType, int windowMonths = 6)
     {
-        return await _performanceRepository.GetSetupAccuracyAsync(setupType, windowMonths);
+        return await _unitOfWork.PerformanceRepository.GetSetupAccuracyAsync(setupType, windowMonths);
     }
 
     public async Task RefreshAllAccuracyScoresAsync()

@@ -1,54 +1,34 @@
 using Microsoft.AspNetCore.Mvc;
+using TradingCompanion.BuildingBlocks.Responses;
 
 namespace TradingCompanion.API.Controllers;
 
 /// <summary>
-/// Base controller with common functionality
+/// Base controller with standardized response helpers.
+/// All API controllers inherit from this.
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
 [Produces("application/json")]
 public abstract class BaseApiController : ControllerBase
 {
-    protected IActionResult OkResult<T>(T data, string message = "Success")
+    /// <summary>Return 200 OK with mapped data.</summary>
+    protected IActionResult Ok<T>(T data, string message = "Success")
     {
-        return Ok(new ApiResponse<T>
-        {
-            Success = true,
-            Message = message,
-            Data = data,
-            Timestamp = DateTime.UtcNow
-        });
+        var response = ApiResponseFactory.Success(data, message);
+        return StatusCode(200, response);
     }
 
-    protected IActionResult ErrorResult(string message, int statusCode = 400)
+    /// <summary>Return 201 Created with mapped data.</summary>
+    protected IActionResult Created<T>(T data, string message = "Created successfully")
     {
-        return StatusCode(statusCode, new ApiResponse<object>
-        {
-            Success = false,
-            Message = message,
-            Timestamp = DateTime.UtcNow
-        });
+        var response = ApiResponseFactory.Success(data, message, 201);
+        return StatusCode(201, response);
     }
 
-    protected IActionResult NotFoundResult(string message = "Resource not found")
+    /// <summary>Return 204 No Content.</summary>
+    protected new IActionResult NoContent()
     {
-        return NotFound(new ApiResponse<object>
-        {
-            Success = false,
-            Message = message,
-            Timestamp = DateTime.UtcNow
-        });
+        return StatusCode(204);
     }
-}
-
-/// <summary>
-/// Standard API response wrapper
-/// </summary>
-public class ApiResponse<T>
-{
-    public bool Success { get; set; }
-    public string Message { get; set; } = string.Empty;
-    public T? Data { get; set; }
-    public DateTime Timestamp { get; set; }
 }

@@ -37,7 +37,7 @@ public class Setup13_OversoldGapRecovery : SetupBase
         MarketContext context)
     {
         if (candles.Count < 2) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsTimeMatch()) return Task.FromResult<SignalEvaluation?>(null);
+        if (!IsTimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
         if (!IsRegimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
 
         var firstCandle = candles.First();
@@ -64,9 +64,8 @@ public class Setup13_OversoldGapRecovery : SetupBase
         if (gapRecovered < 0.5m) return Task.FromResult<SignalEvaluation?>(null);
 
         var entry = Math.Round(firstCandle.Close, 2);
-        var sl = Math.Round(firstCandle.Low - 15, 2);
-        var t1 = Math.Round(dailyData.PDC, 2);
-        var t2 = Math.Round(dailyData.EMA20, 2);
+        var sl = Math.Round(entry - 40, 2);
+        var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
 
         return Task.FromResult<SignalEvaluation?>(CreateSignal(
             SignalType.BuyCall,

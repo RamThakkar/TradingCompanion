@@ -1,9 +1,15 @@
 using Microsoft.Extensions.Logging;
+using TradingCompanion.Domain.Entities;
 using TradingCompanion.Domain.Interfaces;
 using TradingCompanion.Domain.Interfaces.Services;
 
 namespace TradingCompanion.Infrastructure.External.Hangfire.Jobs;
 
+/// <summary>
+/// Calculates market regime for each symbol using last 30 days of daily data + VIX.
+/// Runs: weekly on Friday + last day of month.
+/// Stores regime in DB (RegimeLog) + Redis cache.
+/// </summary>
 public class RegimeCalculatorJob
 {
     private readonly IUnitOfWork _unitOfWork;
@@ -25,7 +31,7 @@ public class RegimeCalculatorJob
 
     public async Task ExecuteAsync()
     {
-        _logger.LogInformation("🔄 Regime Calculator Job started at {Time}", DateTime.Now);
+        _logger.LogInformation("Regime Calculator Job started at {Time}", DateTime.Now);
 
         try
         {
@@ -33,18 +39,50 @@ public class RegimeCalculatorJob
 
             foreach (var symbol in symbols)
             {
-                var dailyData = await _unitOfWork.DailyDataRepository.GetLatestAsync(symbol.Code);
-                var vixData = await _unitOfWork.VIXRepository.GetRangeAsync(
-                    DateTime.UtcNow.AddDays(-30), DateTime.UtcNow);
+                // Get last 30 days of daily data for regime calculation
+                var startDate = DateTime.UtcNow.AddDays(-30);
+                var dailyDataList = await _unitOfWork.DailyDataRepository.GetRangeAsync(
+                    symbol.Code, startDate, DateTime.UtcNow);
 
-                _logger.LogInformation($"📊 Regime calculated for {symbol.Code}");
+                // Get VIX data for the same period
+                var vixData = await _unitOfWork.VIXRepository.GetRangeAsync(startDate, DateTime.UtcNow);
+
+                if (dailyDataList.Count < 5)
+                {
+                    _logger.LogWarning("Not enough daily data for {Symbol} ({Count} days). Skipping regime calculation.",
+                        symbol.Code, dailyDataList.Count);
+                    continue;
+                }
+
+                // Calculate regime from real data
+                var regime = await _regimeCalculator.CalculateRegimeAsync(
+                    symbol.Code, dailyDataList, vixData);
+
+                // Save to database
+                var regimeLog = new RegimeLog
+                {
+                    SymbolId = symbol.Id,
+                    RegimeDate = DateTime.UtcNow.Date,
+                    Regime = regime,
+                    Score = 0,
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow
+                };
+
+                await _unitOfWork.Repository<RegimeLog>().AddAsync(regimeLog);
+                await _unitOfWork.SaveChangesAsync();
+
+                // Cache in Redis
+                await _cacheService.SetRegimeAsync(symbol.Code, regime);
+
+                _logger.LogInformation("Regime calculated for {Symbol}: {Regime}", symbol.Code, regime);
             }
 
-            _logger.LogInformation("✅ Regime Calculator Job completed at {Time}", DateTime.Now);
+            _logger.LogInformation("Regime Calculator Job completed at {Time}", DateTime.Now);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "❌ Regime Calculator Job failed");
+            _logger.LogError(ex, "Regime Calculator Job failed");
             throw;
         }
     }

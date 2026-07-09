@@ -10,7 +10,6 @@ namespace TradingCompanion.Infrastructure.Data.Repositories;
 /// </summary>
 public class DailyDataRepository : GenericRepository<DailyData>, IDailyDataRepository
 {
-    // ✅ REMOVED: private readonly ApplicationDbContext _context;
     // The base class already has _context, use it directly.
 
     public DailyDataRepository(ApplicationDbContext context) : base(context)

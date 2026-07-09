@@ -27,15 +27,8 @@ public static class InfrastructureServiceCollectionExtensions
                 configuration.GetConnectionString("DefaultConnection"),
                 sqlOptions => sqlOptions.EnableRetryOnFailure()));
 
-        // ===== REPOSITORIES =====
+        // ===== REPOSITORIES (accessed via IUnitOfWork only) =====
         services.AddScoped(typeof(IRepository<>), typeof(GenericRepository<>));
-        services.AddScoped<ICandleRepository, CandleRepository>();
-        services.AddScoped<IDailyDataRepository, DailyDataRepository>();
-        services.AddScoped<ISignalRepository, SignalRepository>();
-        services.AddScoped<ITradeJournalRepository, TradeJournalRepository>();
-        services.AddScoped<IVIXRepository, VIXRepository>();
-        services.AddScoped<IRegimeRepository, RegimeRepository>();
-        services.AddScoped<IPerformanceRepository, PerformanceRepository>();
 
         // ===== UNIT OF WORK =====
         services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -54,13 +47,11 @@ public static class InfrastructureServiceCollectionExtensions
         });
 
         // ===== ANGEL ONE SERVICES =====
-        // ✅ Register as Singleton - BackgroundService must be Singleton
         services.AddSingleton<AngelOneAuthService>();
-
-        // ✅ Register as Singleton (IHostedService)
+        services.AddSingleton<AngelOneHistoricalService>();
         services.AddHostedService<AngelOneWebSocketService>();
 
-        // ✅ Ensure RedisCacheService is Singleton
+        // RedisCacheService as Singleton (shared across scopes)
         services.AddSingleton<IRedisCacheService, RedisCacheService>();        
 
         return services;

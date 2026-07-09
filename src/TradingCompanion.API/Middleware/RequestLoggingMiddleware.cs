@@ -3,16 +3,19 @@ using System.Diagnostics;
 namespace TradingCompanion.API.Middleware;
 
 /// <summary>
-/// Middleware for logging HTTP requests and responses
+/// Lightweight request/response logging middleware.
+/// Logs: method, path, status code, duration, correlation ID.
+/// Does NOT log request/response bodies (performance + security).
 /// </summary>
 public class RequestLoggingMiddleware
 {
     private readonly RequestDelegate _next;
     private readonly ILogger<RequestLoggingMiddleware> _logger;
 
-    public RequestLoggingMiddleware(
-        RequestDelegate next,
-        ILogger<RequestLoggingMiddleware> logger)
+    // Paths to skip logging (health checks, static files, SignalR)
+    private static readonly string[] SkipPaths = { "/health", "/signalhub", "/hangfire" };
+
+    public RequestLoggingMiddleware(RequestDelegate next, ILogger<RequestLoggingMiddleware> logger)
     {
         _next = next;
         _logger = logger;
@@ -20,21 +23,23 @@ public class RequestLoggingMiddleware
 
     public async Task InvokeAsync(HttpContext context)
     {
+        // Skip noisy endpoints
+        var path = context.Request.Path.Value ?? "";
+        if (SkipPaths.Any(s => path.StartsWith(s, StringComparison.OrdinalIgnoreCase)))
+        {
+            await _next(context);
+            return;
+        }
+
+        // Set correlation ID (from header or generate new)
+        var correlationId = context.Request.Headers["X-Correlation-Id"].FirstOrDefault()
+                            ?? Activity.Current?.Id
+                            ?? Guid.NewGuid().ToString("N")[..16];
+
+        context.Response.Headers["X-Correlation-Id"] = correlationId;
+        context.Items["CorrelationId"] = correlationId;
+
         var stopwatch = Stopwatch.StartNew();
-
-        // Log request
-        _logger.LogInformation(
-            "Request: {Method} {Path} | IP: {RemoteIpAddress} | User-Agent: {UserAgent}",
-            context.Request.Method,
-            context.Request.Path,
-            context.Connection.RemoteIpAddress,
-            context.Request.Headers["User-Agent"]);
-
-        // Store original body stream
-        var originalBodyStream = context.Response.Body;
-
-        using var responseBody = new MemoryStream();
-        context.Response.Body = responseBody;
 
         try
         {
@@ -44,22 +49,18 @@ public class RequestLoggingMiddleware
         {
             stopwatch.Stop();
 
-            // Read response body
-            responseBody.Seek(0, SeekOrigin.Begin);
-            var responseBodyText = await new StreamReader(responseBody).ReadToEndAsync();
-            responseBody.Seek(0, SeekOrigin.Begin);
+            var statusCode = context.Response.StatusCode;
+            var level = statusCode >= 500 ? LogLevel.Error
+                : statusCode >= 400 ? LogLevel.Warning
+                : LogLevel.Information;
 
-            // Log response
-            _logger.LogInformation(
-                "Response: {Method} {Path} | Status: {StatusCode} | Duration: {Duration}ms | Body: {Body}",
+            _logger.Log(level,
+                "HTTP {Method} {Path} → {StatusCode} in {Duration}ms | CorrelationId: {CorrelationId}",
                 context.Request.Method,
-                context.Request.Path,
-                context.Response.StatusCode,
+                path,
+                statusCode,
                 stopwatch.ElapsedMilliseconds,
-                responseBodyText.Length > 1000 ? $"{responseBodyText.Substring(0, 1000)}..." : responseBodyText);
-
-            // Copy response body back to original stream
-            await responseBody.CopyToAsync(originalBodyStream);
+                correlationId);
         }
     }
 }

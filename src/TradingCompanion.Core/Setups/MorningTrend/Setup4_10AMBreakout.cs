@@ -40,7 +40,7 @@ public class Setup4_10AMBreakout : SetupBase
         MarketContext context)
     {
         if (candles.Count < 4) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsTimeMatch()) return Task.FromResult<SignalEvaluation?>(null);
+        if (!IsTimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
         if (!IsRegimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
         if (!IsDayMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
 
@@ -67,9 +67,8 @@ public class Setup4_10AMBreakout : SetupBase
             (prevCandle == null || prevCandle.Close <= rangeHigh))
         {
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(entry - 15, 2);
-            var t1 = Math.Round(entry + 40, 2);
-            var t2 = Math.Round(entry + 60, 2);
+            var sl = Math.Round(entry - 40, 2);
+            var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyCall,
@@ -87,9 +86,8 @@ public class Setup4_10AMBreakout : SetupBase
             (prevCandle == null || prevCandle.Close >= rangeLow))
         {
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(entry + 15, 2);
-            var t1 = Math.Round(entry - 40, 2);
-            var t2 = Math.Round(entry - 60, 2);
+            var sl = Math.Round(entry + 40, 2);
+            var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyPut,

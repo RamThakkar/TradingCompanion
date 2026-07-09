@@ -12,7 +12,7 @@ public class Signal : BaseEntity
 
     public SetupType Setup { get; set; }
 
-    // ✅ FIXED: Using SignalType enum
+    // Using SignalType enum
     public SignalType SignalType { get; set; }  // BuyCall, BuyPut, NoTrade
 
     // ===== PRICE LEVELS =====

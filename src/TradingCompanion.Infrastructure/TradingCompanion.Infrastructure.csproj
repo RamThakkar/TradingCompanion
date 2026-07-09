@@ -1,36 +1,31 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
-    <PropertyGroup>
-        <TargetFramework>net10.0</TargetFramework>
-        <Nullable>disable</Nullable>
-        <ImplicitUsings>enable</ImplicitUsings>
-    </PropertyGroup>
+  <ItemGroup>
+    <!-- EF Core -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.0" />
 
-    <ItemGroup>
-        <!-- ✅ EF Core -->
-        <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.0" />
-        <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.0" />
-        <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.0" />
-        <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.0" />
+    <!-- Redis -->
+    <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="10.0.0" />
+    <PackageReference Include="StackExchange.Redis" Version="2.8.24" />
 
-        <!-- ✅ Redis -->
-        <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="10.0.0" />
+    <!-- Hangfire -->
+    <PackageReference Include="Hangfire" Version="1.8.23" />
+    <PackageReference Include="Hangfire.SqlServer" Version="1.8.23" />
 
-        <!-- ✅ Hangfire -->
-        <PackageReference Include="Hangfire" Version="1.8.17" />
-        <PackageReference Include="Hangfire.SqlServer" Version="1.8.17" />
-        <PackageReference Include="Otp.NET" Version="1.4.1" />
+    <!-- TOTP -->
+    <PackageReference Include="Otp.NET" Version="1.4.1" />
 
-        <!-- ✅ Logging -->
-        <PackageReference Include="Serilog" Version="4.2.0" />
-        <PackageReference Include="Serilog.Extensions.Logging" Version="9.0.0" />
-    </ItemGroup>
+    <!-- Logging -->
+    <PackageReference Include="Serilog" Version="4.2.0" />
+    <PackageReference Include="Serilog.Extensions.Logging" Version="9.0.0" />
+  </ItemGroup>
 
-    <ItemGroup>
-        <ProjectReference Include="..\TradingCompanion.Application\TradingCompanion.Application.csproj" />
-        <ProjectReference Include="..\TradingCompanion.Domain\TradingCompanion.Domain.csproj" />
-        <ProjectReference Include="..\TradingCompanion.Core\TradingCompanion.Core.csproj" />
-        <ProjectReference Include="..\TradingCompanion.Shared\TradingCompanion.Shared.csproj" />
-    </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\TradingCompanion.Domain\TradingCompanion.Domain.csproj" />
+    <ProjectReference Include="..\TradingCompanion.Core\TradingCompanion.Core.csproj" />
+  </ItemGroup>
 
 </Project>

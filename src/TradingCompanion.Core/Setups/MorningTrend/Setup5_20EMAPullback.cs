@@ -57,9 +57,8 @@ public class Setup5_20EMAPullback : SetupBase
                 return Task.FromResult<SignalEvaluation?>(null);
 
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(currentCandle.Low - 15, 2);
-            var t1 = Math.Round(entry + 35, 2);
-            var t2 = Math.Round(entry + 55, 2);
+            var sl = Math.Round(entry - 40, 2);
+            var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyCall,
@@ -83,9 +82,8 @@ public class Setup5_20EMAPullback : SetupBase
                 return Task.FromResult<SignalEvaluation?>(null);
 
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(currentCandle.High + 15, 2);
-            var t1 = Math.Round(entry - 35, 2);
-            var t2 = Math.Round(entry - 55, 2);
+            var sl = Math.Round(entry + 40, 2);
+            var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyPut,

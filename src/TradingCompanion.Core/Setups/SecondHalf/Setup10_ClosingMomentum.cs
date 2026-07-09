@@ -37,7 +37,7 @@ public class Setup10_ClosingMomentum : SetupBase
         MarketContext context)
     {
         if (candles.Count < 2) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsTimeMatch()) return Task.FromResult<SignalEvaluation?>(null);
+        if (!IsTimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
         if (!IsDayMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
 
         var currentCandle = candles.Last();

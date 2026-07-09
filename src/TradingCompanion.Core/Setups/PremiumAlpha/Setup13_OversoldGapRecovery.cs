@@ -37,7 +37,7 @@ public class Setup13_OversoldGapRecovery : SetupBase
         MarketContext context)
     {
         if (candles.Count < 2) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsTimeMatch()) return Task.FromResult<SignalEvaluation?>(null);
+        if (!IsTimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
         if (!IsRegimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
 
         var firstCandle = candles.First();

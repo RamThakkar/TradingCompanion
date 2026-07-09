@@ -43,7 +43,7 @@ public class Setup15_MonthlyExpiryPin : SetupBase
     {
         if (!context.IsMonthlyExpiry) return Task.FromResult<SignalEvaluation?>(null);
         if (candles.Count < 2) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsTimeMatch()) return Task.FromResult<SignalEvaluation?>(null);
+        if (!IsTimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
         if (!IsRegimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
         if (!IsDayMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
 

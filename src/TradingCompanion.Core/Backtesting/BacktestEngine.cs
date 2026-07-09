@@ -338,9 +338,10 @@ public class BacktestEngine
         {
             Symbol = symbolCode,
             CurrentDay = currentCandle.Timestamp.DayOfWeek,
+            CurrentTime = currentCandle.Timestamp.TimeOfDay,
             IsExpiryDay = currentCandle.Timestamp.DayOfWeek == DayOfWeek.Thursday,
-            IsMonthlyExpiry = false, // Simplified for backtest
-            VIX = 20, // Default for backtest (no historical VIX data per candle)
+            IsMonthlyExpiry = false,
+            VIX = 20,
             ATR = dailyData.ATR14,
             ADX = dailyData.ADX14,
             RSI = dailyData.RSI14,

@@ -83,13 +83,14 @@ public abstract class SetupBase
     }
 
     /// <summary>
-    /// Check if current time is within the setup's time window
+    /// Check if current time is within the setup's time window.
+    /// Uses MarketContext.CurrentTime (works correctly in both live and backtest).
     /// </summary>
-    protected bool IsTimeMatch()
+    protected bool IsTimeMatch(MarketContext context)
     {
-        var now = DateTime.Now.TimeOfDay;
+        var time = context.CurrentTime;
         var (start, end) = TimeWindow;
-        return now >= start && now <= end;
+        return time >= start && time <= end;
     }
 
     /// <summary>

@@ -41,7 +41,7 @@ public class Setup11_ExpiryBreakout : SetupBase
     {
         if (!context.IsMonthlyExpiry) return Task.FromResult<SignalEvaluation?>(null);
         if (candles.Count < 4) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsTimeMatch()) return Task.FromResult<SignalEvaluation?>(null);
+        if (!IsTimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
         if (!IsRegimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
         if (!IsDayMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
 

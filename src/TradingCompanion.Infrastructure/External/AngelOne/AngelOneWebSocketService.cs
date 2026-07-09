@@ -385,6 +385,7 @@ public class AngelOneWebSocketService : BackgroundService
             {
                 Symbol = symbolCode,
                 CurrentDay = today.DayOfWeek,
+                CurrentTime = today.TimeOfDay,
                 IsExpiryDay = today.DayOfWeek == DayOfWeek.Thursday,
                 IsMonthlyExpiry = IsLastThursday(today),
                 IsQuarterlyExpiry = IsQuarterlyExpiry(today),

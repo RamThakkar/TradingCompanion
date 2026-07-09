@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using TradingCompanion.Domain.Entities;
+using TradingCompanion.Domain.Models;
 using TradingCompanion.Domain.Enums;
 using TradingCompanion.Domain.Interfaces.Services;
 

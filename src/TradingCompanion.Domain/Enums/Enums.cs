@@ -93,3 +93,10 @@ public enum SymbolType
     BankNifty,
     Sensex
 }
+
+
+public enum TradeDirection
+{
+    Long = 0,
+    Short = 1
+}

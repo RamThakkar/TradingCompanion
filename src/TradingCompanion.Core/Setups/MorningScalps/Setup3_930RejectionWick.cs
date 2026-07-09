@@ -53,15 +53,16 @@ public class Setup3_930RejectionWick : SetupBase
             secondCandle.UpperWick > secondCandle.Body * 2)
         {
             var entry = Math.Round(secondCandle.Close, 2);
-            var sl = Math.Round(secondCandle.High + 8, 2);
-            var t1 = Math.Round(entry - 12, 2);
+            var sl = Math.Round(entry + 30, 2);
+            var t1 = Math.Round(entry - 60, 2);
+            var t2 = Math.Round(entry - 70, 2);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyPut,
                 entry,
                 sl,
                 t1,
-                t1,
+                t2,
                 $"9:30 Rejection Wick: Price spiked to {firstCandle.High:F2}, rejected at {secondCandle.Close:F2}",
                 5m));
         }
@@ -73,15 +74,16 @@ public class Setup3_930RejectionWick : SetupBase
             secondCandle.LowerWick > secondCandle.Body * 2)
         {
             var entry = Math.Round(secondCandle.Close, 2);
-            var sl = Math.Round(secondCandle.Low - 8, 2);
-            var t1 = Math.Round(entry + 12, 2);
+            var sl = Math.Round(entry - 30, 2);
+            var t1 = Math.Round(entry + 60, 2);
+            var t2 = Math.Round(entry + 70, 2);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyCall,
                 entry,
                 sl,
                 t1,
-                t1,
+                t2,
                 $"9:30 Rejection Wick: Price spiked to {firstCandle.Low:F2}, rejected at {secondCandle.Close:F2}",
                 5m));
         }

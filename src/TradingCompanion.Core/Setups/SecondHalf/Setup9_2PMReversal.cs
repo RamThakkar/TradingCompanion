@@ -59,9 +59,9 @@ public class Setup9_2PMReversal : SetupBase
             if (currentCandle.IsBullish && IsStrongCandle(currentCandle))
             {
                 var entry = Math.Round(currentCandle.Close, 2);
-                var sl = Math.Round(entry - 15, 2);
-                var t1 = Math.Round(ema, 2);
-                var t2 = Math.Round(entry + 45, 2);
+                var sl = Math.Round(entry - 40, 2);
+                var t1 = Math.Round(entry + 60, 2);
+                var t2 = Math.Round(entry + 70, 2);
 
                 return Task.FromResult<SignalEvaluation?>(CreateSignal(
                     SignalType.BuyCall,
@@ -80,9 +80,9 @@ public class Setup9_2PMReversal : SetupBase
             if (currentCandle.IsBearish && IsStrongCandle(currentCandle))
             {
                 var entry = Math.Round(currentCandle.Close, 2);
-                var sl = Math.Round(entry + 15, 2);
-                var t1 = Math.Round(ema, 2);
-                var t2 = Math.Round(entry - 45, 2);
+                var sl = Math.Round(entry + 40, 2);
+                var t1 = Math.Round(entry - 60, 2);
+                var t2 = Math.Round(entry - 70, 2);
 
                 return Task.FromResult<SignalEvaluation?>(CreateSignal(
                     SignalType.BuyPut,

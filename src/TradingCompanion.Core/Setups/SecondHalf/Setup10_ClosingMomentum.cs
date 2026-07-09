@@ -52,9 +52,9 @@ public class Setup10_ClosingMomentum : SetupBase
         if (currentCandle.IsBullish && IsStrongCandle(currentCandle))
         {
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(currentCandle.Low - 10, 2);
-            var t1 = Math.Round(entry + 15, 2);
-            var t2 = Math.Round(entry + 30, 2);
+            var sl = Math.Round(entry - 30, 2);
+            var t1 = Math.Round(entry + 60, 2);
+            var t2 = Math.Round(entry + 70, 2);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyCall,
@@ -70,9 +70,9 @@ public class Setup10_ClosingMomentum : SetupBase
         if (currentCandle.IsBearish && IsStrongCandle(currentCandle))
         {
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(currentCandle.High + 10, 2);
-            var t1 = Math.Round(entry - 15, 2);
-            var t2 = Math.Round(entry - 30, 2);
+            var sl = Math.Round(entry + 30, 2);
+            var t1 = Math.Round(entry - 60, 2);
+            var t2 = Math.Round(entry - 70, 2);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyPut,

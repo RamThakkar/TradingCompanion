@@ -74,9 +74,9 @@ public class Setup6_VWAPReclaim : SetupBase
         if (IsRejectionCandle(breakCandle)) return Task.FromResult<SignalEvaluation?>(null);
 
         var entry = Math.Round(breakCandle.Close, 2);
-        var sl = Math.Round(dailyData.PDO - 15, 2);
-        var t1 = Math.Round(entry + 40, 2);
-        var t2 = Math.Round(entry + 60, 2);
+        var sl = Math.Round(entry - 30, 2);
+        var t1 = Math.Round(entry + 60, 2);
+        var t2 = Math.Round(entry + 70, 2);
 
         return Task.FromResult<SignalEvaluation?>(CreateSignal(
             SignalType.BuyCall,

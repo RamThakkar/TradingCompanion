@@ -57,15 +57,16 @@ public class Setup2_GapFillScalp : SetupBase
         if (gap < 0 && currentCandle.IsBullish && IsStrongCandle(currentCandle))
         {
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(entry - 10, 2);
-            var t1 = Math.Round(dailyData.PDC, 2);
+            var sl = Math.Round(entry - 30, 2);
+            var t1 = Math.Round(entry + 60, 2);
+            var t2 = Math.Round(entry + 70, 2);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyCall,
                 entry,
                 sl,
                 t1,
-                t1,
+                t2,
                 $"Gap Fill Scalp: Gap down of {Math.Abs(gap):F2} pts. Targeting PDC at {dailyData.PDC}",
                 5m));
         }
@@ -74,15 +75,16 @@ public class Setup2_GapFillScalp : SetupBase
         if (gap > 0 && currentCandle.IsBearish && IsStrongCandle(currentCandle))
         {
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(entry + 10, 2);
-            var t1 = Math.Round(dailyData.PDC, 2);
+            var sl = Math.Round(entry + 30, 2);
+            var t1 = Math.Round(entry - 60, 2);
+            var t2 = Math.Round(entry - 70, 2);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyPut,
                 entry,
                 sl,
                 t1,
-                t1,
+                t2,
                 $"Gap Fill Scalp: Gap up of {Math.Abs(gap):F2} pts. Targeting PDC at {dailyData.PDC}",
                 5m));
         }

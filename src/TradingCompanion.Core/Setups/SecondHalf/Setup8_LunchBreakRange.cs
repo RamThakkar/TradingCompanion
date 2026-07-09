@@ -61,9 +61,9 @@ public class Setup8_LunchBreakRange : SetupBase
         if (currentCandle.Close > rangeHigh && IsStrongCandle(currentCandle))
         {
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(entry - 12, 2);
-            var t1 = Math.Round(entry + 25, 2);
-            var t2 = Math.Round(entry + 45, 2);
+            var sl = Math.Round(entry - 40, 2);
+            var t1 = Math.Round(entry + 60, 2);
+            var t2 = Math.Round(entry + 70, 2);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyCall,
@@ -79,9 +79,9 @@ public class Setup8_LunchBreakRange : SetupBase
         if (currentCandle.Close < rangeLow && IsStrongCandle(currentCandle))
         {
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(entry + 12, 2);
-            var t1 = Math.Round(entry - 25, 2);
-            var t2 = Math.Round(entry - 45, 2);
+            var sl = Math.Round(entry + 40, 2);
+            var t1 = Math.Round(entry - 60, 2);
+            var t2 = Math.Round(entry - 70, 2);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyPut,

@@ -64,9 +64,9 @@ public class Setup13_OversoldGapRecovery : SetupBase
         if (gapRecovered < 0.5m) return Task.FromResult<SignalEvaluation?>(null);
 
         var entry = Math.Round(firstCandle.Close, 2);
-        var sl = Math.Round(firstCandle.Low - 15, 2);
-        var t1 = Math.Round(dailyData.PDC, 2);
-        var t2 = Math.Round(dailyData.EMA20, 2);
+        var sl = Math.Round(entry - 40, 2);
+        var t1 = Math.Round(entry + 60, 2);
+        var t2 = Math.Round(entry + 70, 2);
 
         return Task.FromResult<SignalEvaluation?>(CreateSignal(
             SignalType.BuyCall,

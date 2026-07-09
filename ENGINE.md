@@ -254,7 +254,34 @@ Tier 3: Final check — ADX > 25? RSI confirms direction? EMA alignment?
 
 ---
 
-## How It Helps in Trading
+## Stop Loss & Targets (Standardized)
+
+All setups use **fixed-point** SL and targets for consistency and easy risk management:
+
+| Category | Setups | Stop Loss | Target 1 | Target 2 | R:R |
+|----------|--------|-----------|----------|----------|-----|
+| **Scalp/Morning** | 1, 2, 3, 6, 10 | **30 pts** | **60 pts** | **70 pts** | 2:1 → 2.3:1 |
+| **Trend/Wider** | 4, 5, 7, 8, 9, 11, 12, 13, 14, 15 | **40 pts** | **60 pts** | **70 pts** | 1.5:1 → 1.75:1 |
+
+**For LONG (BUY CALL):**
+```
+Entry: 24,400
+SL:    24,370 (entry - 30)  or  24,360 (entry - 40)
+T1:    24,460 (entry + 60)
+T2:    24,470 (entry + 70)
+```
+
+**For SHORT (BUY PUT):**
+```
+Entry: 24,400
+SL:    24,430 (entry + 30)  or  24,440 (entry + 40)
+T1:    24,340 (entry - 60)
+T2:    24,330 (entry - 70)
+```
+
+> These are initial values for live testing. Will be adjusted based on real performance data.
+
+---
 
 ### Before (Manual Trading)
 - Watch 3 charts simultaneously

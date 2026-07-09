@@ -65,9 +65,9 @@ public class Setup14_WeeklyPivotTrap : SetupBase
             var resistance = _weeklyResistance.First(r => Math.Abs(currentCandle.High - r) < 30);
 
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(resistance + 12, 2);
-            var t1 = Math.Round(dailyData.PDO, 2);
-            var t2 = Math.Round((dailyData.PDH + dailyData.PDL) / 2, 2);
+            var sl = Math.Round(entry + 40, 2);
+            var t1 = Math.Round(entry - 60, 2);
+            var t2 = Math.Round(entry - 70, 2);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyPut,

@@ -67,9 +67,9 @@ public class Setup12_ExpiryPin : SetupBase
         var support = _weeklySupport.First(s => Math.Abs(currentCandle.Low - s) < 30);
 
         var entry = Math.Round(currentCandle.Close, 2);
-        var sl = Math.Round(support - 15, 2);
-        var t1 = Math.Round(entry + 50, 2);
-        var t2 = Math.Round(entry + 100, 2);
+        var sl = Math.Round(entry - 40, 2);
+        var t1 = Math.Round(entry + 60, 2);
+        var t2 = Math.Round(entry + 70, 2);
 
         return Task.FromResult<SignalEvaluation?>(CreateSignal(
             SignalType.BuyCall,

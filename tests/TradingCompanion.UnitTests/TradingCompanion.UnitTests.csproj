@@ -1,9 +1,6 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
@@ -25,7 +22,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\TradingCompanion.Domain\TradingCompanion.Domain.csproj" />
-    <ProjectReference Include="..\..\src\TradingCompanion.Application\TradingCompanion.Application.csproj" />
     <ProjectReference Include="..\..\src\TradingCompanion.Core\TradingCompanion.Core.csproj" />
   </ItemGroup>
 

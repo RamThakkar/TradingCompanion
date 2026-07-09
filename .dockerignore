@@ -1,0 +1,35 @@
+# Git
+.git
+.gitignore
+
+# IDE
+.vs
+.vscode
+.idea
+*.user
+*.suo
+
+# Build artifacts
+**/bin
+**/obj
+**/out
+
+# Logs
+logs/
+*.log
+
+# Environment files
+**/*.Development.json
+**/*.Production.json
+**/*.local.json
+.env
+
+# Documentation
+README.md
+docs/
+
+# Docker (prevent recursion)
+docker-compose*.yml
+
+# Tests (not needed in production image)
+tests/

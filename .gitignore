@@ -47,6 +47,7 @@ bld/
 
 # Environment
 .env
+docker/.env
 appsettings.Development.json
 appsettings.Production.json
 *.local.json

@@ -8,7 +8,7 @@
     <Project Path="src/TradingCompanion.Shared/TradingCompanion.Shared.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/TradingCompanion.IntegrationTests/TradingCompanion.IntegrationTests.csproj" />
     <Project Path="tests/TradingCompanion.UnitTests/TradingCompanion.UnitTests.csproj" />
+    <Project Path="tests/TradingCompanion.IntegrationTests/TradingCompanion.IntegrationTests.csproj" />
   </Folder>
 </Solution>

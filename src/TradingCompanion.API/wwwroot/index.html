@@ -139,10 +139,14 @@
             resetDisplay();
         }
         if (state.price) {
-            updatePrice(state.price);
+            updatePriceUI(state.price);
+        } else {
+            resetPriceDisplay();
         }
         if (state.context) {
-            updateContext(state.context);
+            updateContextUI(state.context);
+        } else {
+            resetContextDisplay();
         }
 
         if (connection && connection.state === signalR.HubConnectionState.Connected) {
@@ -154,13 +158,64 @@
     function resetDisplay() {
         $('signalBig').textContent = '—';
         $('signalBig').className = 'signal-big neutral';
-        $('signalSub').textContent = 'Waiting for market data...';
+        $('signalSub').textContent = 'Market closed. Last signal shown when available.';
         $('signalSetup').textContent = 'No active setup';
         $('signalTime').textContent = '--';
         $('entryPrice').textContent = '—';
         $('stopLoss').textContent = '—';
         $('target1').textContent = '—';
         $('target2').textContent = '—';
+    }
+
+    function resetPriceDisplay() {
+        $('currentPrice').textContent = '—';
+        $('priceChange').textContent = '0.00';
+        $('priceChangePercent').textContent = '0.00%';
+        $('dayHigh').textContent = '—';
+        $('dayLow').textContent = '—';
+        $('dayOpen').textContent = '—';
+    }
+
+    function resetContextDisplay() {
+        $('marketRegime').textContent = '—';
+        $('vixValue').textContent = '—';
+        $('adxValue').textContent = '—';
+        $('atrValue').textContent = '—';
+        $('expiryStatus').textContent = '—';
+        $('tradesToday').textContent = '0';
+    }
+
+    // Update price UI (no symbol check — caller is responsible)
+    function updatePriceUI(tick) {
+        if (!tick) return;
+        const p = tick.Price || tick.price || tick.LastPrice || tick.lastPrice;
+        const h = tick.High || tick.high;
+        const l = tick.Low || tick.low;
+        const o = tick.Open || tick.open;
+        if (p) $('currentPrice').textContent = p.toFixed(2);
+        if (h) $('dayHigh').textContent = h.toFixed(2);
+        if (l) $('dayLow').textContent = l.toFixed(2);
+        if (o) $('dayOpen').textContent = o.toFixed(2);
+        if (p && o) {
+            const chg = p - o, pct = (chg / o) * 100;
+            $('priceChange').textContent = chg.toFixed(2);
+            $('priceChangePercent').textContent = pct.toFixed(2) + '%';
+            $('priceChange').style.color = chg >= 0 ? 'var(--green)' : 'var(--red)';
+            $('priceChangePercent').style.color = chg >= 0 ? 'var(--green)' : 'var(--red)';
+        }
+    }
+
+    // Update context UI (no symbol check — caller is responsible)
+    function updateContextUI(ctx) {
+        if (!ctx) return;
+        const r = ctx.Regime || ctx.regime || '—';
+        $('marketRegime').textContent = r;
+        $('marketRegime').style.color = r.includes('Bullish')?'var(--green)':r.includes('Bearish')?'var(--red)':'var(--gold)';
+        $('vixValue').textContent = (ctx.VIX||ctx.vix||0).toFixed?.(1) || '—';
+        $('adxValue').textContent = (ctx.ADX||ctx.adx||0).toFixed?.(1) || '—';
+        $('atrValue').textContent = (ctx.ATR||ctx.atr||0).toFixed?.(1) || '—';
+        $('expiryStatus').textContent = (ctx.IsExpiryDay||ctx.isExpiryDay) ? 'YES' : 'NO';
+        $('tradesToday').textContent = ctx.TradesToday||ctx.tradesToday||0;
     }
 
     // ===== SIGNALR =====
@@ -253,28 +308,15 @@
 
     function updatePrice(tick) {
         if (!tick) return;
-        const symbol = tick.Symbol || tick.symbol || currentSymbol;
+        const symbol = (tick.Symbol || tick.symbol || '').toUpperCase();
+        if (!symbol) return;
 
-        // Cache price for this symbol
+        // Always cache for this symbol
         getState(symbol).price = tick;
 
-        // Only update UI if this tick is for the currently viewed symbol
-        if (symbol.toUpperCase() !== currentSymbol.toUpperCase()) return;
-
-        const p = tick.Price || tick.price || tick.LastPrice || tick.lastPrice;
-        const h = tick.High || tick.high;
-        const l = tick.Low || tick.low;
-        const o = tick.Open || tick.open;
-        if (p) $('currentPrice').textContent = p.toFixed(2);
-        if (h) $('dayHigh').textContent = h.toFixed(2);
-        if (l) $('dayLow').textContent = l.toFixed(2);
-        if (o) $('dayOpen').textContent = o.toFixed(2);
-        if (p && o) {
-            const chg = p - o, pct = (chg / o) * 100;
-            $('priceChange').textContent = chg.toFixed(2);
-            $('priceChangePercent').textContent = pct.toFixed(2) + '%';
-            $('priceChange').style.color = chg >= 0 ? 'var(--green)' : 'var(--red)';
-            $('priceChangePercent').style.color = chg >= 0 ? 'var(--green)' : 'var(--red)';
+        // Only update UI if this is for the currently active tab
+        if (symbol === currentSymbol.toUpperCase()) {
+            updatePriceUI(tick);
         }
     }
 
@@ -310,22 +352,16 @@
 
     function updateContext(ctx) {
         if (!ctx) return;
-        const symbol = ctx.Symbol || ctx.symbol || currentSymbol;
+        const symbol = (ctx.Symbol || ctx.symbol || '').toUpperCase();
+        if (!symbol) return;
 
-        // Cache context for this symbol
+        // Always cache for this symbol
         getState(symbol).context = ctx;
 
-        // Only update UI if for current symbol
-        if (symbol.toUpperCase() !== currentSymbol.toUpperCase()) return;
-
-        const r = ctx.Regime || ctx.regime || '—';
-        $('marketRegime').textContent = r;
-        $('marketRegime').style.color = r.includes('Bullish')?'var(--green)':r.includes('Bearish')?'var(--red)':'var(--gold)';
-        $('vixValue').textContent = (ctx.VIX||ctx.vix||0).toFixed?.(1) || '—';
-        $('adxValue').textContent = (ctx.ADX||ctx.adx||0).toFixed?.(1) || '—';
-        $('atrValue').textContent = (ctx.ATR||ctx.atr||0).toFixed?.(1) || '—';
-        $('expiryStatus').textContent = (ctx.IsExpiryDay||ctx.isExpiryDay) ? 'YES' : 'NO';
-        $('tradesToday').textContent = ctx.TradesToday||ctx.tradesToday||0;
+        // Only update UI if for current tab
+        if (symbol === currentSymbol.toUpperCase()) {
+            updateContextUI(ctx);
+        }
     }
 
     function renderSetups(setups) {

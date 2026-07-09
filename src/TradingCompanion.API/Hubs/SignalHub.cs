@@ -80,13 +80,13 @@ public class SignalHub : Hub
                 }
 
                 // Send cached price
-                var price = await _cacheService.GetAsync<decimal>($"price:{symbol}");
-                if (price.HasValue && price.Value > 0)
+                var price = await _cacheService.GetAsync<decimal?>($"price:{symbol}");
+                if (price != null && price > 0)
                 {
                     await Clients.Caller.SendAsync("TickUpdate", new
                     {
                         Symbol = symbol,
-                        Price = price.Value,
+                        Price = price,
                         Timestamp = DateTime.UtcNow
                     });
                 }
@@ -146,29 +146,29 @@ public class SignalHub : Hub
                 }));
             }
 
-            var price = await _cacheService.GetAsync<decimal>($"price:{sym}");
-            if (price.HasValue && price.Value > 0)
+            var price2 = await _cacheService.GetAsync<decimal?>($"price:{sym}");
+            if (price2 != null && price2 > 0)
             {
                 await Clients.Caller.SendAsync("TickUpdate", new
                 {
                     Symbol = sym,
-                    Price = price.Value,
+                    Price = price2,
                     Timestamp = DateTime.UtcNow
                 });
             }
 
-            var context = await _cacheService.GetMarketContextAsync(sym);
-            if (context != null)
+            var context2 = await _cacheService.GetMarketContextAsync(sym);
+            if (context2 != null)
             {
                 await Clients.Caller.SendAsync("MarketContext", new
                 {
                     Symbol = sym,
-                    Regime = context.Regime.ToString(),
-                    context.VIX,
-                    context.ADX,
-                    context.ATR,
-                    context.IsExpiryDay,
-                    context.TradesToday
+                    Regime = context2.Regime.ToString(),
+                    context2.VIX,
+                    context2.ADX,
+                    context2.ATR,
+                    context2.IsExpiryDay,
+                    context2.TradesToday
                 });
             }
         }

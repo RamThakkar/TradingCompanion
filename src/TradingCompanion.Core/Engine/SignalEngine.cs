@@ -3,31 +3,47 @@ using TradingCompanion.Core.Setups;
 using TradingCompanion.Domain.Entities;
 using TradingCompanion.Domain.Models;
 using TradingCompanion.Domain.Enums;
+using TradingCompanion.Domain.Interfaces;
 using TradingCompanion.Domain.Interfaces.Services;
 
 namespace TradingCompanion.Core.Engine;
 
 /// <summary>
-/// Core signal generation engine - orchestrates all setups, ranks by probability, broadcasts best signal.
+/// Core signal generation engine.
+/// 
+/// Pipeline (every 15-min candle close):
+/// 1. Evaluate all 15 setups
+/// 2. Score triggered signals via ProbabilityEngine
+/// 3. Run CrashDetection (broadcast alert if detected)
+/// 4. Rank signals, mark best as recommended
+/// 5. Save best signal to database (permanent record)
+/// 6. Cache all signals in Redis
+/// 7. Broadcast best signal + market context via SignalR
 /// </summary>
 public class SignalEngine : ISignalEngine
 {
     private readonly IEnumerable<SetupBase> _setups;
     private readonly IProbabilityEngine _probabilityEngine;
+    private readonly ICrashDetectionEngine _crashDetectionEngine;
     private readonly IRedisCacheService _cacheService;
+    private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<SignalEngine> _logger;
     private readonly IEventBroadcaster _eventBroadcaster;
 
     public SignalEngine(
         IEnumerable<SetupBase> setups,
         IProbabilityEngine probabilityEngine,
+        ICrashDetectionEngine crashDetectionEngine,
         IRedisCacheService cacheService,
+        IUnitOfWork unitOfWork,
         ILogger<SignalEngine> logger,
         IEventBroadcaster eventBroadcaster)
     {
         _setups = setups.OrderBy(s => s.Priority);
         _probabilityEngine = probabilityEngine;
+        _crashDetectionEngine = crashDetectionEngine;
         _cacheService = cacheService;
+        _unitOfWork = unitOfWork;
         _logger = logger;
         _eventBroadcaster = eventBroadcaster;
     }
@@ -47,6 +63,36 @@ public class SignalEngine : ISignalEngine
             AllSignals = new List<SignalEvaluation>()
         };
 
+        // ===== STEP 1: Run Crash Detection =====
+        var crashAlert = await _crashDetectionEngine.DetectCrashAsync(symbolCode, candles, dailyData, context);
+        if (crashAlert.IsCrashDetected)
+        {
+            _logger.LogWarning("CRASH ALERT for {Symbol}: {Type} (Confidence: {Score}%)",
+                symbolCode, crashAlert.Type, crashAlert.ConfidenceScore);
+
+            // Broadcast crash alert to dashboard
+            await _eventBroadcaster.BroadcastSignalAsync(symbolCode, new SignalResult
+            {
+                Symbol = symbolCode,
+                SignalType = SignalType.BuyPut,
+                Setup = SetupType.Setup1_OpeningRangeBreakout,
+                SetupName = $"CRASH: {crashAlert.Type}",
+                EntryPrice = crashAlert.CurrentPrice,
+                StopLoss = crashAlert.CurrentPrice + 50,
+                Target1 = crashAlert.CurrentPrice - 60,
+                Target2 = crashAlert.CurrentPrice - 70,
+                RiskRewardRatio = 1.2m,
+                ConfidenceScore = crashAlert.ConfidenceScore,
+                ProbabilityScore = crashAlert.ConfidenceScore,
+                Reason = crashAlert.RecommendedAction ?? "Crash detected",
+                GeneratedAt = DateTime.UtcNow,
+                ExpiresAt = DateTime.UtcNow.AddMinutes(15),
+                IsRecommended = true,
+                Rank = 0
+            });
+        }
+
+        // ===== STEP 2: Evaluate all 15 setups =====
         foreach (var setup in _setups)
         {
             try
@@ -55,6 +101,7 @@ public class SignalEngine : ISignalEngine
 
                 if (evaluation != null && evaluation.IsTriggered)
                 {
+                    // Score with ProbabilityEngine
                     var probability = await _probabilityEngine.CalculateProbabilityAsync(
                         symbolCode, evaluation.Setup, context);
 
@@ -72,6 +119,7 @@ public class SignalEngine : ISignalEngine
             }
         }
 
+        // ===== STEP 3: Rank and recommend =====
         if (result.AllSignals.Any())
         {
             var ranked = result.AllSignals
@@ -88,7 +136,40 @@ public class SignalEngine : ISignalEngine
             result.BestSignal = ranked.FirstOrDefault();
             result.HasSignals = true;
 
+            // ===== STEP 4: Cache in Redis =====
             await _cacheService.SetSignalsAsync(symbolCode, ranked);
+
+            // ===== STEP 5: Save best signal to database (permanent record) =====
+            if (result.BestSignal != null && result.BestSignal.IsRecommended)
+            {
+                await SaveSignalToDatabaseAsync(symbolCode, result.BestSignal);
+            }
+
+            // ===== STEP 6: Broadcast best signal via SignalR =====
+            if (result.BestSignal != null && result.BestSignal.IsRecommended)
+            {
+                var signalResult = new SignalResult
+                {
+                    Symbol = symbolCode,
+                    SignalType = result.BestSignal.SignalType,
+                    Setup = result.BestSignal.Setup,
+                    SetupName = result.BestSignal.Setup.ToString(),
+                    EntryPrice = result.BestSignal.EntryPrice,
+                    StopLoss = result.BestSignal.StopLoss,
+                    Target1 = result.BestSignal.Target1,
+                    Target2 = result.BestSignal.Target2,
+                    RiskRewardRatio = result.BestSignal.RiskReward,
+                    ConfidenceScore = result.BestSignal.ConfidenceScore,
+                    ProbabilityScore = result.BestSignal.ProbabilityScore,
+                    Reason = result.BestSignal.Reason,
+                    GeneratedAt = DateTime.UtcNow,
+                    ExpiresAt = DateTime.UtcNow.AddMinutes(30),
+                    IsRecommended = true,
+                    Rank = result.BestSignal.Rank
+                };
+
+                await _eventBroadcaster.BroadcastSignalAsync(symbolCode, signalResult);
+            }
 
             _logger.LogInformation(
                 "Generated {Count} signals for {Symbol}. Best: {Setup} ({Score}%)",
@@ -100,6 +181,52 @@ public class SignalEngine : ISignalEngine
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Save the signal to the Signals table in the database for permanent record.
+    /// This enables performance tracking and the self-learning loop.
+    /// </summary>
+    private async Task SaveSignalToDatabaseAsync(string symbolCode, SignalEvaluation signal)
+    {
+        try
+        {
+            var symbol = await _unitOfWork.SymbolRepository.GetByCodeAsync(symbolCode);
+            if (symbol == null) return;
+
+            var dbSignal = new Signal
+            {
+                SymbolId = symbol.Id,
+                Setup = signal.Setup,
+                SignalType = signal.SignalType,
+                EntryPrice = signal.EntryPrice,
+                StopLoss = signal.StopLoss,
+                Target1 = signal.Target1,
+                Target2 = signal.Target2,
+                RiskRewardRatio = signal.RiskReward,
+                ConfidenceScore = signal.ConfidenceScore,
+                ProbabilityScore = signal.ProbabilityScore,
+                Reason = signal.Reason,
+                GeneratedAt = DateTime.UtcNow,
+                ExpiresAt = DateTime.UtcNow.AddMinutes(30),
+                IsRecommended = signal.IsRecommended,
+                Rank = signal.Rank,
+                IsTaken = false,
+                IsConfirmed = false,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            await _unitOfWork.SignalRepository.AddAsync(dbSignal);
+            await _unitOfWork.SaveChangesAsync();
+
+            _logger.LogDebug("Signal saved to DB: {Symbol} {Setup} at {Price}",
+                symbolCode, signal.Setup, signal.EntryPrice);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to save signal to DB for {Symbol}", symbolCode);
+            // Don't throw — signal was already broadcast, DB save failure is non-critical
+        }
     }
 
     public async Task<SignalEngineResult> EvaluateAllSetupsAsync(
@@ -114,59 +241,38 @@ public class SignalEngine : ISignalEngine
 
     public async Task<SignalResult> GenerateBestSignalAsync(string symbolCode)
     {
-        _logger.LogInformation("Getting best signal for {Symbol}", symbolCode);
+        var signals = await _cacheService.GetSignalsAsync(symbolCode);
+        var bestSignal = signals.FirstOrDefault(s => s.IsRecommended);
 
-        try
+        if (bestSignal == null)
         {
-            var signals = await _cacheService.GetSignalsAsync(symbolCode);
-            var bestSignal = signals.FirstOrDefault(s => s.IsRecommended);
-
-            if (bestSignal == null)
-            {
-                return new SignalResult
-                {
-                    Symbol = symbolCode,
-                    SignalType = SignalType.NoTrade,
-                    Reason = "No high-probability signal found"
-                };
-            }
-
-            var result = new SignalResult
-            {
-                Symbol = symbolCode,
-                SignalType = bestSignal.SignalType,
-                Setup = bestSignal.Setup,
-                SetupName = bestSignal.Setup.ToString(),
-                EntryPrice = bestSignal.EntryPrice,
-                StopLoss = bestSignal.StopLoss,
-                Target1 = bestSignal.Target1,
-                Target2 = bestSignal.Target2,
-                RiskRewardRatio = bestSignal.RiskReward,
-                ConfidenceScore = bestSignal.ConfidenceScore,
-                ProbabilityScore = bestSignal.ProbabilityScore,
-                Reason = bestSignal.Reason,
-                GeneratedAt = DateTime.UtcNow,
-                ExpiresAt = DateTime.UtcNow.AddMinutes(30),
-                IsRecommended = bestSignal.IsRecommended,
-                Rank = bestSignal.Rank
-            };
-
-            await _eventBroadcaster.BroadcastSignalAsync(symbolCode, result);
-            _logger.LogInformation("Broadcasted signal: {Type} for {Symbol} at {Price}",
-                result.SignalType, symbolCode, result.EntryPrice);
-
-            return result;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error generating best signal for {Symbol}", symbolCode);
             return new SignalResult
             {
                 Symbol = symbolCode,
                 SignalType = SignalType.NoTrade,
-                Reason = $"Error: {ex.Message}"
+                Reason = "No high-probability signal found"
             };
         }
+
+        return new SignalResult
+        {
+            Symbol = symbolCode,
+            SignalType = bestSignal.SignalType,
+            Setup = bestSignal.Setup,
+            SetupName = bestSignal.Setup.ToString(),
+            EntryPrice = bestSignal.EntryPrice,
+            StopLoss = bestSignal.StopLoss,
+            Target1 = bestSignal.Target1,
+            Target2 = bestSignal.Target2,
+            RiskRewardRatio = bestSignal.RiskReward,
+            ConfidenceScore = bestSignal.ConfidenceScore,
+            ProbabilityScore = bestSignal.ProbabilityScore,
+            Reason = bestSignal.Reason,
+            GeneratedAt = DateTime.UtcNow,
+            ExpiresAt = DateTime.UtcNow.AddMinutes(30),
+            IsRecommended = bestSignal.IsRecommended,
+            Rank = bestSignal.Rank
+        };
     }
 
     public async Task<Signal?> GetBestSignalAsync(string symbolCode)

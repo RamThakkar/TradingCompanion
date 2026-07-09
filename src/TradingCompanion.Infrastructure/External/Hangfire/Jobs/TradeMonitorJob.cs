@@ -1,4 +1,3 @@
-using Hangfire;
 using Microsoft.Extensions.Logging;
 using TradingCompanion.Domain.Entities;
 using TradingCompanion.Domain.Enums;
@@ -7,19 +6,32 @@ using TradingCompanion.Domain.Interfaces.Services;
 
 namespace TradingCompanion.Infrastructure.External.Hangfire.Jobs;
 
+/// <summary>
+/// Monitors open trades every minute during market hours.
+/// When a trade hits SL/T1/T2:
+/// 1. Closes the trade with P&L
+/// 2. Updates SetupAccuracy (self-learning loop)
+/// 3. Broadcasts trade update to dashboard
+/// </summary>
 public class TradeMonitorJob
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IRedisCacheService _cacheService;
+    private readonly IProbabilityEngine _probabilityEngine;
+    private readonly IEventBroadcaster _eventBroadcaster;
     private readonly ILogger<TradeMonitorJob> _logger;
 
     public TradeMonitorJob(
         IUnitOfWork unitOfWork,
         IRedisCacheService cacheService,
+        IProbabilityEngine probabilityEngine,
+        IEventBroadcaster eventBroadcaster,
         ILogger<TradeMonitorJob> logger)
     {
         _unitOfWork = unitOfWork;
         _cacheService = cacheService;
+        _probabilityEngine = probabilityEngine;
+        _eventBroadcaster = eventBroadcaster;
         _logger = logger;
     }
 
@@ -49,11 +61,10 @@ public class TradeMonitorJob
 
     private async Task MonitorTradeAsync(TradeJournal trade)
     {
-        // Get current price for the symbol
-        var currentPrice = await GetCurrentPriceAsync(trade.Symbol.Code);
-        if (currentPrice == null) return;
+        var currentPrice = await GetCurrentPriceAsync(trade.Symbol?.Code ?? string.Empty);
+        if (currentPrice == null || currentPrice == 0) return;
 
-        // Check if SL is hit
+        // Check SL hit
         if (trade.Direction == "Long" && currentPrice <= trade.StopLoss)
         {
             await CloseTradeAsync(trade, TradeStatus.SLHit, currentPrice.Value);
@@ -62,7 +73,7 @@ public class TradeMonitorJob
         {
             await CloseTradeAsync(trade, TradeStatus.SLHit, currentPrice.Value);
         }
-        // Check if T1 is hit
+        // Check T1 hit
         else if (trade.Direction == "Long" && currentPrice >= trade.Target1)
         {
             await CloseTradeAsync(trade, TradeStatus.T1Hit, currentPrice.Value);
@@ -71,7 +82,7 @@ public class TradeMonitorJob
         {
             await CloseTradeAsync(trade, TradeStatus.T1Hit, currentPrice.Value);
         }
-        // Check if T2 is hit
+        // Check T2 hit
         else if (trade.Direction == "Long" && currentPrice >= trade.Target2)
         {
             await CloseTradeAsync(trade, TradeStatus.T2Hit, currentPrice.Value);
@@ -84,12 +95,13 @@ public class TradeMonitorJob
 
     private async Task<decimal?> GetCurrentPriceAsync(string symbolCode)
     {
-        // Get from cache or live feed
-        return await _cacheService.GetAsync<decimal>($"price:{symbolCode}");
+        if (string.IsNullOrEmpty(symbolCode)) return null;
+        return await _cacheService.GetAsync<decimal?>($"price:{symbolCode}");
     }
 
     private async Task CloseTradeAsync(TradeJournal trade, TradeStatus status, decimal exitPrice)
     {
+        // 1. Close the trade
         trade.Status = status;
         trade.ExitPrice = exitPrice;
         trade.ExitTime = DateTime.UtcNow;
@@ -97,10 +109,40 @@ public class TradeMonitorJob
             ? exitPrice - trade.EntryPrice
             : trade.EntryPrice - exitPrice;
 
+        // Calculate risk-reward achieved
+        var risk = Math.Abs(trade.EntryPrice - trade.StopLoss);
+        if (risk > 0)
+        {
+            trade.RiskRewardAchieved = Math.Abs(trade.ProfitPoints ?? 0) / risk;
+        }
+
         _unitOfWork.TradeJournalRepository.Update(trade);
         await _unitOfWork.SaveChangesAsync();
 
-        _logger.LogInformation("Trade {TradeId} closed: {Status} at {ExitPrice:F2}, P&L: {ProfitPoints:F2}",
+        _logger.LogInformation("Trade {TradeId} closed: {Status} at {ExitPrice:F2}, P&L: {ProfitPoints:F2} pts",
             trade.Id, status, exitPrice, trade.ProfitPoints);
+
+        // 2. SELF-LEARNING: Update SetupAccuracy so probability scores improve over time
+        if (!string.IsNullOrEmpty(trade.SetupUsed))
+        {
+            var wasSuccessful = status == TradeStatus.T1Hit || status == TradeStatus.T2Hit;
+            var riskReward = trade.RiskRewardAchieved ?? 0;
+
+            await _probabilityEngine.UpdateSetupAccuracyAsync(trade.SetupUsed, wasSuccessful, riskReward);
+
+            _logger.LogInformation("SetupAccuracy updated: {Setup} → {Result} (RR: {RR:F2})",
+                trade.SetupUsed, wasSuccessful ? "WIN" : "LOSS", riskReward);
+        }
+
+        // 3. Broadcast trade update to dashboard
+        await _eventBroadcaster.BroadcastTradeUpdateAsync(new
+        {
+            TradeId = trade.Id,
+            Symbol = trade.Symbol?.Code,
+            Status = status.ToString(),
+            ExitPrice = exitPrice,
+            ProfitPoints = trade.ProfitPoints,
+            RiskRewardAchieved = trade.RiskRewardAchieved
+        });
     }
 }

@@ -1,4 +1,6 @@
 using Hangfire;
+using FluentValidation;
+using FluentValidation.AspNetCore;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 using TradingCompanion.API.Hubs;
@@ -26,6 +28,26 @@ builder.Host.UseSerilog((context, config) =>
 // ===== SERVICES =====
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
+
+// FluentValidation - auto-register all validators in the API assembly
+builder.Services.AddValidatorsFromAssemblyContaining<Program>();
+builder.Services.AddFluentValidationAutoValidation();
+
+// Override default model state validation to use our ApiResponse format
+builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(options =>
+{
+    options.InvalidModelStateResponseFactory = context =>
+    {
+        var errors = context.ModelState
+            .Where(ms => ms.Value?.Errors.Count > 0)
+            .ToDictionary(
+                kvp => kvp.Key,
+                kvp => kvp.Value!.Errors.Select(e => e.ErrorMessage).ToArray());
+
+        var response = TradingCompanion.API.Common.Responses.ApiResponseFactory.ValidationError(errors);
+        return new Microsoft.AspNetCore.Mvc.ObjectResult(response) { StatusCode = 422 };
+    };
+});
 
 // SignalR
 builder.Services.AddSignalR(options =>

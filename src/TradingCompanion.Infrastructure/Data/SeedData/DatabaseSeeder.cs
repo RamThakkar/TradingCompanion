@@ -31,7 +31,7 @@ public static class DatabaseSeeder
                     Name = "Bank Nifty",
                     Code = "BANKNIFTY",
                     Type = SymbolType.BankNifty,
-                    AngelOneToken = "99926001",
+                    AngelOneToken = "99926009",
                     LotSize = 25,
                     TickSize = 0.05m,
                     IsActive = true,

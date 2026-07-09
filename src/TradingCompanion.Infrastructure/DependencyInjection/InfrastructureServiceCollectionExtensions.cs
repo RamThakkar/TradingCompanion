@@ -54,10 +54,8 @@ public static class InfrastructureServiceCollectionExtensions
         });
 
         // ===== ANGEL ONE SERVICES =====
-        // ✅ Register as Singleton - BackgroundService must be Singleton
         services.AddSingleton<AngelOneAuthService>();
-
-        // ✅ Register as Singleton (IHostedService)
+        services.AddSingleton<AngelOneHistoricalService>();
         services.AddHostedService<AngelOneWebSocketService>();
 
         // ✅ Ensure RedisCacheService is Singleton

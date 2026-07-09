@@ -41,12 +41,12 @@ public class AngelOneWebSocketService : BackgroundService
     private const int MaxReconnectAttempts = 15;
 
     // Symbol configuration: Code → AngelOne Token
-    // NIFTY=99926000, BANKNIFTY=99926009, SENSEX=99926002 (all on NSE exchange=1)
+    // NIFTY=99926000 (NSE), BANKNIFTY=99926009 (NSE), SENSEX=99919000 (BSE)
     private readonly Dictionary<string, string> _symbolTokens = new()
     {
         { "NIFTY", "99926000" },
         { "BANKNIFTY", "99926009" },
-        { "SENSEX", "99926002" }
+        { "SENSEX", "99919000" }
     };
 
     // Reverse lookup: token → symbol code

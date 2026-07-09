@@ -56,13 +56,13 @@ public class CandleBackfillJob
             // Enqueue each symbol+timeframe as independent background job
             // They run in parallel and can retry independently
             _backgroundJobClient.Enqueue(() =>
-                BackfillSymbolTimeframeAsync(symbol.Code, symbol.AngelOneToken, symbol.Id, TimeFrame.Daily, 3, 0));
+                BackfillSymbolTimeframeAsync(symbol.Code, symbol.AngelOneToken, symbol.Exchange, symbol.Id, TimeFrame.Daily, 3, 0));
 
             _backgroundJobClient.Enqueue(() =>
-                BackfillSymbolTimeframeAsync(symbol.Code, symbol.AngelOneToken, symbol.Id, TimeFrame.FifteenMinute, 0, 6));
+                BackfillSymbolTimeframeAsync(symbol.Code, symbol.AngelOneToken, symbol.Exchange, symbol.Id, TimeFrame.FifteenMinute, 0, 6));
 
             _backgroundJobClient.Enqueue(() =>
-                BackfillSymbolTimeframeAsync(symbol.Code, symbol.AngelOneToken, symbol.Id, TimeFrame.FiveMinute, 0, 1));
+                BackfillSymbolTimeframeAsync(symbol.Code, symbol.AngelOneToken, symbol.Exchange, symbol.Id, TimeFrame.FiveMinute, 0, 1));
 
             _logger.LogInformation("CandleBackfillJob: Enqueued 3 backfill tasks for {Symbol}", symbol.Code);
         }
@@ -83,6 +83,7 @@ public class CandleBackfillJob
     public async Task BackfillSymbolTimeframeAsync(
         string symbolCode,
         string angelOneToken,
+        string exchange,
         long symbolId,
         TimeFrame timeFrame,
         int yearsBack,
@@ -131,7 +132,7 @@ public class CandleBackfillJob
 
             // Fetch in chunks and store immediately (callback pattern - no RAM accumulation)
             await historicalService.FetchCandlesInChunksAsync(
-                symbolId, angelOneToken, "NSE", timeFrame, fromDate, toDate,
+                symbolId, angelOneToken, exchange, timeFrame, fromDate, toDate,
                 onChunkReceived: async (chunk) =>
                 {
                     var (stored, skipped) = await StoreChunkWithDeduplicationAsync(unitOfWork, symbolCode, timeFrame, chunk);

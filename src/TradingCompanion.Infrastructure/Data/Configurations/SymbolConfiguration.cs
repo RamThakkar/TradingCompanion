@@ -24,6 +24,11 @@ public class SymbolConfiguration : IEntityTypeConfiguration<Symbol>
             .HasMaxLength(20)
             .IsRequired();
 
+        builder.Property(e => e.Exchange)
+            .HasMaxLength(10)
+            .IsRequired()
+            .HasDefaultValue("NSE");
+
         builder.Property(e => e.LotSize)
             .HasPrecision(18, 4);
 

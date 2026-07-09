@@ -156,15 +156,21 @@ public class AngelOneWebSocketService : BackgroundService
     private async Task SubscribeAsync(CancellationToken ct)
     {
         // Subscribe in Quote mode (mode=2) for OHLCV data
-        var subscribeMsg = new
+        // Note: "params" is the Angel One API field name but it's a C# keyword,
+        // so we use a Dictionary to serialize with the correct key name.
+        var subscribeMsg = new Dictionary<string, object>
         {
-            action = 1,  // Subscribe
-            params = new
+            ["action"] = 1,
+            ["params"] = new Dictionary<string, object>
             {
-                mode = 2,  // Quote mode (LTP + OHLC + Volume)
-                tokenList = new[]
+                ["mode"] = 2,
+                ["tokenList"] = new[]
                 {
-                    new { exchangeType = 1, tokens = _symbolTokens.Values.ToArray() } // NSE
+                    new Dictionary<string, object>
+                    {
+                        ["exchangeType"] = 1,
+                        ["tokens"] = _symbolTokens.Values.ToArray()
+                    }
                 }
             }
         };

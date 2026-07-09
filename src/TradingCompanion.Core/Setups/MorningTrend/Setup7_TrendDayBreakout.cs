@@ -119,8 +119,7 @@ public class Setup7_TrendDayBreakout : SetupBase
                 return Task.FromResult<SignalEvaluation?>(null);
 
             var entry = Math.Round(first4[3].Close, 2);
-            var sl = Math.Round(entry - StopLossPoints, 2);
-            var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
+            var (sl, t1, t2) = CalculateATRLevels(entry, SignalType.BuyCall, candles);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyCall,
@@ -139,8 +138,7 @@ public class Setup7_TrendDayBreakout : SetupBase
                 return Task.FromResult<SignalEvaluation?>(null);
 
             var entry = Math.Round(first4[3].Close, 2);
-            var sl = Math.Round(entry + StopLossPoints, 2);
-            var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
+            var (sl, t1, t2) = CalculateATRLevels(entry, SignalType.BuyPut, candles);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyPut,

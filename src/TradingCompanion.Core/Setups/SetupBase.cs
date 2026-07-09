@@ -25,7 +25,11 @@ public abstract class SetupBase
     // ===== SHARED CONFIGURATION (applies to ALL setups) =====
     protected const decimal MinADX = 18m;           // Minimum ADX to confirm market has direction
     protected const decimal MinCandleBody = 15m;    // Minimum candle body size (points) to be "strong"
-    protected const int StopLossPoints = 40;        // Standard SL for all setups (40 pts)
+
+    // SL/Target multipliers (ATR-based, scales per symbol automatically)
+    protected const decimal SL_ATR_Multiplier = 1.0m;   // SL = 1.0 × ATR
+    protected const decimal T1_ATR_Multiplier = 1.5m;   // T1 = 1.5 × ATR
+    protected const decimal T2_ATR_Multiplier = 2.5m;   // T2 = 2.5 × ATR
 
     protected SetupBase(ITechnicalIndicatorService indicatorService, ILogger logger)
     {
@@ -124,6 +128,7 @@ public abstract class SetupBase
     /// <summary>
     /// Check if a candle is genuinely "strong" (meaningful body, not noise).
     /// Body must be > 60% of range AND body > MinCandleBody points.
+    /// For ATR-aware check, use IsStrongCandleForSymbol() instead.
     /// </summary>
     protected bool IsStrongCandle(Candle candle)
     {
@@ -171,31 +176,60 @@ public abstract class SetupBase
     }
 
     /// <summary>
-    /// Calculate targets with a minimum floor.
-    /// Target = MAX(calculated, minimumFloor)
-    /// On volatile days: targets are bigger (calculated wins).
-    /// On quiet days: targets hit the floor (guaranteed minimum R:R).
+    /// Calculate SL and Targets based on ATR (scales automatically per symbol).
+    /// 
+    /// This is THE KEY method that makes the system work across all indices:
+    /// - NIFTY (ATR ~35):  SL=35, T1=52, T2=87
+    /// - BANKNIFTY (ATR ~90): SL=90, T1=135, T2=225
+    /// - SENSEX (ATR ~120): SL=120, T1=180, T2=300
+    /// 
+    /// Usage:
+    ///   var (sl, t1, t2) = CalculateATRLevels(entry, SignalType.BuyCall, candles);
     /// </summary>
-    protected (decimal T1, decimal T2) CalculateTargets(
+    protected (decimal SL, decimal T1, decimal T2) CalculateATRLevels(
         decimal entry,
-        decimal sl,
-        decimal minT1 = 60,
-        decimal minT2 = 70,
-        decimal riskMultiplierT1 = 1.5m,
-        decimal riskMultiplierT2 = 2.5m)
+        SignalType signalType,
+        IReadOnlyList<Candle> candles)
     {
-        var risk = Math.Abs(entry - sl);
-        var direction = entry > sl ? 1 : -1;
+        // Calculate ATR from last 14 candles
+        var atr = _indicatorService.CalculateATR(candles, 14);
 
-        var calculatedT1 = risk * riskMultiplierT1;
-        var calculatedT2 = risk * riskMultiplierT2;
+        // Ensure minimum ATR (avoid division by zero or too-tight levels)
+        if (atr < 10) atr = 10;
 
-        var t1Distance = Math.Max(calculatedT1, minT1);
-        var t2Distance = Math.Max(calculatedT2, minT2);
+        var slDistance = Math.Round(atr * SL_ATR_Multiplier, 2);
+        var t1Distance = Math.Round(atr * T1_ATR_Multiplier, 2);
+        var t2Distance = Math.Round(atr * T2_ATR_Multiplier, 2);
 
-        return (
-            Math.Round(entry + (t1Distance * direction), 2),
-            Math.Round(entry + (t2Distance * direction), 2)
-        );
+        if (signalType == SignalType.BuyCall)
+        {
+            return (
+                Math.Round(entry - slDistance, 2),   // SL below entry
+                Math.Round(entry + t1Distance, 2),  // T1 above entry
+                Math.Round(entry + t2Distance, 2)   // T2 above entry
+            );
+        }
+        else
+        {
+            return (
+                Math.Round(entry + slDistance, 2),   // SL above entry
+                Math.Round(entry - t1Distance, 2),  // T1 below entry
+                Math.Round(entry - t2Distance, 2)   // T2 below entry
+            );
+        }
+    }
+
+    /// <summary>
+    /// Check if a candle body is meaningful for this symbol's ATR.
+    /// A "strong" candle should have body > 40% of ATR.
+    /// </summary>
+    protected bool IsStrongCandleForSymbol(Candle candle, IReadOnlyList<Candle> candles)
+    {
+        var atr = _indicatorService.CalculateATR(candles, 14);
+        if (atr < 5) return false;
+
+        return candle.BodyRatio > 0.6m
+               && candle.WickRatio < 0.4m
+               && candle.Body >= atr * 0.4m;  // Body must be at least 40% of ATR
     }
 }

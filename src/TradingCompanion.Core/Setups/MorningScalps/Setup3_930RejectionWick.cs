@@ -57,8 +57,7 @@ public class Setup3_930RejectionWick : SetupBase
             secondCandle.UpperWick > secondCandle.Body * 2) // Wick must be > 2x body
         {
             var entry = Math.Round(secondCandle.Close, 2);
-            var sl = Math.Round(entry + StopLossPoints, 2);
-            var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
+            var (sl, t1, t2) = CalculateATRLevels(entry, SignalType.BuyPut, candles);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyPut,
@@ -77,8 +76,7 @@ public class Setup3_930RejectionWick : SetupBase
             secondCandle.LowerWick > secondCandle.Body * 2) // Wick must be > 2x body
         {
             var entry = Math.Round(secondCandle.Close, 2);
-            var sl = Math.Round(entry - StopLossPoints, 2);
-            var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
+            var (sl, t1, t2) = CalculateATRLevels(entry, SignalType.BuyCall, candles);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyCall,

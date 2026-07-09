@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Mvc;
-using TradingCompanion.API.Common.Exceptions;
 using TradingCompanion.Domain.Interfaces;
 using TradingCompanion.Domain.Interfaces.Services;
 

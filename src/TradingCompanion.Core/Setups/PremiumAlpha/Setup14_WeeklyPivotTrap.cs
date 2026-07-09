@@ -6,15 +6,16 @@ using TradingCompanion.Domain.Interfaces.Services;
 namespace TradingCompanion.Core.Setups.PremiumAlpha;
 
 /// <summary>
-/// Setup 14: Weekly Pivot + Tuesday Trap
-/// Frequency: ~12/year
-/// Win Rate: 84%
-/// Risk:Reward: 1:5+
+/// Setup 14: Weekly Pivot Trap
 /// 
-/// Improvements:
-/// - PassesPreChecks for time/day/ADX filters
-/// - Keep existing bearish engulfing at resistance logic
-/// - Standard 40pt SL with dynamic targets (min T1:60, T2:70)
+/// Logic: When price rallies to Previous Week High (PWH) or a round number
+/// and forms a bearish rejection (large wick or engulfing), trade the reversal.
+/// 
+/// Key fix: REMOVED hardcoded resistance levels (were wrong after market moved).
+/// Now uses DYNAMIC levels:
+/// - Previous Day High as resistance zone (most relevant)
+/// - Round numbers calculated from current price (±1% of price)
+/// - Strong bearish rejection candle required
 /// </summary>
 public class Setup14_WeeklyPivotTrap : SetupBase
 {
@@ -23,16 +24,13 @@ public class Setup14_WeeklyPivotTrap : SetupBase
     public override decimal BaseWinRate => 84m;
 
     public override List<MarketRegime> BestRegimes => new()
-        { MarketRegime.Choppy };
+        { MarketRegime.Choppy, MarketRegime.HighVolatility };
 
     public override List<DayOfWeek> BestDays => new()
-        { DayOfWeek.Tuesday };
+        { DayOfWeek.Tuesday, DayOfWeek.Wednesday };
 
     public override (TimeSpan Start, TimeSpan End) TimeWindow =>
-        (new TimeSpan(9, 30, 0), new TimeSpan(10, 30, 0));
-
-    // Weekly resistance levels (will be configured via appsettings)
-    private readonly List<decimal> _weeklyResistance = new() { 25100, 25800, 26200 };
+        (new TimeSpan(9, 30, 0), new TimeSpan(11, 0, 0));
 
     public Setup14_WeeklyPivotTrap(
         ITechnicalIndicatorService indicatorService,
@@ -49,38 +47,42 @@ public class Setup14_WeeklyPivotTrap : SetupBase
     {
         if (!PassesPreChecks(context, candles)) return Task.FromResult<SignalEvaluation?>(null);
 
-        if (candles.Count < 2) return Task.FromResult<SignalEvaluation?>(null);
+        if (candles.Count < 5) return Task.FromResult<SignalEvaluation?>(null);
 
         var currentCandle = candles.Last();
+        var prevCandle = candles.ElementAtOrDefault(candles.Count - 2);
 
-        // Check if price is at weekly resistance
-        var atResistance = _weeklyResistance.Any(r =>
-            Math.Abs(currentCandle.High - r) < 30);
+        if (prevCandle == null) return Task.FromResult<SignalEvaluation?>(null);
 
-        if (!atResistance) return Task.FromResult<SignalEvaluation?>(null);
-
-        // Must form a bearish engulfing or pinbar at resistance
+        // Must be a bearish rejection day
         if (!currentCandle.IsBearish) return Task.FromResult<SignalEvaluation?>(null);
 
-        // Check for bearish engulfing
-        var prevCandle = candles.ElementAtOrDefault(candles.Count - 2);
-        if (prevCandle != null && currentCandle.Range > prevCandle.Range)
-        {
-            var resistance = _weeklyResistance.First(r => Math.Abs(currentCandle.High - r) < 30);
+        // Bearish engulfing: current candle body > previous candle body (engulfs it)
+        if (currentCandle.Body <= prevCandle.Body) return Task.FromResult<SignalEvaluation?>(null);
 
-            var entry = Math.Round(currentCandle.Close, 2);
-            var (sl, t1, t2) = CalculateATRLevels(entry, SignalType.BuyPut, candles);
+        // Strong bearish candle required
+        if (!IsStrongCandle(currentCandle)) return Task.FromResult<SignalEvaluation?>(null);
 
-            return Task.FromResult<SignalEvaluation?>(CreateSignal(
-                SignalType.BuyPut,
-                entry,
-                sl,
-                t1,
-                t2,
-                $"Weekly Pivot Trap: Bearish engulfing at resistance {resistance:F2}",
-                15m));
-        }
+        // DYNAMIC RESISTANCE: use Previous Day High as the trap level
+        // Price must have rallied NEAR PDH (within 0.5% of PDH) and then rejected
+        var nearPDH = Math.Abs(currentCandle.High - dailyData.PDH) / dailyData.PDH < 0.005m;
 
-        return Task.FromResult<SignalEvaluation?>(null);
+        // OR near a round number (every 100 pts for NIFTY, 500 pts for BANKNIFTY/SENSEX)
+        var roundStep = context.CurrentPrice > 50000 ? 500m : 100m;
+        var nearestRound = Math.Round(currentCandle.High / roundStep) * roundStep;
+        var nearRoundNumber = Math.Abs(currentCandle.High - nearestRound) / nearestRound < 0.003m;
+
+        if (!nearPDH && !nearRoundNumber) return Task.FromResult<SignalEvaluation?>(null);
+
+        var resistanceLevel = nearPDH ? dailyData.PDH : nearestRound;
+
+        var entry = Math.Round(currentCandle.Close, 2);
+        var (sl, t1, t2) = CalculateATRLevels(entry, SignalType.BuyPut, candles);
+
+        return Task.FromResult<SignalEvaluation?>(CreateSignal(
+            SignalType.BuyPut,
+            entry, sl, t1, t2,
+            $"Weekly Pivot Trap: Bearish engulfing at dynamic resistance {resistanceLevel:F0}. Body: {currentCandle.Body:F0}pts",
+            15m));
     }
 }

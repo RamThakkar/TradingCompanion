@@ -25,7 +25,7 @@ public class RegimeCalculatorJob
 
     public async Task ExecuteAsync()
     {
-        _logger.LogInformation("🔄 Regime Calculator Job started at {Time}", DateTime.Now);
+        _logger.LogInformation("Regime Calculator Job started at {Time}", DateTime.Now);
 
         try
         {
@@ -37,14 +37,14 @@ public class RegimeCalculatorJob
                 var vixData = await _unitOfWork.VIXRepository.GetRangeAsync(
                     DateTime.UtcNow.AddDays(-30), DateTime.UtcNow);
 
-                _logger.LogInformation($"📊 Regime calculated for {symbol.Code}");
+                _logger.LogInformation("Regime calculated for {Symbol}", symbol.Code);
             }
 
-            _logger.LogInformation("✅ Regime Calculator Job completed at {Time}", DateTime.Now);
+            _logger.LogInformation("Regime Calculator Job completed at {Time}", DateTime.Now);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "❌ Regime Calculator Job failed");
+            _logger.LogError(ex, "Regime Calculator Job failed");
             throw;
         }
     }

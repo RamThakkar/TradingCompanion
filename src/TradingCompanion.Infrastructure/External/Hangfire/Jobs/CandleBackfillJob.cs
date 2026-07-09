@@ -1,4 +1,7 @@
+using Hangfire;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using TradingCompanion.Domain.Entities;
 using TradingCompanion.Domain.Enums;
 using TradingCompanion.Domain.Interfaces;
 using TradingCompanion.Infrastructure.External.AngelOne;
@@ -6,139 +9,190 @@ using TradingCompanion.Infrastructure.External.AngelOne;
 namespace TradingCompanion.Infrastructure.External.Hangfire.Jobs;
 
 /// <summary>
-/// Backfills historical candle data from Angel One.
-/// On first run: fetches 3 years of data (Daily + 15-min).
-/// On subsequent runs: fetches only missing recent data.
+/// Orchestrates historical candle backfill from Angel One.
 /// 
-/// Symbols: NIFTY (99926000), BANKNIFTY (99926009), SENSEX (99926002)
-/// Exchange: NSE
+/// Design:
+/// - The main ExecuteAsync() enqueues independent Hangfire background jobs per symbol+timeframe.
+/// - Each BackfillSymbolTimeframeAsync() runs independently, can be retried, doesn't block others.
+/// - Data is fetched in chunks (per API limits) and stored immediately (no RAM accumulation).
+/// - Duplicate prevention: checks DB before inserting each batch.
+/// - Incremental: resumes from last stored candle timestamp.
+/// 
+/// Schedule: Runs daily at 8:30 AM IST (before market open).
+/// First run: full 3-year backfill. Subsequent runs: incremental only.
 /// </summary>
 public class CandleBackfillJob
 {
-    private readonly IUnitOfWork _unitOfWork;
-    private readonly AngelOneHistoricalService _historicalService;
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly IBackgroundJobClient _backgroundJobClient;
     private readonly ILogger<CandleBackfillJob> _logger;
 
     public CandleBackfillJob(
-        IUnitOfWork unitOfWork,
-        AngelOneHistoricalService historicalService,
+        IServiceScopeFactory scopeFactory,
+        IBackgroundJobClient backgroundJobClient,
         ILogger<CandleBackfillJob> logger)
     {
-        _unitOfWork = unitOfWork;
-        _historicalService = historicalService;
+        _scopeFactory = scopeFactory;
+        _backgroundJobClient = backgroundJobClient;
         _logger = logger;
     }
 
     /// <summary>
-    /// Main entry point. Fetches missing candle data for all active symbols.
+    /// Main entry point (called by Hangfire scheduler).
+    /// Enqueues separate background jobs for each symbol + timeframe combination.
     /// </summary>
+    [AutomaticRetry(Attempts = 2)]
     public async Task ExecuteAsync()
     {
-        _logger.LogInformation("Candle Backfill Job started at {Time}", DateTime.Now);
+        _logger.LogInformation("CandleBackfillJob: Enqueueing backfill tasks for all active symbols");
 
-        try
+        using var scope = _scopeFactory.CreateScope();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+
+        var symbols = await unitOfWork.SymbolRepository.GetActiveSymbolsAsync();
+
+        foreach (var symbol in symbols)
         {
-            var symbols = await _unitOfWork.SymbolRepository.GetActiveSymbolsAsync();
+            // Enqueue each symbol+timeframe as independent background job
+            // They run in parallel and can retry independently
+            _backgroundJobClient.Enqueue(() =>
+                BackfillSymbolTimeframeAsync(symbol.Code, symbol.AngelOneToken, symbol.Id, TimeFrame.Daily, 3, 0));
 
-            foreach (var symbol in symbols)
-            {
-                _logger.LogInformation("Backfilling {Symbol} (Token: {Token})...", symbol.Code, symbol.AngelOneToken);
+            _backgroundJobClient.Enqueue(() =>
+                BackfillSymbolTimeframeAsync(symbol.Code, symbol.AngelOneToken, symbol.Id, TimeFrame.FifteenMinute, 0, 6));
 
-                // 1. Fetch Daily candles (3 years = ~750 trading days)
-                await BackfillTimeframeAsync(symbol.Id, symbol.AngelOneToken, "NSE",
-                    TimeFrame.Daily, years: 3);
+            _backgroundJobClient.Enqueue(() =>
+                BackfillSymbolTimeframeAsync(symbol.Code, symbol.AngelOneToken, symbol.Id, TimeFrame.FiveMinute, 0, 1));
 
-                // 2. Fetch 15-min candles (last 6 months - API limit ~200 days per request)
-                await BackfillTimeframeAsync(symbol.Id, symbol.AngelOneToken, "NSE",
-                    TimeFrame.FifteenMinute, years: 0, months: 6);
-
-                // 3. Fetch 5-min candles (last 1 month)
-                await BackfillTimeframeAsync(symbol.Id, symbol.AngelOneToken, "NSE",
-                    TimeFrame.FiveMinute, years: 0, months: 1);
-
-                _logger.LogInformation("Completed backfill for {Symbol}", symbol.Code);
-            }
-
-            _logger.LogInformation("Candle Backfill Job completed at {Time}", DateTime.Now);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Candle Backfill Job failed");
-            throw;
+            _logger.LogInformation("CandleBackfillJob: Enqueued 3 backfill tasks for {Symbol}", symbol.Code);
         }
     }
 
-    private async Task BackfillTimeframeAsync(
-        long symbolId, string angelOneToken, string exchange,
-        TimeFrame timeFrame, int years = 0, int months = 0)
+    /// <summary>
+    /// Backfill a single symbol + timeframe combination.
+    /// Runs as an independent Hangfire background job.
+    /// 
+    /// Key features:
+    /// - Resumes from last stored candle (incremental)
+    /// - Processes data in chunks (no RAM buildup)
+    /// - Deduplicates before inserting each batch
+    /// - Logs progress periodically
+    /// </summary>
+    [AutomaticRetry(Attempts = 3)]
+    [Queue("data-fetch")]
+    public async Task BackfillSymbolTimeframeAsync(
+        string symbolCode,
+        string angelOneToken,
+        long symbolId,
+        TimeFrame timeFrame,
+        int yearsBack,
+        int monthsBack)
     {
+        _logger.LogInformation(
+            "BackfillSymbolTimeframe: Starting {Symbol} {TimeFrame} (lookback: {Years}y {Months}m)",
+            symbolCode, timeFrame, yearsBack, monthsBack);
+
+        using var scope = _scopeFactory.CreateScope();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        var historicalService = scope.ServiceProvider.GetRequiredService<AngelOneHistoricalService>();
+
         try
         {
-            // Determine start date: either from last stored candle or from N years/months ago
-            var latestCandle = await _unitOfWork.CandleRepository.GetLatestCandleAsync(
-                (await _unitOfWork.SymbolRepository.GetByCodeAsync(
-                    (await _unitOfWork.SymbolRepository.GetActiveSymbolsAsync())
-                    .First(s => s.Id == symbolId).Code))?.Code ?? "",
-                timeFrame);
+            // Determine start date: resume from last stored candle or go back N years/months
+            var latestCandle = await unitOfWork.CandleRepository.GetLatestCandleAsync(symbolCode, timeFrame);
 
             DateTime fromDate;
             if (latestCandle != null)
             {
-                // Incremental: start from last stored candle
                 fromDate = latestCandle.Timestamp.AddMinutes(1);
-                _logger.LogInformation("Incremental backfill for {TF}: from {From:yyyy-MM-dd HH:mm}",
-                    timeFrame, fromDate);
+                _logger.LogInformation(
+                    "BackfillSymbolTimeframe: Incremental mode for {Symbol} {TimeFrame}, resuming from {From:yyyy-MM-dd HH:mm}",
+                    symbolCode, timeFrame, fromDate);
             }
             else
             {
-                // Full backfill: go back N years/months
-                fromDate = DateTime.Now.AddYears(-years).AddMonths(-months);
-                _logger.LogInformation("Full backfill for {TF}: from {From:yyyy-MM-dd}", timeFrame, fromDate);
+                fromDate = DateTime.Now.AddYears(-yearsBack).AddMonths(-monthsBack);
+                _logger.LogInformation(
+                    "BackfillSymbolTimeframe: Full backfill for {Symbol} {TimeFrame}, starting from {From:yyyy-MM-dd}",
+                    symbolCode, timeFrame, fromDate);
             }
 
             var toDate = DateTime.Now;
 
-            // For intraday, only fetch during market hours (9:15 - 15:30 IST)
-            if (timeFrame != TimeFrame.Daily)
-            {
-                if (fromDate.TimeOfDay == TimeSpan.Zero)
-                    fromDate = fromDate.Date.AddHours(9).AddMinutes(15);
-
-                if (toDate.TimeOfDay == TimeSpan.Zero || toDate.TimeOfDay > new TimeSpan(15, 30, 0))
-                    toDate = toDate.Date.AddHours(15).AddMinutes(30);
-            }
-
             if (fromDate >= toDate)
             {
-                _logger.LogDebug("No new data to fetch for {TF}", timeFrame);
+                _logger.LogInformation("BackfillSymbolTimeframe: {Symbol} {TimeFrame} is up to date, nothing to fetch",
+                    symbolCode, timeFrame);
                 return;
             }
 
-            // Fetch from Angel One
-            var candles = await _historicalService.FetchCandlesAsync(
-                symbolId, angelOneToken, exchange, timeFrame, fromDate, toDate);
+            var totalStored = 0;
+            var totalDuplicatesSkipped = 0;
 
-            if (!candles.Any())
-            {
-                _logger.LogDebug("No candles returned for {TF} from {From} to {To}", timeFrame, fromDate, toDate);
-                return;
-            }
+            // Fetch in chunks and store immediately (callback pattern - no RAM accumulation)
+            await historicalService.FetchCandlesInChunksAsync(
+                symbolId, angelOneToken, "NSE", timeFrame, fromDate, toDate,
+                onChunkReceived: async (chunk) =>
+                {
+                    var (stored, skipped) = await StoreChunkWithDeduplicationAsync(unitOfWork, symbolCode, timeFrame, chunk);
+                    totalStored += stored;
+                    totalDuplicatesSkipped += skipped;
+                });
 
-            // Store in database in batches of 500
-            var batchSize = 500;
-            for (int i = 0; i < candles.Count; i += batchSize)
-            {
-                var batch = candles.Skip(i).Take(batchSize);
-                await _unitOfWork.CandleRepository.AddCandlesAsync(batch);
-                await _unitOfWork.SaveChangesAsync();
-            }
-
-            _logger.LogInformation("Stored {Count} {TF} candles for symbol {SymbolId}",
-                candles.Count, timeFrame, symbolId);
+            _logger.LogInformation(
+                "BackfillSymbolTimeframe: Completed {Symbol} {TimeFrame} | Stored: {Stored} | Duplicates skipped: {Skipped}",
+                symbolCode, timeFrame, totalStored, totalDuplicatesSkipped);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error backfilling {TF} for symbol {SymbolId}", timeFrame, symbolId);
+            _logger.LogError(ex,
+                "BackfillSymbolTimeframe: Failed for {Symbol} {TimeFrame}. Will retry.",
+                symbolCode, timeFrame);
+            throw; // Hangfire will retry
         }
+    }
+
+    /// <summary>
+    /// Store a chunk of candles with duplicate prevention.
+    /// Uses HasCandleAsync to check each candle before inserting.
+    /// Batches inserts for efficiency.
+    /// </summary>
+    private async Task<(int stored, int skipped)> StoreChunkWithDeduplicationAsync(
+        IUnitOfWork unitOfWork,
+        string symbolCode,
+        TimeFrame timeFrame,
+        List<Candle> chunk)
+    {
+        var newCandles = new List<Candle>();
+        var skipped = 0;
+
+        foreach (var candle in chunk)
+        {
+            // Check if this exact candle already exists (by symbol + timeframe + timestamp)
+            var exists = await unitOfWork.CandleRepository.HasCandleAsync(
+                symbolCode, timeFrame, candle.Timestamp);
+
+            if (exists)
+            {
+                skipped++;
+                continue;
+            }
+
+            newCandles.Add(candle);
+        }
+
+        if (newCandles.Count > 0)
+        {
+            // Store in batches of 200 to avoid large transactions
+            const int batchSize = 200;
+            for (var i = 0; i < newCandles.Count; i += batchSize)
+            {
+                var batch = newCandles.Skip(i).Take(batchSize);
+                await unitOfWork.CandleRepository.AddCandlesAsync(batch);
+                await unitOfWork.SaveChangesAsync();
+            }
+        }
+
+        return (newCandles.Count, skipped);
     }
 }

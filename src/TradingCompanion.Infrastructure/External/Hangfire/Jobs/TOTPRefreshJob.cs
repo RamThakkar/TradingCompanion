@@ -21,7 +21,7 @@ public class TOTPRefreshJob
         var totp = _authService.GenerateTOTP();
         var remainingSeconds = _authService.GetRemainingSeconds();
 
-        _logger.LogInformation($"🔐 Current TOTP: {totp} (expires in {remainingSeconds}s)");
+        _logger.LogInformation("Current TOTP generated (expires in {RemainingSeconds}s)", remainingSeconds);
         await Task.CompletedTask;
     }
 }

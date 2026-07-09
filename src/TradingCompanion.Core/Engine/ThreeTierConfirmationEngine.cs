@@ -140,7 +140,8 @@ public class ThreeTierConfirmationEngine
         result.Status = "Tier 1 - Pending Confirmation";
         result.Reason = "Breakout detected. Awaiting confirmation candle.";
 
-        _logger.LogDebug($"Added pending signal for {symbolCode}: {potentialSignal.SignalType} at {potentialSignal.EntryPrice}");
+        _logger.LogDebug("Pending signal added for {Symbol}: {SignalType} at {EntryPrice}",
+            symbolCode, potentialSignal.SignalType, potentialSignal.EntryPrice);
 
         return result;
     }

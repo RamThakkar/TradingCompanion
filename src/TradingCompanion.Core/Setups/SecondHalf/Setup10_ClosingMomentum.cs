@@ -17,7 +17,6 @@ public class Setup10_ClosingMomentum : SetupBase
     public override int Priority => 10;
     public override decimal BaseWinRate => 60m;
 
-    // ✅ ADDED: Best Regimes (Works in most regimes except Crisis)
     public override List<MarketRegime> BestRegimes => new()
         { MarketRegime.TrendingBullish, MarketRegime.TrendingBearish, MarketRegime.Choppy };
 

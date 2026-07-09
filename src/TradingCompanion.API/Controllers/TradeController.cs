@@ -116,7 +116,8 @@ public class TradeController : BaseApiController
             // Update cache to reflect active trade
             await _cacheService.ClearSymbolCacheAsync(request.Symbol.ToUpper());
 
-            _logger.LogInformation($"Trade created: {request.Symbol} {request.Direction} at {request.EntryPrice}");
+            _logger.LogInformation("Trade created: {Symbol} {Direction} at {EntryPrice}",
+                request.Symbol, request.Direction, request.EntryPrice);
 
             return OkResult(trade, "Trade created successfully");
         }
@@ -169,7 +170,7 @@ public class TradeController : BaseApiController
             // Clear cache
             await _cacheService.ClearSymbolCacheAsync(trade.Symbol?.Code ?? string.Empty);
 
-            _logger.LogInformation($"Trade {id} updated: {trade.Status}");
+            _logger.LogInformation("Trade {TradeId} updated: {Status}", id, trade.Status);
 
             return OkResult(trade, "Trade updated successfully");
         }

@@ -35,7 +35,7 @@ public static class HangfireConfig
             options.Queues = new[] { "default", "critical", "data-fetch", "trade-monitor" };
         });
 
-        // ✅ REGISTER JOBS - Using the correct namespace
+        // ===== REGISTER JOBS =====
         services.AddScoped<DailyDataFetcherJob>();
         services.AddScoped<TradeMonitorJob>();
         services.AddScoped<RegimeCalculatorJob>();

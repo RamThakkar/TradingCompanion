@@ -25,7 +25,7 @@ public class TradeMonitorJob
 
     public async Task ExecuteAsync()
     {
-        _logger.LogDebug("🔄 Trade Monitor Job running at {Time}", DateTime.Now);
+        _logger.LogDebug("Trade Monitor Job running at {Time}", DateTime.Now);
 
         try
         {
@@ -43,7 +43,7 @@ public class TradeMonitorJob
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "❌ Trade Monitor Job failed");
+            _logger.LogError(ex, "Trade Monitor Job failed");
         }
     }
 
@@ -100,6 +100,7 @@ public class TradeMonitorJob
         _unitOfWork.TradeJournalRepository.Update(trade);
         await _unitOfWork.SaveChangesAsync();
 
-        _logger.LogInformation($"📊 Trade {trade.Id} closed: {status} at {exitPrice:F2}, P&L: {trade.ProfitPoints:F2}");
+        _logger.LogInformation("Trade {TradeId} closed: {Status} at {ExitPrice:F2}, P&L: {ProfitPoints:F2}",
+            trade.Id, status, exitPrice, trade.ProfitPoints);
     }
 }

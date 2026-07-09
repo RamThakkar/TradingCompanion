@@ -10,7 +10,6 @@ namespace TradingCompanion.Infrastructure.Data.Repositories;
 /// </summary>
 public class VIXRepository : GenericRepository<IndiaVIX>, IVIXRepository
 {
-    // ✅ REMOVED: private readonly ApplicationDbContext _context;
 
     public VIXRepository(ApplicationDbContext context) : base(context)
     {

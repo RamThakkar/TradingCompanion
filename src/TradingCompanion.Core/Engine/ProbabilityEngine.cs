@@ -98,11 +98,12 @@ public class ProbabilityEngine : IProbabilityEngine
 
             score.FinalScore = Math.Round(score.FinalScore, 2);
 
-            _logger.LogDebug($"Probability for {setup}: {score.FinalScore}% ({score.Recommendation})");
+            _logger.LogDebug("Probability for {Setup}: {Score}% ({Recommendation})",
+                setup, score.FinalScore, score.Recommendation);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, $"Error calculating probability for {setup}");
+            _logger.LogError(ex, "Error calculating probability for {Setup}", setup);
             score.FinalScore = GetBaseWinRate(setup);
             score.Recommendation = "Normal (Fallback)";
         }
@@ -212,11 +213,12 @@ public class ProbabilityEngine : IProbabilityEngine
             }
 
             await _performanceRepository.UpdateSetupAccuracyAsync(accuracy);
-            _logger.LogDebug($"Updated accuracy for {setupType}: {accuracy.WinRate}% ({accuracy.TotalSignals} signals)");
+            _logger.LogDebug("Updated accuracy for {SetupType}: {WinRate}% ({TotalSignals} signals)",
+                setupType, accuracy.WinRate, accuracy.TotalSignals);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, $"Error updating accuracy for {setupType}");
+            _logger.LogError(ex, "Error updating accuracy for {SetupType}", setupType);
         }
     }
 

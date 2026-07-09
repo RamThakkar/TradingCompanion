@@ -30,7 +30,7 @@ public class Setup2_GapFillScalp : SetupBase
     {
     }
 
-    // ✅ FIXED: Removed 'async' and added 'Task.FromResult'
+
     public override Task<SignalEvaluation?> EvaluateAsync(
         string symbolCode,
         IReadOnlyList<Candle> candles,

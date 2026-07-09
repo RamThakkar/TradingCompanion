@@ -58,7 +58,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<AngelOneHistoricalService>();
         services.AddHostedService<AngelOneWebSocketService>();
 
-        // ✅ Ensure RedisCacheService is Singleton
+        // RedisCacheService as Singleton (shared across scopes)
         services.AddSingleton<IRedisCacheService, RedisCacheService>();        
 
         return services;

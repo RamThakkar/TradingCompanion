@@ -10,15 +10,14 @@ namespace TradingCompanion.Infrastructure.External.AngelOne;
 /// 
 /// API: POST /rest/secure/angelbroking/historical/v1/getCandleData
 /// Body: { exchange, symboltoken, interval, fromdate, todate }
-/// Intervals: ONE_MINUTE, FIVE_MINUTE, FIFTEEN_MINUTE, THIRTY_MINUTE, ONE_HOUR, ONE_DAY
+/// Intervals: ONE_MINUTE, FIVE_MINUTE, FIFTEEN_MINUTE, ONE_DAY
 /// Date format: "yyyy-MM-dd HH:mm"
 /// 
-/// Limits:
-/// - ONE_MINUTE: max 30 days per request
-/// - FIVE_MINUTE: max 30 days per request
-/// - FIFTEEN_MINUTE: max 200 days per request
-/// - ONE_DAY: max 2000 days per request (~5.5 years)
-/// - Rate limit: 3 requests per second
+/// Limits per request:
+///   ONE_MINUTE / FIVE_MINUTE: max 30 days
+///   FIFTEEN_MINUTE: max 200 days
+///   ONE_DAY: max 2000 days
+/// Rate limit: 3 requests/second
 /// </summary>
 public class AngelOneHistoricalService
 {
@@ -27,7 +26,6 @@ public class AngelOneHistoricalService
     private readonly AngelOneAuthService _authService;
     private readonly ILogger<AngelOneHistoricalService> _logger;
 
-    // Rate limiting: max 3 requests/second
     private DateTime _lastRequestTime = DateTime.MinValue;
     private readonly SemaphoreSlim _rateLimiter = new(1, 1);
 
@@ -40,63 +38,73 @@ public class AngelOneHistoricalService
     }
 
     /// <summary>
-    /// Fetch historical candle data for a symbol.
-    /// Automatically chunks large date ranges into API-allowed sizes.
+    /// Fetch historical candles in chunks. Processes each chunk via the onChunkReceived callback
+    /// so the caller can store/deduplicate immediately without accumulating in memory.
     /// </summary>
-    public async Task<List<Candle>> FetchCandlesAsync(
+    /// <param name="symbolId">Database symbol ID to assign to each candle.</param>
+    /// <param name="angelOneToken">Angel One instrument token (e.g. "99926000" for NIFTY).</param>
+    /// <param name="exchange">Exchange code (e.g. "NSE").</param>
+    /// <param name="timeFrame">Target timeframe.</param>
+    /// <param name="fromDate">Start of date range.</param>
+    /// <param name="toDate">End of date range.</param>
+    /// <param name="onChunkReceived">Callback invoked for each chunk of candles. The caller stores and deduplicates.</param>
+    /// <param name="cancellationToken">Cancellation token for graceful shutdown.</param>
+    /// <returns>Total number of candles fetched across all chunks.</returns>
+    public async Task<int> FetchCandlesInChunksAsync(
         long symbolId,
         string angelOneToken,
         string exchange,
         TimeFrame timeFrame,
         DateTime fromDate,
-        DateTime toDate)
+        DateTime toDate,
+        Func<List<Candle>, Task> onChunkReceived,
+        CancellationToken cancellationToken = default)
     {
-        var allCandles = new List<Candle>();
         var interval = GetIntervalString(timeFrame);
-        var maxDaysPerRequest = GetMaxDaysPerRequest(timeFrame);
+        var maxDays = GetMaxDaysPerRequest(timeFrame);
+        var totalFetched = 0;
+        var chunkIndex = 0;
 
         _logger.LogInformation(
-            "Fetching {Interval} candles for token {Token} from {From:yyyy-MM-dd} to {To:yyyy-MM-dd}",
-            interval, angelOneToken, fromDate, toDate);
+            "Starting chunked fetch: {Interval} for token {Token}, range {From:yyyy-MM-dd} to {To:yyyy-MM-dd}, chunk size {MaxDays} days",
+            interval, angelOneToken, fromDate, toDate, maxDays);
 
-        // Chunk into API-allowed date ranges
         var currentFrom = fromDate;
-        var requestCount = 0;
 
-        while (currentFrom < toDate)
+        while (currentFrom < toDate && !cancellationToken.IsCancellationRequested)
         {
-            var currentTo = currentFrom.AddDays(maxDaysPerRequest);
+            var currentTo = currentFrom.AddDays(maxDays);
             if (currentTo > toDate) currentTo = toDate;
 
-            var candles = await FetchChunkAsync(
+            chunkIndex++;
+            var chunk = await FetchSingleChunkAsync(
                 symbolId, angelOneToken, exchange, interval, timeFrame, currentFrom, currentTo);
 
-            if (candles.Any())
+            if (chunk.Count > 0)
             {
-                allCandles.AddRange(candles);
+                await onChunkReceived(chunk);
+                totalFetched += chunk.Count;
             }
 
-            requestCount++;
-            if (requestCount % 50 == 0)
+            // Progress log every 10 chunks
+            if (chunkIndex % 10 == 0)
             {
-                _logger.LogInformation("Progress: {Count} candles fetched, at date {Date:yyyy-MM-dd}",
-                    allCandles.Count, currentFrom);
+                _logger.LogInformation(
+                    "Backfill progress: {Interval} token {Token} | chunk {Chunk} | total candles {Total} | at {Date:yyyy-MM-dd}",
+                    interval, angelOneToken, chunkIndex, totalFetched, currentFrom);
             }
 
             currentFrom = currentTo;
         }
 
         _logger.LogInformation(
-            "Completed: {Count} candles fetched for token {Token} ({Interval})",
-            allCandles.Count, angelOneToken, interval);
+            "Chunked fetch complete: {Interval} token {Token} | {Chunks} chunks | {Total} candles",
+            interval, angelOneToken, chunkIndex, totalFetched);
 
-        return allCandles;
+        return totalFetched;
     }
 
-    /// <summary>
-    /// Fetch a single chunk of candle data (within API limits).
-    /// </summary>
-    private async Task<List<Candle>> FetchChunkAsync(
+    private async Task<List<Candle>> FetchSingleChunkAsync(
         long symbolId,
         string symbolToken,
         string exchange,
@@ -109,7 +117,7 @@ public class AngelOneHistoricalService
 
         try
         {
-            await RateLimitAsync();
+            await EnforceRateLimitAsync();
 
             if (!_authService.IsAuthenticated())
             {
@@ -120,9 +128,9 @@ public class AngelOneHistoricalService
 
             var payload = new
             {
-                exchange = exchange,
+                exchange,
                 symboltoken = symbolToken,
-                interval = interval,
+                interval,
                 fromdate = fromDate.ToString("yyyy-MM-dd HH:mm"),
                 todate = toDate.ToString("yyyy-MM-dd HH:mm")
             };
@@ -136,9 +144,9 @@ public class AngelOneHistoricalService
             if (!response.IsSuccessStatusCode)
             {
                 _logger.LogWarning(
-                    "Historical API returned {Status} for {Token} {From:yyyy-MM-dd} to {To:yyyy-MM-dd}: {Body}",
-                    response.StatusCode, symbolToken, fromDate, toDate,
-                    responseBody.Length > 200 ? responseBody.Substring(0, 200) : responseBody);
+                    "Historical API error: {Status} for token {Token} [{From:yyyy-MM-dd} to {To:yyyy-MM-dd}]. Response: {Body}",
+                    (int)response.StatusCode, symbolToken, fromDate, toDate,
+                    responseBody.Length > 200 ? responseBody[..200] : responseBody);
                 return candles;
             }
 
@@ -147,22 +155,19 @@ public class AngelOneHistoricalService
 
             if (!root.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array)
             {
-                // No data for this range - normal for non-trading days/hours
-                return candles;
+                return candles; // No data for this range (non-trading days)
             }
 
-            // Each data element is: [timestamp, open, high, low, close, volume]
+            // Response format: [[timestamp, open, high, low, close, volume], ...]
             foreach (var item in data.EnumerateArray())
             {
                 if (item.ValueKind != JsonValueKind.Array) continue;
-
                 var arr = item.EnumerateArray().ToList();
                 if (arr.Count < 6) continue;
 
                 var timestampStr = arr[0].GetString();
-                if (string.IsNullOrEmpty(timestampStr)) continue;
-
-                if (!DateTime.TryParse(timestampStr, out var timestamp)) continue;
+                if (string.IsNullOrEmpty(timestampStr) || !DateTime.TryParse(timestampStr, out var timestamp))
+                    continue;
 
                 candles.Add(new Candle
                 {
@@ -178,10 +183,14 @@ public class AngelOneHistoricalService
                 });
             }
         }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogWarning(ex, "Network error fetching chunk for token {Token} [{From:yyyy-MM-dd} to {To:yyyy-MM-dd}]. Will retry on next run.",
+                symbolToken, fromDate, toDate);
+        }
         catch (Exception ex)
         {
-            _logger.LogError(ex,
-                "Error fetching chunk for {Token} from {From:yyyy-MM-dd} to {To:yyyy-MM-dd}",
+            _logger.LogError(ex, "Unexpected error fetching chunk for token {Token} [{From:yyyy-MM-dd} to {To:yyyy-MM-dd}]",
                 symbolToken, fromDate, toDate);
         }
 
@@ -189,15 +198,15 @@ public class AngelOneHistoricalService
     }
 
     /// <summary>
-    /// Rate limiting: wait if we're calling too fast (max 3/sec).
+    /// Enforce 3 requests/second rate limit.
     /// </summary>
-    private async Task RateLimitAsync()
+    private async Task EnforceRateLimitAsync()
     {
         await _rateLimiter.WaitAsync();
         try
         {
             var elapsed = DateTime.UtcNow - _lastRequestTime;
-            if (elapsed.TotalMilliseconds < 350) // ~3 requests per second
+            if (elapsed.TotalMilliseconds < 350)
             {
                 await Task.Delay(350 - (int)elapsed.TotalMilliseconds);
             }

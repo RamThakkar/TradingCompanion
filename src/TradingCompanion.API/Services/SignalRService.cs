@@ -28,7 +28,7 @@ public class SignalRService : IEventBroadcaster
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, $"Error broadcasting tick for {symbol}");
+            _logger.LogError(ex, "Error broadcasting tick for {Symbol}", symbol);
         }
     }
 
@@ -40,7 +40,7 @@ public class SignalRService : IEventBroadcaster
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, $"Error broadcasting signal for {symbol}");
+            _logger.LogError(ex, "Error broadcasting signal for {Symbol}", symbol);
         }
     }
 

@@ -7,7 +7,7 @@ using TradingCompanion.Domain.Interfaces.Services;
 namespace TradingCompanion.Core.Engine;
 
 /// <summary>
-/// Core signal generation engine - orchestrates all 27 setups
+/// Core signal generation engine - orchestrates all setups, ranks by probability, broadcasts best signal.
 /// </summary>
 public class SignalEngine : ISignalEngine
 {
@@ -31,13 +31,13 @@ public class SignalEngine : ISignalEngine
         _eventBroadcaster = eventBroadcaster;
     }
 
-    public Task<SignalEngineResult> GenerateSignalsAsync(
+    public async Task<SignalEngineResult> GenerateSignalsAsync(
         string symbolCode,
         IReadOnlyList<Candle> candles,
         DailyData dailyData,
         MarketContext context)
     {
-        _logger.LogInformation($"Generating signals for {symbolCode} at {DateTime.Now:HH:mm:ss}");
+        _logger.LogInformation("Generating signals for {Symbol} at {Time:HH:mm:ss}", symbolCode, DateTime.Now);
 
         var result = new SignalEngineResult
         {
@@ -50,24 +50,24 @@ public class SignalEngine : ISignalEngine
         {
             try
             {
-                var evaluation = setup.EvaluateAsync(symbolCode, candles, dailyData, context).Result;
+                var evaluation = await setup.EvaluateAsync(symbolCode, candles, dailyData, context);
+
                 if (evaluation != null && evaluation.IsTriggered)
                 {
-                    var probability = _probabilityEngine.CalculateProbabilityAsync(
-                        symbolCode,
-                        evaluation.Setup,
-                        context).Result;
+                    var probability = await _probabilityEngine.CalculateProbabilityAsync(
+                        symbolCode, evaluation.Setup, context);
 
                     evaluation.ProbabilityScore = probability.FinalScore;
                     evaluation.ConfidenceScore = (evaluation.ConfidenceScore + probability.FinalScore) / 2;
                     result.AllSignals.Add(evaluation);
 
-                    _logger.LogDebug($"Setup {evaluation.Setup} triggered with score: {evaluation.ProbabilityScore}%");
+                    _logger.LogDebug("Setup {Setup} triggered for {Symbol} with score: {Score}%",
+                        evaluation.Setup, symbolCode, evaluation.ProbabilityScore);
                 }
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error evaluating setup {setup.Type}");
+                _logger.LogError(ex, "Error evaluating setup {Setup} for {Symbol}", setup.Type, symbolCode);
             }
         }
 
@@ -87,30 +87,33 @@ public class SignalEngine : ISignalEngine
             result.BestSignal = ranked.FirstOrDefault();
             result.HasSignals = true;
 
-            _cacheService.SetSignalsAsync(symbolCode, ranked).Wait();
+            await _cacheService.SetSignalsAsync(symbolCode, ranked);
 
-            _logger.LogInformation($"Generated {ranked.Count} signals for {symbolCode}. Best: {ranked.First().Setup} ({ranked.First().ProbabilityScore}%)");
+            _logger.LogInformation(
+                "Generated {Count} signals for {Symbol}. Best: {Setup} ({Score}%)",
+                ranked.Count, symbolCode, ranked.First().Setup, ranked.First().ProbabilityScore);
+        }
+        else
+        {
+            _logger.LogDebug("No signals triggered for {Symbol}", symbolCode);
         }
 
-        return Task.FromResult(result);
+        return result;
     }
 
-    public Task<SignalEngineResult> EvaluateAllSetupsAsync(
+    public async Task<SignalEngineResult> EvaluateAllSetupsAsync(
         string symbolCode,
         Candle latestCandle,
         DailyData dailyData,
         MarketContext context)
     {
         var candles = new List<Candle> { latestCandle };
-        return GenerateSignalsAsync(symbolCode, candles, dailyData, context);
+        return await GenerateSignalsAsync(symbolCode, candles, dailyData, context);
     }
 
-    /// <summary>
-    /// Generate the best signal and broadcast it
-    /// </summary>
     public async Task<SignalResult> GenerateBestSignalAsync(string symbolCode)
     {
-        _logger.LogInformation($"Generating best signal for {symbolCode} at {DateTime.Now:HH:mm:ss}");
+        _logger.LogInformation("Getting best signal for {Symbol}", symbolCode);
 
         try
         {
@@ -119,7 +122,6 @@ public class SignalEngine : ISignalEngine
 
             if (bestSignal == null)
             {
-                _logger.LogDebug($"No recommended signal found for {symbolCode}");
                 return new SignalResult
                 {
                     Symbol = symbolCode,
@@ -148,15 +150,15 @@ public class SignalEngine : ISignalEngine
                 Rank = bestSignal.Rank
             };
 
-            // ✅ Broadcast via EventBroadcaster
             await _eventBroadcaster.BroadcastSignalAsync(symbolCode, result);
-            _logger.LogInformation($"📢 Broadcasted signal: {result.SignalType} for {symbolCode} at {result.EntryPrice}");
+            _logger.LogInformation("Broadcasted signal: {Type} for {Symbol} at {Price}",
+                result.SignalType, symbolCode, result.EntryPrice);
 
             return result;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, $"Error generating best signal for {symbolCode}");
+            _logger.LogError(ex, "Error generating best signal for {Symbol}", symbolCode);
             return new SignalResult
             {
                 Symbol = symbolCode,
@@ -174,7 +176,6 @@ public class SignalEngine : ISignalEngine
 
         return new Signal
         {
-            SymbolId = await GetSymbolIdAsync(symbolCode),
             Setup = best.Setup,
             SignalType = best.SignalType,
             EntryPrice = best.EntryPrice,
@@ -190,10 +191,5 @@ public class SignalEngine : ISignalEngine
             IsRecommended = best.IsRecommended,
             Rank = best.Rank
         };
-    }
-
-    private async Task<long> GetSymbolIdAsync(string symbolCode)
-    {
-        return await Task.FromResult(1L);
     }
 }

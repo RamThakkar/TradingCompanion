@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -13,6 +12,10 @@ using TradingCompanion.Domain.Interfaces.Services;
 
 namespace TradingCompanion.Infrastructure.External.AngelOne;
 
+/// <summary>
+/// Background service that connects to Angel One WebSocket, receives ticks,
+/// builds multi-timeframe candles, and triggers signal generation on candle close.
+/// </summary>
 public class AngelOneWebSocketService : BackgroundService
 {
     private readonly ILogger<AngelOneWebSocketService> _logger;
@@ -20,13 +23,13 @@ public class AngelOneWebSocketService : BackgroundService
     private readonly IRedisCacheService _cacheService;
     private readonly AngelOneAuthService _authService;
     private readonly IEventBroadcaster _eventBroadcaster;
-    private ClientWebSocket? _webSocket;
-    private readonly string _feedToken;
     private readonly string _clientCode;
+
+    private ClientWebSocket? _webSocket;
     private readonly List<string> _symbols = new() { "NIFTY", "BANKNIFTY", "SENSEX" };
-    private readonly Dictionary<string, decimal> _currentPrices = new();
-    private readonly Dictionary<string, CandleBuilder> _candleBuilders = new();
-    private bool _isConnected;
+    private readonly Dictionary<string, MultiTimeframeCandleBuilder> _candleBuilders = new();
+    private int _reconnectAttempts = 0;
+    private const int MaxReconnectAttempts = 10;
 
     public AngelOneWebSocketService(
         ILogger<AngelOneWebSocketService> logger,
@@ -41,184 +44,356 @@ public class AngelOneWebSocketService : BackgroundService
         _cacheService = cacheService;
         _authService = authService;
         _eventBroadcaster = eventBroadcaster;
-        _feedToken = configuration["AngelOne:FeedToken"] ?? string.Empty;
         _clientCode = configuration["AngelOne:ClientCode"] ?? string.Empty;
 
+        // Initialize multi-timeframe candle builders for each symbol
         foreach (var symbol in _symbols)
         {
-            _candleBuilders[symbol] = new CandleBuilder(symbol);
+            _candleBuilders[symbol] = new MultiTimeframeCandleBuilder(symbol);
         }
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        // Wait a few seconds for the app to fully start
+        await Task.Delay(3000, stoppingToken);
+
+        _logger.LogInformation("AngelOne WebSocket Service starting...");
+
         if (!await _authService.AuthenticateAsync())
         {
-            _logger.LogError("❌ Initial authentication failed. Retrying in 30 seconds...");
+            _logger.LogError("Initial authentication failed. Will retry in 30 seconds...");
             await Task.Delay(30000, stoppingToken);
-            return;
+
+            if (!await _authService.AuthenticateAsync())
+            {
+                _logger.LogError("Authentication failed again. WebSocket service will not start.");
+                return;
+            }
         }
 
-        var feedToken = _authService.GetFeedToken();
-        var jwtToken = _authService.GetJwtToken();
-
-        _logger.LogInformation($"✅ FeedToken obtained: {feedToken.Substring(0, 10)}...");
+        _logger.LogInformation("Authenticated with Angel One. Starting WebSocket connection...");
 
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                await ConnectAndSubscribeAsync(stoppingToken, feedToken, jwtToken);
-                await ProcessMessagesAsync(stoppingToken);
+                await ConnectAndProcessAsync(stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                _logger.LogInformation("WebSocket service shutting down...");
+                break;
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "WebSocket connection error. Reconnecting in 5 seconds...");
-                await Task.Delay(5000, stoppingToken);
+                _reconnectAttempts++;
+                var delay = Math.Min(5000 * _reconnectAttempts, 60000); // Exponential backoff, max 60s
 
-                await _authService.RefreshAuthenticationAsync();
-                feedToken = _authService.GetFeedToken();
-                jwtToken = _authService.GetJwtToken();
+                _logger.LogError(ex,
+                    "WebSocket error (attempt {Attempt}/{Max}). Reconnecting in {Delay}ms...",
+                    _reconnectAttempts, MaxReconnectAttempts, delay);
+
+                if (_reconnectAttempts >= MaxReconnectAttempts)
+                {
+                    _logger.LogError("Max reconnect attempts reached. Re-authenticating...");
+                    await _authService.RefreshAuthenticationAsync();
+                    _reconnectAttempts = 0;
+                }
+
+                await Task.Delay(delay, stoppingToken);
             }
         }
     }
 
-    private async Task ConnectAndSubscribeAsync(CancellationToken cancellationToken, string feedToken, string jwtToken)
+    private async Task ConnectAndProcessAsync(CancellationToken cancellationToken)
     {
+        var feedToken = _authService.GetFeedToken();
+        var jwtToken = _authService.GetJwtToken();
+
         _webSocket = new ClientWebSocket();
         var uri = new Uri("wss://ws.angelone.in:443/NestHtml5Mobile/socket/");
 
         await _webSocket.ConnectAsync(uri, cancellationToken);
-        _isConnected = true;
-        _logger.LogInformation("✅ Connected to Angel One WebSocket");
+        _reconnectAttempts = 0; // Reset on successful connect
+        _logger.LogInformation("Connected to Angel One WebSocket");
 
-        var totpCode = _authService.GenerateTOTP();
-        _logger.LogInformation($"🔐 TOTP generated: {totpCode}");
-
+        // Send login/subscribe message
         var loginMessage = JsonSerializer.Serialize(new
         {
             type = "login",
-            feedToken = feedToken,
+            feedToken,
             clientCode = _clientCode,
-            jwtToken = jwtToken,
+            jwtToken,
             symbols = _symbols
         });
-
         await SendMessageAsync(loginMessage, cancellationToken);
-        _logger.LogInformation("📤 Login message sent with dynamic FeedToken");
+        _logger.LogInformation("Login message sent. Subscribed to: {Symbols}", string.Join(", ", _symbols));
+
+        // Process incoming messages
+        await ProcessMessagesAsync(cancellationToken);
     }
 
     private async Task ProcessMessagesAsync(CancellationToken cancellationToken)
     {
-        var buffer = new byte[4096];
+        var buffer = new byte[8192];
 
-        while (_webSocket != null && _webSocket.State == WebSocketState.Open && !cancellationToken.IsCancellationRequested)
+        while (_webSocket != null &&
+               _webSocket.State == WebSocketState.Open &&
+               !cancellationToken.IsCancellationRequested)
         {
             try
             {
-                var result = await _webSocket.ReceiveAsync(new ArraySegment<byte>(buffer), cancellationToken);
+                var result = await _webSocket.ReceiveAsync(
+                    new ArraySegment<byte>(buffer), cancellationToken);
 
                 if (result.MessageType == WebSocketMessageType.Close)
                 {
-                    _logger.LogWarning("WebSocket connection closed by server");
+                    _logger.LogWarning("WebSocket closed by server");
                     break;
                 }
 
                 if (result.MessageType == WebSocketMessageType.Text)
                 {
                     var message = Encoding.UTF8.GetString(buffer, 0, result.Count);
-                    await ProcessTickDataAsync(message);
+                    await ProcessTickAsync(message);
                 }
             }
-            catch (Exception ex)
+            catch (WebSocketException ex)
             {
-                _logger.LogError(ex, "Error processing WebSocket message");
+                _logger.LogError(ex, "WebSocket receive error");
+                break;
             }
         }
     }
 
-    private async Task ProcessTickDataAsync(string message)
+    private async Task ProcessTickAsync(string message)
     {
         try
         {
-            var tickData = JsonSerializer.Deserialize<TickData>(message);
-            if (tickData == null) return;
+            var tickData = JsonSerializer.Deserialize<AngelOneTickData>(message,
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+            if (tickData == null || string.IsNullOrEmpty(tickData.Symbol)) return;
 
             var symbol = tickData.Symbol;
 
-            _currentPrices[symbol] = tickData.LastPrice;
+            // Update current price in cache
+            await _cacheService.SetAsync($"price:{symbol}", tickData.LastPrice, TimeSpan.FromMinutes(5));
 
-            var candleBuilder = _candleBuilders[symbol];
-            candleBuilder.AddTick(tickData);
-
-            if (candleBuilder.IsCandleClosed)
+            // Broadcast tick to dashboard
+            await _eventBroadcaster.BroadcastTickAsync(symbol, new
             {
-                var candle = candleBuilder.GetCandle();
-                await StoreCandleAsync(symbol, candle);
-                candleBuilder.ResetCandle();
-            }
+                Symbol = symbol,
+                Price = tickData.LastPrice,
+                High = tickData.High,
+                Low = tickData.Low,
+                Open = tickData.Open,
+                Volume = tickData.Volume,
+                Timestamp = tickData.Timestamp
+            });
 
-            await BroadcastTickAsync(tickData);
+            // Feed tick to multi-timeframe candle builder
+            if (_candleBuilders.TryGetValue(symbol, out var builder))
+            {
+                var completedCandles = builder.AddTick(tickData);
+
+                // Process any completed candles
+                foreach (var completed in completedCandles)
+                {
+                    await OnCandleCompletedAsync(symbol, completed);
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // Not a tick message (could be heartbeat, etc.) - ignore
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error processing tick data");
+            _logger.LogError(ex, "Error processing tick");
         }
     }
 
-    private async Task StoreCandleAsync(string symbol, CandleData candle)
+    /// <summary>
+    /// Called when a candle closes. This is the KEY integration point:
+    /// candle close → store in DB → trigger signal generation.
+    /// </summary>
+    private async Task OnCandleCompletedAsync(string symbol, CompletedCandle completed)
     {
+        _logger.LogDebug("Candle closed: {Symbol} {TimeFrame} at {Time} | O:{Open} H:{High} L:{Low} C:{Close}",
+            symbol, completed.TimeFrame, completed.Timestamp,
+            completed.Open, completed.High, completed.Low, completed.Close);
+
         using var scope = _scopeFactory.CreateScope();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
+        // 1. Get symbol entity
         var symbolEntity = await unitOfWork.SymbolRepository.GetByCodeAsync(symbol);
         if (symbolEntity == null) return;
 
+        // 2. Store candle in database
         var candleEntity = new Candle
         {
             SymbolId = symbolEntity.Id,
-            TimeFrame = candle.TimeFrame,
-            Timestamp = candle.Timestamp,
-            Open = candle.Open,
-            High = candle.High,
-            Low = candle.Low,
-            Close = candle.Close,
-            Volume = candle.Volume,
+            TimeFrame = completed.TimeFrame,
+            Timestamp = completed.Timestamp,
+            Open = completed.Open,
+            High = completed.High,
+            Low = completed.Low,
+            Close = completed.Close,
+            Volume = completed.Volume,
             CreatedAt = DateTime.UtcNow
         };
 
         await unitOfWork.CandleRepository.AddAsync(candleEntity);
         await unitOfWork.SaveChangesAsync();
 
-        await _cacheService.SetCandlesAsync(symbol, candle.TimeFrame, new List<Candle> { candleEntity });
-    }
-
-    private async Task BroadcastTickAsync(TickData tick)
-    {
-        await _eventBroadcaster.BroadcastTickAsync(tick.Symbol, new
+        // 3. Trigger signal generation on 15-min candle close (primary timeframe)
+        if (completed.TimeFrame == TimeFrame.FifteenMinute)
         {
-            Symbol = tick.Symbol,
-            Price = tick.LastPrice,
-            High = tick.High,
-            Low = tick.Low,
-            Open = tick.Open,
-            Volume = tick.Volume,
-            Timestamp = tick.Timestamp
-        });
+            await TriggerSignalGenerationAsync(scope.ServiceProvider, symbol, symbolEntity.Id);
+        }
     }
 
-    // ✅ FIXED: Using _eventBroadcaster instead of _hubContext
-    private async Task BroadcastSignalAsync(string symbol, object signal)
+    /// <summary>
+    /// Triggers the signal engine when a 15-min candle completes.
+    /// This is the missing link that connects data flow to signal generation.
+    /// </summary>
+    private async Task TriggerSignalGenerationAsync(
+        IServiceProvider serviceProvider, string symbolCode, long symbolId)
     {
-        await _eventBroadcaster.BroadcastSignalAsync(symbol, signal);
+        try
+        {
+            var signalEngine = serviceProvider.GetRequiredService<ISignalEngine>();
+            var unitOfWork = serviceProvider.GetRequiredService<IUnitOfWork>();
+
+            // Get last 50 candles for analysis
+            var candles = await unitOfWork.CandleRepository.GetLatestCandlesAsync(
+                symbolCode, TimeFrame.FifteenMinute, 50);
+
+            if (candles.Count < 5)
+            {
+                _logger.LogDebug("Not enough candles for {Symbol} to generate signals", symbolCode);
+                return;
+            }
+
+            // Get daily data
+            var dailyData = await unitOfWork.DailyDataRepository.GetLatestAsync(symbolCode);
+            if (dailyData == null)
+            {
+                _logger.LogDebug("No daily data for {Symbol}, using defaults", symbolCode);
+                dailyData = CreateDefaultDailyData(candles, symbolId);
+            }
+
+            // Build market context
+            var context = await BuildMarketContextAsync(symbolCode, candles, dailyData);
+
+            // Generate signals
+            var result = await signalEngine.GenerateSignalsAsync(symbolCode, candles, dailyData, context);
+
+            if (result.HasSignals)
+            {
+                _logger.LogInformation(
+                    "Signal generated for {Symbol}: {Setup} ({Type}) - Score: {Score}%",
+                    symbolCode, result.BestSignal!.Setup, result.BestSignal.SignalType,
+                    result.BestSignal.ProbabilityScore);
+            }
+
+            // Broadcast market context update
+            await _eventBroadcaster.BroadcastMarketContextAsync(new
+            {
+                Symbol = symbolCode,
+                context.Regime,
+                context.VIX,
+                context.ADX,
+                context.ATR,
+                context.IsExpiryDay,
+                context.TradesToday
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error triggering signal generation for {Symbol}", symbolCode);
+        }
+    }
+
+    private async Task<MarketContext> BuildMarketContextAsync(
+        string symbolCode, IReadOnlyList<Candle> candles, DailyData dailyData)
+    {
+        var regime = await _cacheService.GetRegimeAsync(symbolCode) ?? MarketRegime.Choppy;
+        var vix = await _cacheService.GetVIXAsync() ?? 20m;
+        var today = DateTime.Now;
+
+        return new MarketContext
+        {
+            Symbol = symbolCode,
+            CurrentDay = today.DayOfWeek,
+            IsExpiryDay = today.DayOfWeek == DayOfWeek.Thursday, // Weekly expiry
+            IsMonthlyExpiry = IsLastThursday(today),
+            IsQuarterlyExpiry = IsQuarterlyExpiry(today),
+            IsEventDay = false,
+            VIX = vix,
+            ATR = dailyData.ATR14,
+            ADX = dailyData.ADX14,
+            RSI = dailyData.RSI14,
+            VWAP = dailyData.VWAP,
+            CurrentPrice = candles.Last().Close,
+            Regime = regime,
+            TradesToday = 0,
+            DailyPnlPoints = 0,
+            HasActiveTrade = false
+        };
+    }
+
+    private static DailyData CreateDefaultDailyData(IReadOnlyList<Candle> candles, long symbolId)
+    {
+        var todayCandles = candles.Where(c => c.Timestamp.Date == DateTime.UtcNow.Date).ToList();
+        if (!todayCandles.Any()) todayCandles = candles.TakeLast(10).ToList();
+
+        return new DailyData
+        {
+            SymbolId = symbolId,
+            Date = DateTime.UtcNow.Date,
+            Open = todayCandles.First().Open,
+            High = todayCandles.Max(c => c.High),
+            Low = todayCandles.Min(c => c.Low),
+            Close = todayCandles.Last().Close,
+            Volume = todayCandles.Sum(c => c.Volume),
+            PDH = todayCandles.Max(c => c.High),
+            PDL = todayCandles.Min(c => c.Low),
+            PDO = todayCandles.First().Open,
+            PDC = todayCandles.Last().Close,
+            EMA20 = todayCandles.Average(c => c.Close),
+            ATR14 = todayCandles.Average(c => c.Range),
+            ADX14 = 25,
+            RSI14 = 50,
+            VWAP = todayCandles.Sum(c => c.Close * c.Volume) /
+                   Math.Max(1, todayCandles.Sum(c => c.Volume))
+        };
+    }
+
+    private static bool IsLastThursday(DateTime date)
+    {
+        if (date.DayOfWeek != DayOfWeek.Thursday) return false;
+        var lastDay = new DateTime(date.Year, date.Month, 1).AddMonths(1).AddDays(-1);
+        var lastThursday = lastDay;
+        while (lastThursday.DayOfWeek != DayOfWeek.Thursday)
+            lastThursday = lastThursday.AddDays(-1);
+        return date.Date == lastThursday.Date;
+    }
+
+    private static bool IsQuarterlyExpiry(DateTime date)
+    {
+        return IsLastThursday(date) && (date.Month == 3 || date.Month == 6 || date.Month == 9 || date.Month == 12);
     }
 
     private async Task SendMessageAsync(string message, CancellationToken cancellationToken)
     {
         if (_webSocket == null || _webSocket.State != WebSocketState.Open) return;
-
         var bytes = Encoding.UTF8.GetBytes(message);
-        await _webSocket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, cancellationToken);
+        await _webSocket.SendAsync(
+            new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, cancellationToken);
     }
 
     public override async Task StopAsync(CancellationToken cancellationToken)
@@ -228,11 +403,17 @@ public class AngelOneWebSocketService : BackgroundService
             await _webSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Stopping", cancellationToken);
             _webSocket.Dispose();
         }
+        _logger.LogInformation("AngelOne WebSocket Service stopped");
         await base.StopAsync(cancellationToken);
     }
 }
 
-public class TickData
+// ===== INTERNAL MODELS =====
+
+/// <summary>
+/// Tick data as received from Angel One WebSocket (internal to infrastructure)
+/// </summary>
+internal class AngelOneTickData
 {
     public string Symbol { get; set; } = string.Empty;
     public decimal Open { get; set; }
@@ -240,14 +421,14 @@ public class TickData
     public decimal Low { get; set; }
     public decimal LastPrice { get; set; }
     public decimal Volume { get; set; }
-    public DateTime Timestamp { get; set; }
-    public decimal Bid { get; set; }
-    public decimal Ask { get; set; }
+    public DateTime Timestamp { get; set; } = DateTime.UtcNow;
 }
 
-public class CandleData
+/// <summary>
+/// Represents a completed candle ready to be stored
+/// </summary>
+internal class CompletedCandle
 {
-    public string Symbol { get; set; } = string.Empty;
     public TimeFrame TimeFrame { get; set; }
     public DateTime Timestamp { get; set; }
     public decimal Open { get; set; }
@@ -257,81 +438,120 @@ public class CandleData
     public decimal Volume { get; set; }
 }
 
-public class CandleBuilder
+/// <summary>
+/// Builds candles for multiple timeframes (1min, 5min, 15min) from ticks.
+/// </summary>
+internal class MultiTimeframeCandleBuilder
 {
     private readonly string _symbol;
-    private readonly List<TickData> _ticks = new();
-    private DateTime _currentCandleTime;
-    private bool _isInitialized;
-    private CandleData _currentCandle = null!;
+    private readonly Dictionary<TimeFrame, SingleCandleBuilder> _builders;
 
-    public bool IsCandleClosed { get; private set; }
-
-    public CandleBuilder(string symbol)
+    public MultiTimeframeCandleBuilder(string symbol)
     {
         _symbol = symbol;
-    }
-
-    public void AddTick(TickData tick)
-    {
-        if (!_isInitialized)
+        _builders = new Dictionary<TimeFrame, SingleCandleBuilder>
         {
-            InitializeCandle(tick);
-            _isInitialized = true;
-            return;
-        }
-
-        var candleTime = GetCandleTime(tick.Timestamp);
-
-        if (candleTime != _currentCandleTime)
-        {
-            IsCandleClosed = true;
-            _currentCandle.Close = _ticks.Last().LastPrice;
-            InitializeCandle(tick);
-        }
-        else
-        {
-            _currentCandle.High = Math.Max(_currentCandle.High, tick.LastPrice);
-            _currentCandle.Low = Math.Min(_currentCandle.Low, tick.LastPrice);
-            _currentCandle.Volume += tick.Volume;
-            _ticks.Add(tick);
-            IsCandleClosed = false;
-        }
-    }
-
-    public CandleData GetCandle()
-    {
-        return _currentCandle;
-    }
-
-    public void ResetCandle()
-    {
-        IsCandleClosed = false;
-    }
-
-    private void InitializeCandle(TickData tick)
-    {
-        _ticks.Clear();
-        _ticks.Add(tick);
-
-        _currentCandleTime = GetCandleTime(tick.Timestamp);
-
-        _currentCandle = new CandleData
-        {
-            Symbol = _symbol,
-            TimeFrame = TimeFrame.FifteenMinute,
-            Timestamp = _currentCandleTime,
-            Open = tick.LastPrice,
-            High = tick.LastPrice,
-            Low = tick.LastPrice,
-            Close = tick.LastPrice,
-            Volume = tick.Volume
+            { TimeFrame.OneMinute, new SingleCandleBuilder(TimeFrame.OneMinute, 1) },
+            { TimeFrame.FiveMinute, new SingleCandleBuilder(TimeFrame.FiveMinute, 5) },
+            { TimeFrame.FifteenMinute, new SingleCandleBuilder(TimeFrame.FifteenMinute, 15) }
         };
     }
 
-    private DateTime GetCandleTime(DateTime timestamp)
+    /// <summary>
+    /// Add a tick and return any candles that completed as a result.
+    /// </summary>
+    public List<CompletedCandle> AddTick(AngelOneTickData tick)
     {
-        var minutes = (timestamp.Minute / 15) * 15;
-        return new DateTime(timestamp.Year, timestamp.Month, timestamp.Day, timestamp.Hour, minutes, 0);
+        var completed = new List<CompletedCandle>();
+
+        foreach (var (timeFrame, builder) in _builders)
+        {
+            var candle = builder.AddTick(tick.LastPrice, tick.Volume, tick.Timestamp);
+            if (candle != null)
+            {
+                completed.Add(candle);
+            }
+        }
+
+        return completed;
+    }
+}
+
+/// <summary>
+/// Builds a single candle for one specific timeframe.
+/// </summary>
+internal class SingleCandleBuilder
+{
+    private readonly TimeFrame _timeFrame;
+    private readonly int _intervalMinutes;
+
+    private DateTime _currentPeriodStart;
+    private decimal _open;
+    private decimal _high;
+    private decimal _low;
+    private decimal _close;
+    private decimal _volume;
+    private bool _hasData;
+
+    public SingleCandleBuilder(TimeFrame timeFrame, int intervalMinutes)
+    {
+        _timeFrame = timeFrame;
+        _intervalMinutes = intervalMinutes;
+    }
+
+    /// <summary>
+    /// Add a tick price. Returns a CompletedCandle if the current period has ended.
+    /// </summary>
+    public CompletedCandle? AddTick(decimal price, decimal volume, DateTime timestamp)
+    {
+        var periodStart = GetPeriodStart(timestamp);
+        CompletedCandle? completed = null;
+
+        // Check if we've moved to a new period
+        if (_hasData && periodStart != _currentPeriodStart)
+        {
+            // The previous candle is complete
+            completed = new CompletedCandle
+            {
+                TimeFrame = _timeFrame,
+                Timestamp = _currentPeriodStart,
+                Open = _open,
+                High = _high,
+                Low = _low,
+                Close = _close,
+                Volume = _volume
+            };
+
+            // Start fresh for new period
+            _hasData = false;
+        }
+
+        // Update current candle
+        if (!_hasData)
+        {
+            _currentPeriodStart = periodStart;
+            _open = price;
+            _high = price;
+            _low = price;
+            _close = price;
+            _volume = volume;
+            _hasData = true;
+        }
+        else
+        {
+            _high = Math.Max(_high, price);
+            _low = Math.Min(_low, price);
+            _close = price;
+            _volume += volume;
+        }
+
+        return completed;
+    }
+
+    private DateTime GetPeriodStart(DateTime timestamp)
+    {
+        var minutes = (timestamp.Minute / _intervalMinutes) * _intervalMinutes;
+        return new DateTime(timestamp.Year, timestamp.Month, timestamp.Day,
+            timestamp.Hour, minutes, 0, timestamp.Kind);
     }
 }

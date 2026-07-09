@@ -10,12 +10,8 @@ namespace TradingCompanion.Infrastructure.Data.Repositories;
 /// </summary>
 public class PerformanceRepository : GenericRepository<PerformanceDaily>, IPerformanceRepository
 {
-    // ✅ FIXED: Removed the duplicate _context declaration.
-    // We will use 'base._context' or '_context' from the base class.
-
     public PerformanceRepository(ApplicationDbContext context) : base(context)
     {
-        // The base class already has _context, no need to redeclare.
     }
 
     public async Task<PerformanceDaily?> GetByDateAsync(string symbolCode, DateTime date)
@@ -24,6 +20,7 @@ public class PerformanceRepository : GenericRepository<PerformanceDaily>, IPerfo
         if (symbol == null) return null;
 
         return await _context.PerformanceDaily
+            .Include(p => p.Symbol)
             .FirstOrDefaultAsync(p => p.SymbolId == symbol.Id && p.TradeDate == date.Date);
     }
 
@@ -33,6 +30,7 @@ public class PerformanceRepository : GenericRepository<PerformanceDaily>, IPerfo
         if (symbol == null) return new List<PerformanceDaily>();
 
         return await _context.PerformanceDaily
+            .Include(p => p.Symbol)
             .Where(p => p.SymbolId == symbol.Id && p.TradeDate >= startDate.Date && p.TradeDate <= endDate.Date)
             .OrderBy(p => p.TradeDate)
             .ToListAsync();
@@ -44,16 +42,29 @@ public class PerformanceRepository : GenericRepository<PerformanceDaily>, IPerfo
         if (symbol == null) return null;
 
         return await _context.PerformanceDaily
+            .Include(p => p.Symbol)
             .Where(p => p.SymbolId == symbol.Id)
             .OrderByDescending(p => p.TradeDate)
             .FirstOrDefaultAsync();
     }
+
+    // Aliases used by PerformanceService
+    public Task<PerformanceDaily?> GetDailyPerformanceAsync(string symbolCode, DateTime date)
+        => GetByDateAsync(symbolCode, date);
+
+    public Task<IReadOnlyList<PerformanceDaily>> GetPerformanceRangeAsync(string symbolCode, DateTime startDate, DateTime endDate)
+        => GetRangeAsync(symbolCode, startDate, endDate);
 
     // ===== SETUP ACCURACY METHODS =====
     public async Task<SetupAccuracy?> GetSetupAccuracyAsync(string setupType, int windowMonths)
     {
         return await _context.SetupAccuracies
             .FirstOrDefaultAsync(s => s.SetupType == setupType && s.WindowMonths == windowMonths);
+    }
+
+    public async Task<IReadOnlyList<SetupAccuracy>> GetAllSetupAccuraciesAsync()
+    {
+        return await _context.SetupAccuracies.ToListAsync();
     }
 
     public async Task UpdateSetupAccuracyAsync(SetupAccuracy accuracy)
@@ -66,7 +77,6 @@ public class PerformanceRepository : GenericRepository<PerformanceDaily>, IPerfo
             existing.WinRate = accuracy.WinRate;
             existing.AvgRiskReward = accuracy.AvgRiskReward;
             existing.CalculatedAt = DateTime.UtcNow;
-
             _context.SetupAccuracies.Update(existing);
         }
         else
@@ -83,25 +93,7 @@ public class PerformanceRepository : GenericRepository<PerformanceDaily>, IPerfo
 
     public async Task UpdatePerformanceDailyAsync(PerformanceDaily performance)
     {
-        var existing = await GetByDateAsync(
-            (await _context.Symbols.FindAsync(performance.SymbolId))?.Code ?? string.Empty,
-            performance.TradeDate);
-
-        if (existing != null)
-        {
-            existing.TotalTrades = performance.TotalTrades;
-            existing.WinningTrades = performance.WinningTrades;
-            existing.LosingTrades = performance.LosingTrades;
-            existing.TotalProfitPoints = performance.TotalProfitPoints;
-            existing.TotalLossPoints = performance.TotalLossPoints;
-            existing.NetProfitPoints = performance.NetProfitPoints;
-            existing.WinRate = performance.WinRate;
-            existing.AvgRiskReward = performance.AvgRiskReward;
-            _context.PerformanceDaily.Update(existing);
-        }
-        else
-        {
-            await _context.PerformanceDaily.AddAsync(performance);
-        }
+        _context.PerformanceDaily.Update(performance);
+        await Task.CompletedTask;
     }
 }

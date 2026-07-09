@@ -6,7 +6,8 @@ using TradingCompanion.Domain.Interfaces.Services;
 namespace TradingCompanion.Core.Engine;
 
 /// <summary>
-/// Calculates market regime based on monthly data
+/// Calculates market regime based on monthly data.
+/// Uses 4 factors: Monthly Range %, ADX Average, EMA Percentage, VIX Average.
 /// </summary>
 public class RegimeCalculator : IRegimeCalculator
 {
@@ -33,12 +34,12 @@ public class RegimeCalculator : IRegimeCalculator
         {
             if (dailyData.Count < 20) return MarketRegime.Choppy;
 
-            var scorecard = await CalculateMonthlyScorecardAsync(symbolCode, DateTime.UtcNow.Date);
+            var scorecard = await CalculateMonthlyScorecardAsync(symbolCode, dailyData, vixData);
             return scorecard.Regime;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error calculating regime");
+            _logger.LogError(ex, "Error calculating regime for {Symbol}", symbolCode);
             return MarketRegime.Choppy;
         }
     }
@@ -46,6 +47,30 @@ public class RegimeCalculator : IRegimeCalculator
     public async Task<RegimeScore> CalculateMonthlyScorecardAsync(
         string symbolCode,
         DateTime monthEndDate)
+    {
+        // This overload is called when we don't have data in hand.
+        // Return a cached value or a default.
+        var cachedRegime = await _cacheService.GetRegimeAsync(symbolCode);
+
+        return new RegimeScore
+        {
+            TotalScore = 0,
+            Regime = cachedRegime ?? MarketRegime.Choppy,
+            MonthlyRangePercent = 0,
+            ADXAverage = 0,
+            EMAPercentage = 0,
+            VIXAverage = 0,
+            IsValid = cachedRegime != null
+        };
+    }
+
+    /// <summary>
+    /// Calculate regime from actual data (the real implementation)
+    /// </summary>
+    private async Task<RegimeScore> CalculateMonthlyScorecardAsync(
+        string symbolCode,
+        IReadOnlyList<DailyData> dailyData,
+        IReadOnlyList<IndiaVIX> vixData)
     {
         var score = new RegimeScore
         {
@@ -60,22 +85,38 @@ public class RegimeCalculator : IRegimeCalculator
 
         try
         {
-            // Calculate Monthly Range %
-            var monthStart = new DateTime(monthEndDate.Year, monthEndDate.Month, 1);
-            // This would require fetching data for the month
-            // For now, use placeholder values
-            score.MonthlyRangePercent = 5.5m;
+            if (dailyData.Count < 5) return score;
 
-            // ADX Average
-            score.ADXAverage = 28;
+            // ===== Factor 1: Monthly Range % =====
+            var monthHigh = dailyData.Max(d => d.High);
+            var monthLow = dailyData.Min(d => d.Low);
+            var monthMid = (monthHigh + monthLow) / 2;
+            score.MonthlyRangePercent = monthMid > 0
+                ? (monthHigh - monthLow) / monthMid * 100
+                : 0;
 
-            // EMA Percentage (days above/below EMA)
-            score.EMAPercentage = 65;
+            // ===== Factor 2: ADX Average =====
+            var adxValues = dailyData.Where(d => d.ADX14 > 0).Select(d => d.ADX14).ToList();
+            score.ADXAverage = adxValues.Any() ? adxValues.Average() : 25;
 
-            // VIX Average
-            score.VIXAverage = 22;
+            // ===== Factor 3: EMA Percentage (days price above EMA20) =====
+            var daysAboveEMA = dailyData.Count(d => d.Close > d.EMA20 && d.EMA20 > 0);
+            score.EMAPercentage = dailyData.Count > 0
+                ? (decimal)daysAboveEMA / dailyData.Count * 100
+                : 50;
 
-            // Determine regime based on scorecard
+            // ===== Factor 4: VIX Average =====
+            if (vixData.Any())
+            {
+                score.VIXAverage = vixData.Average(v => v.Close);
+            }
+            else
+            {
+                // Fallback: use a neutral value
+                score.VIXAverage = 20;
+            }
+
+            // ===== SCORING =====
             int regimeScore = 0;
 
             // Factor 1: Monthly Range (> 8% = Trending, < 5% = Choppy)
@@ -90,11 +131,13 @@ public class RegimeCalculator : IRegimeCalculator
             else if (score.ADXAverage < 20)
                 regimeScore -= 1;
 
-            // Factor 3: EMA Percentage (> 70% one side = Trending, 50/50 = Choppy)
+            // Factor 3: EMA Percentage (> 70% one side = Trending, 40-60% = Choppy)
             if (score.EMAPercentage > 70)
                 regimeScore += 1;
-            else if (score.EMAPercentage < 55)
-                regimeScore -= 1;
+            else if (score.EMAPercentage < 30)
+                regimeScore += 1; // Strong bearish trend
+            else if (score.EMAPercentage >= 40 && score.EMAPercentage <= 60)
+                regimeScore -= 1; // Choppy (50/50)
 
             // Factor 4: VIX Average (> 25 = High Vol, < 18 = Low Vol)
             if (score.VIXAverage > 25)
@@ -104,55 +147,70 @@ public class RegimeCalculator : IRegimeCalculator
 
             score.TotalScore = regimeScore;
 
-            // Determine regime
-            if (regimeScore >= 4)
-                score.Regime = MarketRegime.TrendingBullish;
-            else if (regimeScore >= 2)
-                score.Regime = MarketRegime.TrendingBullish;
-            else if (regimeScore <= -2)
-                score.Regime = MarketRegime.Choppy;
-            else if (regimeScore <= -4)
-                score.Regime = MarketRegime.HighVolatility;
-            else
-                score.Regime = MarketRegime.Choppy;
-
-            // Check for squeeze
-            if (score.MonthlyRangePercent < 4 && score.EMAPercentage > 60 && score.EMAPercentage < 75)
-                score.Regime = MarketRegime.Squeeze;
-
-            // Check for crisis
+            // ===== DETERMINE REGIME =====
             if (score.VIXAverage > 35)
+            {
                 score.Regime = MarketRegime.Crisis;
+            }
+            else if (score.MonthlyRangePercent < 4 && score.EMAPercentage > 40 && score.EMAPercentage < 60)
+            {
+                score.Regime = MarketRegime.Squeeze;
+            }
+            else if (regimeScore >= 3)
+            {
+                score.Regime = score.EMAPercentage > 50
+                    ? MarketRegime.TrendingBullish
+                    : MarketRegime.TrendingBearish;
+            }
+            else if (regimeScore >= 2 && score.VIXAverage > 22)
+            {
+                score.Regime = MarketRegime.HighVolatility;
+            }
+            else if (regimeScore <= -2)
+            {
+                score.Regime = MarketRegime.Choppy;
+            }
+            else
+            {
+                // Default: look at EMA direction
+                score.Regime = score.EMAPercentage > 60
+                    ? MarketRegime.TrendingBullish
+                    : score.EMAPercentage < 40
+                        ? MarketRegime.TrendingBearish
+                        : MarketRegime.Choppy;
+            }
 
             score.IsValid = true;
 
-            _logger.LogInformation($"Regime calculated for {symbolCode}: {score.Regime} (Score: {regimeScore})");
+            _logger.LogInformation(
+                "Regime for {Symbol}: {Regime} (Score: {Score}, Range: {Range:F1}%, ADX: {ADX:F1}, EMA%: {EMA:F0}, VIX: {VIX:F1})",
+                symbolCode, score.Regime, regimeScore,
+                score.MonthlyRangePercent, score.ADXAverage, score.EMAPercentage, score.VIXAverage);
 
             // Cache the regime
             await _cacheService.SetRegimeAsync(symbolCode, score.Regime);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error calculating monthly scorecard");
+            _logger.LogError(ex, "Error calculating monthly scorecard for {Symbol}", symbolCode);
         }
 
-        return await Task.FromResult(score);
+        return score;
     }
 
     public async Task<bool> ShouldUpdateRegimeAsync(string symbolCode)
     {
-        // Check if we have a cached regime
         var cached = await _cacheService.GetRegimeAsync(symbolCode);
         if (cached == null) return true;
 
-        // Check if it's the last day of the month
         var today = DateTime.UtcNow.Date;
-        var lastDayOfMonth = new DateTime(today.Year, today.Month, 1).AddMonths(1).AddDays(-1);
 
+        // Update on last day of month
+        var lastDayOfMonth = new DateTime(today.Year, today.Month, 1).AddMonths(1).AddDays(-1);
         if (today == lastDayOfMonth)
             return true;
 
-        // Update once a week on Friday
+        // Update every Friday
         if (today.DayOfWeek == DayOfWeek.Friday)
             return true;
 
@@ -161,29 +219,7 @@ public class RegimeCalculator : IRegimeCalculator
 
     public async Task SaveRegimeAsync(RegimeLog regimeLog)
     {
-        // This would save to the database
-        // For now, just cache it
-        await _cacheService.SetRegimeAsync(regimeLog.Symbol.Code, regimeLog.Regime);
-        _logger.LogInformation($"Regime saved for {regimeLog.Symbol.Code}: {regimeLog.Regime}");
-        await Task.CompletedTask;
+        await _cacheService.SetRegimeAsync(regimeLog.Symbol?.Code ?? string.Empty, regimeLog.Regime);
+        _logger.LogInformation("Regime saved for {Symbol}: {Regime}", regimeLog.Symbol?.Code, regimeLog.Regime);
     }
-
-    Task<Domain.Interfaces.Services.RegimeScore> IRegimeCalculator.CalculateMonthlyScorecardAsync(string symbolCode, DateTime monthEndDate)
-    {
-        throw new NotImplementedException();
-    }
-}
-
-/// <summary>
-/// Regime scorecard details
-/// </summary>
-public class RegimeScore
-{
-    public int TotalScore { get; set; }
-    public MarketRegime Regime { get; set; }
-    public decimal MonthlyRangePercent { get; set; }
-    public decimal ADXAverage { get; set; }
-    public decimal EMAPercentage { get; set; }
-    public decimal VIXAverage { get; set; }
-    public bool IsValid { get; set; }
 }

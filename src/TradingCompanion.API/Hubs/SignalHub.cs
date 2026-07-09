@@ -1,127 +1,130 @@
 using Microsoft.AspNetCore.SignalR;
-using System.Threading.Tasks;
+using TradingCompanion.Domain.Interfaces.Services;
 
-namespace TradingCompanion.API.Hubs
+namespace TradingCompanion.API.Hubs;
+
+/// <summary>
+/// SignalR Hub for real-time communication between server and dashboard.
+/// Clients subscribe to symbol groups and receive live ticks, signals, and context updates.
+/// </summary>
+public class SignalHub : Hub
 {
-    /// <summary>
-    /// SignalR Hub for real-time communication between server and dashboard
-    /// </summary>
-    public class SignalHub : Hub
+    private readonly ILogger<SignalHub> _logger;
+    private readonly IRedisCacheService _cacheService;
+
+    public SignalHub(
+        ILogger<SignalHub> logger,
+        IRedisCacheService cacheService)
     {
-        private readonly ILogger<SignalHub> _logger;
+        _logger = logger;
+        _cacheService = cacheService;
+    }
 
-        public SignalHub(ILogger<SignalHub> logger)
+    /// <summary>
+    /// Client subscribes to receive signals for a specific symbol
+    /// </summary>
+    public async Task SubscribeToSymbol(string symbol)
+    {
+        await Groups.AddToGroupAsync(Context.ConnectionId, symbol.ToUpper());
+        _logger.LogInformation("Client {ConnectionId} subscribed to {Symbol}",
+            Context.ConnectionId, symbol);
+
+        await Clients.Caller.SendAsync("SubscriptionConfirmed", new
         {
-            _logger = logger;
-        }
+            Symbol = symbol.ToUpper(),
+            Message = $"Subscribed to {symbol} signals"
+        });
+    }
 
-        /// <summary>
-        /// Client subscribes to receive signals for a specific symbol
-        /// </summary>
-        public async Task SubscribeToSymbol(string symbol)
+    /// <summary>
+    /// Client unsubscribes from a symbol
+    /// </summary>
+    public async Task UnsubscribeFromSymbol(string symbol)
+    {
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, symbol.ToUpper());
+        _logger.LogInformation("Client {ConnectionId} unsubscribed from {Symbol}",
+            Context.ConnectionId, symbol);
+    }
+
+    /// <summary>
+    /// Client requests recent signals (called on connect).
+    /// Returns cached signals for the default symbol (NIFTY).
+    /// </summary>
+    public async Task GetRecentSignals()
+    {
+        try
         {
-            // Add client to a group based on symbol
-            await Groups.AddToGroupAsync(Context.ConnectionId, symbol);
-            _logger.LogInformation($"Client {Context.ConnectionId} subscribed to {symbol}");
+            // Try to get cached signals for NIFTY (default)
+            var signals = await _cacheService.GetSignalsAsync("NIFTY");
 
-            // Send a confirmation back
-            await Clients.Caller.SendAsync("SubscriptionConfirmed", new
+            if (signals.Any())
             {
-                Symbol = symbol,
-                Message = $"Subscribed to {symbol} signals"
-            });
-        }
-
-        /// <summary>
-        /// Client unsubscribes from a symbol
-        /// </summary>
-        public async Task UnsubscribeFromSymbol(string symbol)
-        {
-            await Groups.RemoveFromGroupAsync(Context.ConnectionId, symbol);
-            _logger.LogInformation($"Client {Context.ConnectionId} unsubscribed from {symbol}");
-        }
-
-        /// <summary>
-        /// Broadcast a new signal to all clients subscribed to that symbol
-        /// </summary>
-        public async Task BroadcastSignal(string symbol, object signal)
-        {
-            await Clients.Group(symbol).SendAsync("NewSignal", signal);
-        }
-
-        /// <summary>
-        /// Broadcast tick update to all clients
-        /// </summary>
-        public async Task BroadcastTick(object tick)
-        {
-            await Clients.All.SendAsync("TickUpdate", tick);
-        }
-
-        /// <summary>
-        /// Broadcast market context to all clients
-        /// </summary>
-        public async Task BroadcastMarketContext(object context)
-        {
-            await Clients.All.SendAsync("MarketContext", context);
-        }
-
-        /// <summary>
-        /// Broadcast active setups to all clients
-        /// </summary>
-        public async Task BroadcastSetups(object setups)
-        {
-            await Clients.All.SendAsync("SetupsUpdate", setups);
-        }
-
-        // ✅ ===== NEW: Broadcast Signal to Specific Symbol Group =====
-        public async Task BroadcastSignalToGroup(string symbol, object signal)
-        {
-            await Clients.Group(symbol).SendAsync("NewSignal", signal);
-        }
-
-        // ✅ ===== NEW: Broadcast Tick to Specific Symbol Group =====
-        public async Task BroadcastTickToGroup(string symbol, object tick)
-        {
-            await Clients.Group(symbol).SendAsync("TickUpdate", tick);
-        }
-
-        // ✅ ===== NEW: Broadcast Trade Update =====
-        public async Task BroadcastTradeUpdate(object trade)
-        {
-            await Clients.All.SendAsync("TradeUpdate", trade);
-        }
-
-        /// <summary>
-        /// Called when a client connects
-        /// </summary>
-        public override async Task OnConnectedAsync()
-        {
-            _logger.LogInformation($"Client connected: {Context.ConnectionId}");
-            await base.OnConnectedAsync();
-        }
-
-        /// <summary>
-        /// Called when a client disconnects
-        /// </summary>
-        public override async Task OnDisconnectedAsync(Exception? exception)
-        {
-            if (exception != null)
-            {
-                _logger.LogError(exception, $"Client disconnected with error: {Context.ConnectionId}");
+                await Clients.Caller.SendAsync("ReceiveSignals", signals);
+                _logger.LogDebug("Sent {Count} cached signals to client {ConnectionId}",
+                    signals.Count, Context.ConnectionId);
             }
-            else
-            {
-                _logger.LogInformation($"Client disconnected: {Context.ConnectionId}");
-            }
-            await base.OnDisconnectedAsync(exception);
-        }
 
-        /// <summary>
-        /// Ping to check connection health
-        /// </summary>
-        public async Task Ping()
-        {
-            await Clients.Caller.SendAsync("Pong", DateTime.UtcNow);
+            // Also send current market context if available
+            var context = await _cacheService.GetMarketContextAsync("NIFTY");
+            if (context != null)
+            {
+                await Clients.Caller.SendAsync("MarketContext", context);
+            }
         }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting recent signals for client {ConnectionId}",
+                Context.ConnectionId);
+        }
+    }
+
+    /// <summary>
+    /// Client requests signals for a specific symbol
+    /// </summary>
+    public async Task GetSignalsForSymbol(string symbol)
+    {
+        try
+        {
+            var signals = await _cacheService.GetSignalsAsync(symbol.ToUpper());
+            await Clients.Caller.SendAsync("ReceiveSignals", signals);
+
+            var context = await _cacheService.GetMarketContextAsync(symbol.ToUpper());
+            if (context != null)
+            {
+                await Clients.Caller.SendAsync("MarketContext", context);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting signals for {Symbol}", symbol);
+        }
+    }
+
+    /// <summary>
+    /// Ping to check connection health
+    /// </summary>
+    public async Task Ping()
+    {
+        await Clients.Caller.SendAsync("Pong", DateTime.UtcNow);
+    }
+
+    public override async Task OnConnectedAsync()
+    {
+        _logger.LogInformation("Client connected: {ConnectionId}", Context.ConnectionId);
+        await base.OnConnectedAsync();
+    }
+
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        if (exception != null)
+        {
+            _logger.LogError(exception, "Client disconnected with error: {ConnectionId}",
+                Context.ConnectionId);
+        }
+        else
+        {
+            _logger.LogInformation("Client disconnected: {ConnectionId}", Context.ConnectionId);
+        }
+        await base.OnDisconnectedAsync(exception);
     }
 }

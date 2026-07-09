@@ -47,7 +47,6 @@ public class CrashDetectionEngine : ICrashDetectionEngine
             var previous5Candles = candles.TakeLast(5).ToList();
 
             int conditionsMet = 0;
-            int totalConditions = 5;
 
             // ===== CONDITION 1: Range Expansion (Volatility Spike) =====
             var avgRange = previous5Candles.Average(c => c.Range);
@@ -115,7 +114,6 @@ public class CrashDetectionEngine : ICrashDetectionEngine
                 alert.TriggerPrice = currentCandle.Close;
                 alert.CurrentPrice = currentCandle.Close;
 
-                // Determine crash type
                 if (conditionsMet >= 4)
                 {
                     alert.Type = CrashType.FlashCrash;
@@ -132,45 +130,31 @@ public class CrashDetectionEngine : ICrashDetectionEngine
                     alert.RecommendedAction = "SELL - Caution";
                 }
 
-                // Calculate confidence score
                 alert.ConfidenceScore = Math.Min(100, alert.ConfidenceScore + (conditionsMet * 5));
 
-                // Log the crash detection
-                _logger.LogWarning($"🚨 CRASH DETECTED: {symbolCode} at {currentCandle.Close:F2} | Type: {alert.Type} | Confidence: {alert.ConfidenceScore}%");
+                _logger.LogWarning(
+                    "CRASH DETECTED: {Symbol} at {Price:F2} | Type: {Type} | Confidence: {Confidence}%",
+                    symbolCode, currentCandle.Close, alert.Type, alert.ConfidenceScore);
 
-                // Cache the alert
                 _latestAlert = alert;
             }
             else
             {
-                // No crash detected, but still store some context
                 alert.ConfidenceScore = 0;
                 alert.Type = CrashType.None;
-
-                if (alert.Indicators.Any())
-                {
-                    _logger.LogDebug($"Crash indicators triggered but not enough: {string.Join(", ", alert.Indicators)}");
-                }
             }
 
-            // ===== ADDITIONAL CHECKS: Pre-Crash Detection =====
-            // Check for squeeze (pre-crash condition)
+            // ===== PRE-CRASH DETECTION =====
             if (!alert.IsCrashDetected)
             {
-                var squeezeDetected = await DetectSqueezeAsync(candles, dailyData);
-                if (squeezeDetected)
+                if (await DetectSqueezeAsync(candles, dailyData))
                 {
                     alert.Indicators.Add("Squeeze Detected - Potential Crash Ahead");
-                    alert.ConfidenceScore = 30; // Low confidence but watch out
+                    alert.ConfidenceScore = 30;
                     alert.RecommendedAction = "WATCH - Prepare for breakdown";
                 }
-            }
 
-            // Check for institutional dumping
-            if (!alert.IsCrashDetected)
-            {
-                var dumpingDetected = await DetectInstitutionalDumpingAsync(candles);
-                if (dumpingDetected)
+                if (await DetectInstitutionalDumpingAsync(candles))
                 {
                     alert.Indicators.Add("Institutional Dumping Detected");
                     alert.ConfidenceScore = Math.Max(alert.ConfidenceScore, 40);
@@ -180,44 +164,35 @@ public class CrashDetectionEngine : ICrashDetectionEngine
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in CrashDetectionEngine");
+            _logger.LogError(ex, "Error in CrashDetectionEngine for {Symbol}", symbolCode);
         }
 
-        // Always store the latest alert
         if (alert.IsCrashDetected)
         {
             _latestAlert = alert;
         }
 
-        await Task.CompletedTask;
         return alert;
     }
 
-    public async Task<bool> IsCrashConfirmedAsync(CrashAlert alert)
+    public Task<bool> IsCrashConfirmedAsync(CrashAlert alert)
     {
-        if (!alert.IsCrashDetected) return false;
+        if (!alert.IsCrashDetected) return Task.FromResult(false);
 
-        // A crash is confirmed if:
-        // 1. Confidence score > 70%
-        // 2. At least 4 indicators are triggered
-        // 3. Price is still below the trigger price (recovery hasn't happened)
+        if (alert.ConfidenceScore < 70) return Task.FromResult(false);
+        if (alert.Indicators.Count < 4) return Task.FromResult(false);
 
-        if (alert.ConfidenceScore < 70) return false;
-        if (alert.Indicators.Count < 4) return false;
-
-        // If we have current price data, check if recovery has started
-        // This would need access to latest price
-        return await Task.FromResult(true);
+        return Task.FromResult(true);
     }
 
-    public async Task<CrashAlert> GetLatestAlertAsync(string symbolCode)
+    public Task<CrashAlert> GetLatestAlertAsync(string symbolCode)
     {
         if (_latestAlert != null && _latestAlert.Symbol == symbolCode)
         {
-            return await Task.FromResult(_latestAlert);
+            return Task.FromResult(_latestAlert);
         }
 
-        return await Task.FromResult(new CrashAlert
+        return Task.FromResult(new CrashAlert
         {
             Symbol = symbolCode,
             IsCrashDetected = false,
@@ -228,45 +203,44 @@ public class CrashDetectionEngine : ICrashDetectionEngine
         });
     }
 
-    private async Task<bool> DetectSqueezeAsync(IReadOnlyList<Candle> candles, DailyData dailyData)
+    private Task<bool> DetectSqueezeAsync(IReadOnlyList<Candle> candles, DailyData dailyData)
     {
-        if (candles.Count < 10) return false;
+        if (candles.Count < 10) return Task.FromResult(false);
 
         var recentCandles = candles.TakeLast(10).ToList();
         var avgRange = recentCandles.Average(c => c.Range);
         var currentRange = recentCandles.Last().Range;
 
-        // Squeeze: Range is shrinking (30% below average) and price is hugging EMA
         if (currentRange < avgRange * 0.7m)
         {
             var price = recentCandles.Last().Close;
             var ema = _indicatorService.CalculateEMA(candles, 20);
             var distance = Math.Abs(price - ema) / ema;
 
-            if (distance < 0.002m) // 0.2% from EMA
+            if (distance < 0.002m)
             {
-                return await Task.FromResult(true);
+                return Task.FromResult(true);
             }
         }
 
-        return await Task.FromResult(false);
+        return Task.FromResult(false);
     }
 
-    private async Task<bool> DetectInstitutionalDumpingAsync(IReadOnlyList<Candle> candles)
+    private Task<bool> DetectInstitutionalDumpingAsync(IReadOnlyList<Candle> candles)
     {
-        if (candles.Count < 5) return false;
+        if (candles.Count < 5) return Task.FromResult(false);
 
-        var last5 = candles.TakeLast(5).ToList();
         var last3 = candles.TakeLast(3).ToList();
 
-        // Check for large red candles with small wicks (institutional selling)
+        // Large red candles with small wicks = institutional selling
         var largeRedCount = last3.Count(c => c.IsBearish && c.Body > 30 && c.WickRatio < 0.2m);
         if (largeRedCount >= 2)
         {
-            return await Task.FromResult(true);
+            return Task.FromResult(true);
         }
 
-        // Check for consecutive lower lows with increasing volume
+        // Consecutive lower lows with increasing volume
+        var last5 = candles.TakeLast(5).ToList();
         var isLowerLow = true;
         for (int i = 1; i < last5.Count; i++)
         {
@@ -292,50 +266,10 @@ public class CrashDetectionEngine : ICrashDetectionEngine
 
             if (isIncreasingVolume)
             {
-                return await Task.FromResult(true);
+                return Task.FromResult(true);
             }
         }
 
-        return await Task.FromResult(false);
+        return Task.FromResult(false);
     }
-
-    Task<Domain.Interfaces.Services.CrashAlert> ICrashDetectionEngine.DetectCrashAsync(string symbolCode, IReadOnlyList<Candle> candles, DailyData dailyData, MarketContext context)
-    {
-        throw new NotImplementedException();
-    }
-
-    public Task<bool> IsCrashConfirmedAsync(Domain.Interfaces.Services.CrashAlert alert)
-    {
-        throw new NotImplementedException();
-    }
-
-    Task<Domain.Interfaces.Services.CrashAlert> ICrashDetectionEngine.GetLatestAlertAsync(string symbolCode)
-    {
-        throw new NotImplementedException();
-    }
-}
-
-/// <summary>
-/// Crash alert model
-/// </summary>
-public class CrashAlert
-{
-    public string Symbol { get; set; } = string.Empty;
-    public bool IsCrashDetected { get; set; }
-    public CrashType Type { get; set; }
-    public decimal TriggerPrice { get; set; }
-    public decimal CurrentPrice { get; set; }
-    public DateTime DetectedAt { get; set; }
-    public int ConfidenceScore { get; set; }
-    public List<string> Indicators { get; set; } = new();
-    public string? RecommendedAction { get; set; }
-}
-
-public enum CrashType
-{
-    None,
-    VolatilitySpike,
-    Breakdown,
-    FlashCrash,
-    PanicSelloff
 }

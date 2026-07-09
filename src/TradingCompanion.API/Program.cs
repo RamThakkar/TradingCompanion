@@ -1,6 +1,5 @@
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.OpenApi;
 using Serilog;
 using TradingCompanion.API.Hubs;
 using TradingCompanion.API.Middleware;
@@ -26,15 +25,22 @@ builder.Host.UseSerilog((context, config) =>
 
 // ===== SERVICES =====
 builder.Services.AddControllers();
-builder.Services.AddSignalR();
-
-builder.Services.AddSingleton<IEventBroadcaster, SignalRService>();
 builder.Services.AddEndpointsApiExplorer();
 
-// ✅ SWAGGER
+// SignalR
+builder.Services.AddSignalR(options =>
+{
+    options.EnableDetailedErrors = builder.Environment.IsDevelopment();
+    options.KeepAliveInterval = TimeSpan.FromSeconds(15);
+});
+
+// Event Broadcaster (SignalR-based) - registered ONCE as singleton
+builder.Services.AddSingleton<IEventBroadcaster, SignalRService>();
+
+// Swagger
 builder.Services.AddSwaggerGen(c =>
 {
-    c.SwaggerDoc("v1", new OpenApiInfo
+    c.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo
     {
         Title = "TradingCompanion API",
         Version = "v1",
@@ -42,37 +48,42 @@ builder.Services.AddSwaggerGen(c =>
     });
 });
 
-// ===== CORS =====
+// ===== CORS (SignalR-compatible) =====
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AllowAll", policy =>
+    options.AddPolicy("SignalRPolicy", policy =>
     {
-        policy.AllowAnyOrigin()
+        policy.SetIsOriginAllowed(_ => true) // Allow any origin
               .AllowAnyMethod()
-              .AllowAnyHeader();
+              .AllowAnyHeader()
+              .AllowCredentials(); // Required for SignalR
     });
 });
 
-
-
-// ===== INFRASTRUCTURE SERVICES =====
+// ===== INFRASTRUCTURE SERVICES (DB, Redis, AngelOne, Repositories) =====
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
-// ===== CORE SERVICES =====
+// ===== CORE SERVICES (SignalEngine, Setups, Indicators, etc.) =====
 builder.Services.AddCoreServices();
+
+// ===== HANGFIRE =====
+builder.Services.AddHangfireServices(builder.Configuration);
 
 // ===== HEALTH CHECKS =====
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<ApplicationDbContext>("Database", tags: new[] { "ready" });
 
-// ===== HANGFIRE =====
-builder.Services.AddHangfireServices(builder.Configuration);
-
-
-
 var app = builder.Build();
 
-// ===== PIPELINE =====
+// ===== MIDDLEWARE PIPELINE (ORDER MATTERS!) =====
+
+// 1. Exception handling (must be first to catch everything)
+app.UseMiddleware<ExceptionHandlingMiddleware>();
+
+// 2. Request logging
+app.UseMiddleware<RequestLoggingMiddleware>();
+
+// 3. Swagger (development only)
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -82,6 +93,47 @@ if (app.Environment.IsDevelopment())
         c.RoutePrefix = "swagger";
     });
 }
+
+// 4. Static files (for index.html dashboard)
+app.UseStaticFiles();
+
+// 5. CORS
+app.UseCors("SignalRPolicy");
+
+// 6. Routing
+app.UseRouting();
+
+// 7. Auth (if needed later)
+app.UseAuthorization();
+
+// 8. Health checks
+app.MapHealthChecks("/health");
+
+// 9. Hangfire dashboard
+app.UseHangfireDashboard("/hangfire", new DashboardOptions
+{
+    // In production, add proper auth here
+    Authorization = app.Environment.IsDevelopment()
+        ? new[] { new Hangfire.Dashboard.BasicAuthorization.BasicAuthAuthorizationFilter(
+            new Hangfire.Dashboard.BasicAuthorization.BasicAuthAuthorizationFilterOptions
+            {
+                RequireSsl = false,
+                LoginCaseSensitive = false,
+                Users = new[] { new Hangfire.Dashboard.BasicAuthorization.BasicAuthAuthorizationUser
+                {
+                    Login = "admin",
+                    PasswordClear = "admin"
+                }}
+            }) }
+        : Array.Empty<Hangfire.IDashboardAuthorizationFilter>()
+});
+
+// 10. Map endpoints
+app.MapControllers();
+app.MapHub<SignalHub>("/signalhub");
+
+// 11. Fallback to index.html for SPA-style routing (must be LAST)
+app.MapFallbackToFile("index.html");
 
 // ===== DATABASE MIGRATION & SEEDING =====
 using (var scope = app.Services.CreateScope())
@@ -104,71 +156,40 @@ using (var scope = app.Services.CreateScope())
     }
     catch (Exception ex)
     {
-        logger.LogError(ex, "An error occurred while migrating/seeding the database.");
+        logger.LogError(ex, "Error during database migration/seeding. App will continue.");
     }
 }
 
-// ===== MIDDLEWARE =====
-app.UseMiddleware<ExceptionHandlingMiddleware>();
-app.UseMiddleware<RequestLoggingMiddleware>();
+// ===== SCHEDULE HANGFIRE JOBS =====
+RecurringJob.AddOrUpdate<DailyDataFetcherJob>(
+    "daily-data-fetcher",
+    job => job.ExecuteAsync(),
+    "45 3 * * 1-5"); // 9:15 AM IST (3:45 UTC) on weekdays
 
-app.UseStaticFiles();
-app.MapFallbackToFile("index.html");
+RecurringJob.AddOrUpdate<TradeMonitorJob>(
+    "trade-monitor",
+    job => job.ExecuteAsync(),
+    "* 3-10 * * 1-5"); // Every minute during market hours (9:00-15:30 IST = 3:30-10:00 UTC)
 
-app.UseCors("AllowAll");
-app.UseRouting();
-app.UseAuthorization();
+RecurringJob.AddOrUpdate<RegimeCalculatorJob>(
+    "regime-calculator",
+    job => job.ExecuteAsync(),
+    "0 10 L * *"); // Last day of month at 3:30 PM IST (10:00 UTC)
 
-// ===== HEALTH CHECKS =====
-app.MapHealthChecks("/health");
+RecurringJob.AddOrUpdate<CandleBackfillJob>(
+    "candle-backfill",
+    job => job.ExecuteAsync(),
+    "0 3 * * 1-5"); // 8:30 AM IST (3:00 UTC) weekdays - before market opens
 
-// ===== HANGFIRE DASHBOARD (Simplified - no auth for development) =====
-app.UseHangfireDashboard("/hangfire");
+RecurringJob.AddOrUpdate<TOTPRefreshJob>(
+    "totp-refresh",
+    job => job.ExecuteAsync(),
+    "*/5 3-10 * * 1-5"); // Every 5 minutes during market hours
 
-// ===== SCHEDULE JOBS =====
-using (var scope = app.Services.CreateScope())
-{
-    var recurringJobManager = scope.ServiceProvider.GetRequiredService<IRecurringJobManager>();
-    var serviceProvider = scope.ServiceProvider;
-
-    // Daily data fetch at 8:45 AM
-    recurringJobManager.AddOrUpdate(
-        "daily-data-fetcher",
-        () => serviceProvider.GetRequiredService<DailyDataFetcherJob>().ExecuteAsync(),
-        "45 8 * * *");
-
-    // Trade monitor every minute
-    recurringJobManager.AddOrUpdate(
-        "trade-monitor",
-        () => serviceProvider.GetRequiredService<TradeMonitorJob>().ExecuteAsync(),
-        "* * * * *");
-
-    // Regime calculator on last day of month at 3:30 PM
-    recurringJobManager.AddOrUpdate(
-        "regime-calculator",
-        () => serviceProvider.GetRequiredService<RegimeCalculatorJob>().ExecuteAsync(),
-        "30 15 L * *");
-
-    // Candle backfill every hour
-    recurringJobManager.AddOrUpdate(
-        "candle-backfill",
-        () => serviceProvider.GetRequiredService<CandleBackfillJob>().ExecuteAsync(),
-        "0 * * * *");
-
-    // ✅ OPTIONAL: TOTP Refresh (logs current TOTP every minute)
-    recurringJobManager.AddOrUpdate(
-        "totp-refresh",
-        () => serviceProvider.GetRequiredService<TOTPRefreshJob>().ExecuteAsync(),
-        "0 * * * * *");  // Every minute
-}
-
-// ===== ENDPOINTS =====
-app.MapControllers();
-app.MapHub<SignalHub>("/signalhub");
-
-// ===== STARTUP =====
-Log.Information("🚀 TradingCompanion API starting...");
-Log.Information("📍 Environment: {Environment}", app.Environment.EnvironmentName);
+// ===== START =====
+Log.Information("TradingCompanion API starting...");
+Log.Information("Environment: {Environment}", app.Environment.EnvironmentName);
+Log.Information("Dashboard: /index.html | Swagger: /swagger | Hangfire: /hangfire");
 
 await app.RunAsync();
 

@@ -33,6 +33,9 @@ public static class CoreServiceCollectionExtensions
         // Register Signal Engine
         services.AddScoped<ISignalEngine, SignalEngine>();
 
+        // Register Performance Service
+        services.AddScoped<IPerformanceService, PerformanceService>();
+
         // ===== REGISTER ALL SETUPS =====
         // Morning Scalps
         services.AddScoped<SetupBase, Setup1_OpeningRangeBreakout>();

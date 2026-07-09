@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 using TradingCompanion.Domain.Entities;
-using TradingCompanion.Domain.Interfaces.Repositories;
+using TradingCompanion.Domain.Interfaces;
 using TradingCompanion.Domain.Interfaces.Services;
 
 namespace TradingCompanion.Core.Engine;
@@ -10,21 +10,21 @@ namespace TradingCompanion.Core.Engine;
 /// </summary>
 public class PerformanceService : IPerformanceService
 {
-    private readonly IPerformanceRepository _performanceRepository;
+    private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<PerformanceService> _logger;
 
     public PerformanceService(
-        IPerformanceRepository performanceRepository,
+        IUnitOfWork unitOfWork,
         ILogger<PerformanceService> logger)
     {
-        _performanceRepository = performanceRepository;
+        _unitOfWork = unitOfWork;
         _logger = logger;
     }
 
     public async Task<PerformanceSummary> GetTodayPerformanceAsync(string symbolCode)
     {
         var today = DateTime.UtcNow.Date;
-        var perf = await _performanceRepository.GetDailyPerformanceAsync(symbolCode, today);
+        var perf = await _unitOfWork.PerformanceRepository.GetDailyPerformanceAsync(symbolCode, today);
 
         if (perf == null)
         {
@@ -44,7 +44,7 @@ public class PerformanceService : IPerformanceService
     {
         var today = DateTime.UtcNow.Date;
         var weekStart = today.AddDays(-(int)today.DayOfWeek + 1); // Monday
-        var history = await _performanceRepository.GetPerformanceRangeAsync(symbolCode, weekStart, today);
+        var history = await _unitOfWork.PerformanceRepository.GetPerformanceRangeAsync(symbolCode, weekStart, today);
 
         return AggregatePerformance(symbolCode, "Week", history);
     }
@@ -53,7 +53,7 @@ public class PerformanceService : IPerformanceService
     {
         var today = DateTime.UtcNow.Date;
         var monthStart = new DateTime(today.Year, today.Month, 1);
-        var history = await _performanceRepository.GetPerformanceRangeAsync(symbolCode, monthStart, today);
+        var history = await _unitOfWork.PerformanceRepository.GetPerformanceRangeAsync(symbolCode, monthStart, today);
 
         return AggregatePerformance(symbolCode, "Month", history);
     }
@@ -62,7 +62,7 @@ public class PerformanceService : IPerformanceService
     {
         var today = DateTime.UtcNow.Date;
         var yearStart = new DateTime(today.Year, 1, 1);
-        var history = await _performanceRepository.GetPerformanceRangeAsync(symbolCode, yearStart, today);
+        var history = await _unitOfWork.PerformanceRepository.GetPerformanceRangeAsync(symbolCode, yearStart, today);
 
         return AggregatePerformance(symbolCode, "Year", history);
     }
@@ -70,17 +70,17 @@ public class PerformanceService : IPerformanceService
     public async Task<IReadOnlyList<PerformanceDaily>> GetPerformanceHistoryAsync(
         string symbolCode, DateTime startDate, DateTime endDate)
     {
-        return await _performanceRepository.GetPerformanceRangeAsync(symbolCode, startDate, endDate);
+        return await _unitOfWork.PerformanceRepository.GetPerformanceRangeAsync(symbolCode, startDate, endDate);
     }
 
     public async Task<IReadOnlyList<SetupAccuracy>> GetAllSetupAccuracyAsync()
     {
-        return await _performanceRepository.GetAllSetupAccuraciesAsync();
+        return await _unitOfWork.PerformanceRepository.GetAllSetupAccuraciesAsync();
     }
 
     public async Task<SetupAccuracy?> GetSetupAccuracyAsync(string setupType, int windowMonths)
     {
-        return await _performanceRepository.GetSetupAccuracyAsync(setupType, windowMonths);
+        return await _unitOfWork.PerformanceRepository.GetSetupAccuracyAsync(setupType, windowMonths);
     }
 
     public async Task UpdateDailyPerformanceAsync(string symbolCode, DateTime date)

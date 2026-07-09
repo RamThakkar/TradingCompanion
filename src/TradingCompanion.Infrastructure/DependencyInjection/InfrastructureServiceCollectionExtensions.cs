@@ -27,15 +27,8 @@ public static class InfrastructureServiceCollectionExtensions
                 configuration.GetConnectionString("DefaultConnection"),
                 sqlOptions => sqlOptions.EnableRetryOnFailure()));
 
-        // ===== REPOSITORIES =====
+        // ===== REPOSITORIES (accessed via IUnitOfWork only) =====
         services.AddScoped(typeof(IRepository<>), typeof(GenericRepository<>));
-        services.AddScoped<ICandleRepository, CandleRepository>();
-        services.AddScoped<IDailyDataRepository, DailyDataRepository>();
-        services.AddScoped<ISignalRepository, SignalRepository>();
-        services.AddScoped<ITradeJournalRepository, TradeJournalRepository>();
-        services.AddScoped<IVIXRepository, VIXRepository>();
-        services.AddScoped<IRegimeRepository, RegimeRepository>();
-        services.AddScoped<IPerformanceRepository, PerformanceRepository>();
 
         // ===== UNIT OF WORK =====
         services.AddScoped<IUnitOfWork, UnitOfWork>();

@@ -63,7 +63,7 @@ builder.Services.AddSingleton<IEventBroadcaster, SignalRService>();
 // Swagger
 builder.Services.AddSwaggerGen(c =>
 {
-    c.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo
+    c.SwaggerDoc("v1", new()
     {
         Title = "TradingCompanion API",
         Version = "v1",
@@ -136,23 +136,7 @@ app.UseAuthorization();
 app.MapHealthChecks("/health");
 
 // 9. Hangfire dashboard
-app.UseHangfireDashboard("/hangfire", new DashboardOptions
-{
-    // In production, add proper auth here
-    Authorization = app.Environment.IsDevelopment()
-        ? new[] { new Hangfire.Dashboard.BasicAuthorization.BasicAuthAuthorizationFilter(
-            new Hangfire.Dashboard.BasicAuthorization.BasicAuthAuthorizationFilterOptions
-            {
-                RequireSsl = false,
-                LoginCaseSensitive = false,
-                Users = new[] { new Hangfire.Dashboard.BasicAuthorization.BasicAuthAuthorizationUser
-                {
-                    Login = "admin",
-                    PasswordClear = "admin"
-                }}
-            }) }
-        : Array.Empty<Hangfire.IDashboardAuthorizationFilter>()
-});
+app.UseHangfireDashboard("/hangfire");
 
 // 10. Map endpoints
 app.MapControllers();

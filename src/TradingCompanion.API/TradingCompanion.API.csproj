@@ -7,7 +7,6 @@
 
     <!-- Hangfire -->
     <PackageReference Include="Hangfire" Version="1.8.23" />
-    <PackageReference Include="Hangfire.Dashboard.BasicAuthorization" Version="1.0.2" />
     <PackageReference Include="Hangfire.SqlServer" Version="1.8.23" />
 
     <!-- EF Core (for migrations) -->

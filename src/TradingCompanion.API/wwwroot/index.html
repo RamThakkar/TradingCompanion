@@ -99,6 +99,15 @@
     let currentSymbol = 'NIFTY';
     let isDarkTheme = true;
 
+    // Per-symbol state cache (persists across tab switches)
+    const symbolState = {};
+    function getState(symbol) {
+        if (!symbolState[symbol]) {
+            symbolState[symbol] = { lastSignal: null, price: null, context: null };
+        }
+        return symbolState[symbol];
+    }
+
     const $ = id => document.getElementById(id);
 
     // Clock
@@ -121,7 +130,21 @@
         tab.classList.add('active');
         currentSymbol = tab.dataset.symbol;
         $('symbolLabel').textContent = currentSymbol;
-        resetDisplay();
+
+        // Restore cached state for this symbol (or reset if no data)
+        const state = getState(currentSymbol);
+        if (state.lastSignal) {
+            updateSignalDisplay(state.lastSignal);
+        } else {
+            resetDisplay();
+        }
+        if (state.price) {
+            updatePrice(state.price);
+        }
+        if (state.context) {
+            updateContext(state.context);
+        }
+
         if (connection && connection.state === signalR.HubConnectionState.Connected) {
             connection.invoke('SubscribeToSymbol', currentSymbol);
             connection.invoke('GetSignalsForSymbol', currentSymbol).catch(() => {});
@@ -191,7 +214,14 @@
     function handleSignal(sig) {
         const s = normalize(sig);
         if (s) {
-            updateSignalDisplay(s);
+            // Cache the signal for this symbol
+            const symbol = sig.Symbol || sig.symbol || currentSymbol;
+            getState(symbol).lastSignal = s;
+
+            // Only update UI if this signal is for the currently viewed symbol
+            if (symbol.toUpperCase() === currentSymbol.toUpperCase()) {
+                updateSignalDisplay(s);
+            }
             addToHistory(s);
         }
     }
@@ -223,6 +253,14 @@
 
     function updatePrice(tick) {
         if (!tick) return;
+        const symbol = tick.Symbol || tick.symbol || currentSymbol;
+
+        // Cache price for this symbol
+        getState(symbol).price = tick;
+
+        // Only update UI if this tick is for the currently viewed symbol
+        if (symbol.toUpperCase() !== currentSymbol.toUpperCase()) return;
+
         const p = tick.Price || tick.price || tick.LastPrice || tick.lastPrice;
         const h = tick.High || tick.high;
         const l = tick.Low || tick.low;
@@ -272,6 +310,14 @@
 
     function updateContext(ctx) {
         if (!ctx) return;
+        const symbol = ctx.Symbol || ctx.symbol || currentSymbol;
+
+        // Cache context for this symbol
+        getState(symbol).context = ctx;
+
+        // Only update UI if for current symbol
+        if (symbol.toUpperCase() !== currentSymbol.toUpperCase()) return;
+
         const r = ctx.Regime || ctx.regime || '—';
         $('marketRegime').textContent = r;
         $('marketRegime').style.color = r.includes('Bullish')?'var(--green)':r.includes('Bearish')?'var(--red)':'var(--gold)';

@@ -1,0 +1,64 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using TradingCompanion.Core.Engine;
+using TradingCompanion.Core.Setups;
+using TradingCompanion.Core.Setups.MorningScalps;
+using TradingCompanion.Core.Setups.MorningTrend;
+using TradingCompanion.Core.Setups.SecondHalf;
+using TradingCompanion.Core.Setups.ExpiryDay;
+using TradingCompanion.Core.Setups.PremiumAlpha;
+using TradingCompanion.Domain.Interfaces.Services;
+
+namespace TradingCompanion.Core.DependencyInjection;
+
+public static class CoreServiceCollectionExtensions
+{
+    public static IServiceCollection AddCoreServices(this IServiceCollection services)
+    {
+        // Register Technical Indicator Service
+        services.AddScoped<ITechnicalIndicatorService, TechnicalIndicatorService>();
+
+        // Register Probability Engine
+        services.AddScoped<IProbabilityEngine, ProbabilityEngine>();
+
+        // Register Crash Detection Engine
+        services.AddScoped<ICrashDetectionEngine, CrashDetectionEngine>();
+
+        // Register Regime Calculator
+        services.AddScoped<IRegimeCalculator, RegimeCalculator>();
+
+        // Register Three-Tier Confirmation Engine
+        services.AddScoped<ThreeTierConfirmationEngine>();
+
+        // Register Signal Engine
+        services.AddScoped<ISignalEngine, SignalEngine>();
+
+        // ===== REGISTER ALL SETUPS =====
+        // Morning Scalps
+        services.AddScoped<SetupBase, Setup1_OpeningRangeBreakout>();
+        services.AddScoped<SetupBase, Setup2_GapFillScalp>();
+        services.AddScoped<SetupBase, Setup3_930RejectionWick>();
+
+        // Morning Trend
+        services.AddScoped<SetupBase, Setup4_10AMBreakout>();
+        services.AddScoped<SetupBase, Setup5_20EMAPullback>();
+        services.AddScoped<SetupBase, Setup6_VWAPReclaim>();
+        services.AddScoped<SetupBase, Setup7_TrendDayBreakout>();
+
+        // Second Half
+        services.AddScoped<SetupBase, Setup8_LunchBreakRange>();
+        services.AddScoped<SetupBase, Setup9_2PMReversal>();
+        services.AddScoped<SetupBase, Setup10_ClosingMomentum>();
+
+        // Expiry Day
+        services.AddScoped<SetupBase, Setup11_ExpiryBreakout>();
+        services.AddScoped<SetupBase, Setup12_ExpiryPin>();
+
+        // Premium Alpha
+        services.AddScoped<SetupBase, Setup13_OversoldGapRecovery>();
+        services.AddScoped<SetupBase, Setup14_WeeklyPivotTrap>();
+        services.AddScoped<SetupBase, Setup15_MonthlyExpiryPin>();
+
+        return services;
+    }
+}

@@ -1,0 +1,68 @@
+version: '3.8'
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: trading-sqlserver
+    environment:
+      SA_PASSWORD: "Trading@2024#Strong"
+      ACCEPT_EULA: "Y"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    networks:
+      - trading-network
+
+  redis:
+    image: redis:7.0-alpine
+    container_name: trading-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - trading-network
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: trading-api
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=TradingCompanion;User=sa;Password=Trading@2024#Strong;TrustServerCertificate=True
+      - Redis__ConnectionString=redis:6379
+    ports:
+      - "5000:80"
+      - "5001:443"
+    depends_on:
+      - sqlserver
+      - redis
+    networks:
+      - trading-network
+    volumes:
+      - ./logs:/app/logs
+
+  hangfire:
+    image: trading-api
+    container_name: trading-hangfire
+    command: ["dotnet", "TradingCompanion.API.dll", "--hangfire"]
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=TradingCompanion;User=sa;Password=Trading@2024#Strong;TrustServerCertificate=True
+    ports:
+      - "6000:80"
+    depends_on:
+      - sqlserver
+      - redis
+    networks:
+      - trading-network
+
+volumes:
+  sqlserver_data:
+  redis_data:
+
+networks:
+  trading-network:
+    driver: bridge

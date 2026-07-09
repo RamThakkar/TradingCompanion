@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TradingCompanion — Live Signal Dashboard</title>
+
+    <!-- ===== FONTS & ICONS ===== -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+    <!-- ===== STYLES ===== -->
+    <style>
+        /* ===== CSS VARIABLES / THEMING ===== */
+        :root {
+            --bg-primary: #0b0e14;
+            --bg-secondary: #121821;
+            --bg-card: #1a2330;
+            --bg-card-hover: #212d3e;
+            --border-color: #2a3a4e;
+            --text-primary: #eaf0f8;
+            --text-secondary: #8fa4c8;
+            --text-muted: #5a7298;
+            --green: #00d4aa;
+            --green-bg: rgba(0, 212, 170, 0.12);
+            --red: #ff5e7a;
+            --red-bg: rgba(255, 94, 122, 0.12);
+            --gold: #f5a623;
+            --gold-bg: rgba(245, 166, 35, 0.12);
+            --blue: #4a8cf7;
+            --blue-bg: rgba(74, 140, 247, 0.12);
+            --purple: #a78bfa;
+            --purple-bg: rgba(167, 139, 250, 0.12);
+            --shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            --radius: 14px;
+            --radius-sm: 8px;
+            --transition: 0.25s ease;
+        }
+
+        /* Light Theme */
+        [data-theme="light"] {
+            --bg-primary: #f0f4fa;
+            --bg-secondary: #e4eaf2;
+            --bg-card: #ffffff;
+            --bg-card-hover: #f5f8fc;
+            --border-color: #d0dbe8;
+            --text-primary: #111827;
+            --text-secondary: #4b5a73;
+            --text-muted: #8a9bb5;
+            --shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+        }
+
+        /* ===== RESET & BASE ===== */
+        *,
+        *::before,
+        *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            padding: 20px;
+            min-height: 100vh;
+            transition: background var(--transition), color var(--transition);
+        }
+
+        /* ===== SCROLLBAR ===== */
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg-secondary);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 4px;
+        }
+
+        /* ===== LAYOUT ===== */
+        .dashboard {
+            max-width: 1440px;
+            margin: 0 auto;
+        }
+
+        /* ===== HEADER ===== */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 24px;
+            background: var(--bg-card);
+            border-radius: var(--radius);
+            border: 1px solid var(--border-color);
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .logo {
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--blue);
+            letter-spacing: -0.5px;
+        }
+        .logo span {
+            color: var(--text-secondary);
+            font-weight: 400;
+        }
+
+        .logo .badge {
+            font-size: 10px;
+            background: var(--green-bg);
+            color: var(--green);
+            padding: 2px 10px;
+            border-radius: 20px;
+            font-weight: 600;
+            margin-left: 10px;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--red);
+            transition: background 0.3s;
+        }
+        .status-dot.connected {
+            background: var(--green);
+            animation: pulse-dot 1.8s infinite;
+        }
+
+        @keyframes pulse-dot {
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+            50% {
+                opacity: 0.5;
+                transform: scale(0.85);
+            }
+        }
+
+        .theme-toggle {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            padding: 8px 14px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            font-size: 14px;
+            transition: var(--transition);
+        }
+        .theme-toggle:hover {
+            background: var(--bg-card-hover);
+            color: var(--text-primary);
+        }
+
+        .time-display {
+            font-size: 13px;
+            color: var(--text-muted);
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* ===== SYMBOL TABS ===== */
+        .symbol-tabs {
+            display: flex;
+            gap: 4px;
+            background: var(--bg-secondary);
+            padding: 4px;
+            border-radius: var(--radius-sm);
+            margin-bottom: 24px;
+            border: 1px solid var(--border-color);
+        }
+
+        .symbol-tab {
+            padding: 10px 24px;
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            font-weight: 600;
+            font-size: 14px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: var(--transition);
+            font-family: 'Inter', sans-serif;
+        }
+        .symbol-tab:hover {
+            color: var(--text-primary);
+        }
+        .symbol-tab.active {
+            background: var(--bg-card);
+            color: var(--text-primary);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        /* ===== GRID ===== */
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        /* ===== CARDS ===== */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 20px;
+            transition: var(--transition);
+        }
+        .card:hover {
+            border-color: var(--blue);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .card-title {
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--text-muted);
+        }
+
+        .card-title i {
+            margin-right: 8px;
+        }
+
+        /* ===== SIGNAL BOX ===== */
+        .signal-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 16px 0 8px 0;
+            text-align: center;
+        }
+
+        .signal-big {
+            font-size: 38px;
+            font-weight: 700;
+            padding: 12px 40px;
+            border-radius: 12px;
+            margin-bottom: 8px;
+            letter-spacing: -0.5px;
+            transition: var(--transition);
+        }
+
+        .signal-big.bullish {
+            color: var(--green);
+            background: var(--green-bg);
+            border: 1px solid rgba(0, 212, 170, 0.3);
+        }
+        .signal-big.bearish {
+            color: var(--red);
+            background: var(--red-bg);
+            border: 1px solid rgba(255, 94, 122, 0.3);
+        }
+        .signal-big.neutral {
+            color: var(--gold);
+            background: var(--gold-bg);
+            border: 1px solid rgba(245, 166, 35, 0.3);
+        }
+
+        .signal-sub {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+
+        .signal-setup {
+            font-size: 12px;
+            color: var(--text-muted);
+            background: var(--bg-secondary);
+            padding: 4px 16px;
+            border-radius: 20px;
+            margin-top: 8px;
+        }
+
+        .signal-time {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 6px;
+        }
+
+        /* ===== LEVELS ===== */
+        .levels-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .level-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 10px 8px;
+            background: var(--bg-secondary);
+            border-radius: var(--radius-sm);
+        }
+
+        .level-label {
+            font-size: 10px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            letter-spacing: 0.5px;
+        }
+
+        .level-value {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-top: 2px;
+        }
+        .level-value.danger {
+            color: var(--red);
+        }
+        .level-value.warning {
+            color: var(--gold);
+        }
+        .level-value.success {
+            color: var(--green);
+        }
+
+        /* ===== MARKET CONTEXT ===== */
+        .context-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .context-item {
+            padding: 10px 12px;
+            background: var(--bg-secondary);
+            border-radius: var(--radius-sm);
+            text-align: center;
+        }
+
+        .context-item .label {
+            font-size: 10px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            letter-spacing: 0.5px;
+        }
+
+        .context-item .value {
+            font-size: 16px;
+            font-weight: 600;
+            margin-top: 2px;
+        }
+
+        .context-item .value.green {
+            color: var(--green);
+        }
+        .context-item .value.red {
+            color: var(--red);
+        }
+        .context-item .value.gold {
+            color: var(--gold);
+        }
+
+        /* ===== SETUP LIST ===== */
+        .setup-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .setup-item {
+            display: grid;
+            grid-template-columns: 2fr 0.6fr 0.8fr 0.8fr;
+            gap: 6px;
+            padding: 8px 10px;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 12px;
+            align-items: center;
+        }
+
+        .setup-item:last-child {
+            border-bottom: none;
+        }
+
+        .setup-item .name {
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .setup-item .score {
+            text-align: center;
+            font-weight: 600;
+        }
+        .setup-item .score.high {
+            color: var(--green);
+        }
+        .setup-item .score.medium {
+            color: var(--gold);
+        }
+        .setup-item .score.low {
+            color: var(--text-muted);
+        }
+
+        .setup-item .direction {
+            text-align: center;
+            font-weight: 600;
+            font-size: 11px;
+            padding: 2px 10px;
+            border-radius: 12px;
+        }
+        .setup-item .direction.long {
+            color: var(--green);
+            background: var(--green-bg);
+        }
+        .setup-item .direction.short {
+            color: var(--red);
+            background: var(--red-bg);
+        }
+
+        .setup-item .action-btn {
+            background: var(--blue);
+            color: #fff;
+            border: none;
+            padding: 4px 12px;
+            border-radius: var(--radius-sm);
+            font-size: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            font-family: 'Inter', sans-serif;
+        }
+        .setup-item .action-btn:hover {
+            opacity: 0.8;
+            transform: scale(0.96);
+        }
+
+        .setup-item .action-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        /* ===== HISTORY ===== */
+        .history-list {
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .history-item {
+            display: grid;
+            grid-template-columns: 60px 1fr 60px 50px 70px;
+            gap: 6px;
+            padding: 6px 8px;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 12px;
+            align-items: center;
+        }
+
+        .history-item .badge {
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 10px;
+            text-align: center;
+        }
+        .history-item .badge.long {
+            color: var(--green);
+            background: var(--green-bg);
+        }
+        .history-item .badge.short {
+            color: var(--red);
+            background: var(--red-bg);
+        }
+
+        .history-item .h-setup {
+            color: var(--text-secondary);
+            font-size: 11px;
+        }
+        .history-item .h-price {
+            color: var(--text-primary);
+            text-align: center;
+        }
+        .history-item .h-rr {
+            color: var(--gold);
+            text-align: center;
+            font-size: 10px;
+        }
+        .history-item .h-time {
+            color: var(--text-muted);
+            text-align: right;
+            font-size: 10px;
+        }
+
+        .empty-state {
+            color: var(--text-muted);
+            text-align: center;
+            padding: 24px 0;
+            font-size: 14px;
+        }
+
+        /* ===== RULES ===== */
+        .rules-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+
+        .rule-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 10px;
+            background: var(--bg-secondary);
+            border-radius: var(--radius-sm);
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .rule-item .icon {
+            font-size: 14px;
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 1024px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .header-right {
+                width: 100%;
+                justify-content: space-between;
+                flex-wrap: wrap;
+            }
+            .levels-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+            .context-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+            .rules-grid {
+                grid-template-columns: 1fr;
+            }
+            .symbol-tabs {
+                overflow-x: auto;
+                flex-wrap: nowrap;
+            }
+            .symbol-tab {
+                padding: 8px 16px;
+                font-size: 12px;
+                white-space: nowrap;
+            }
+            .signal-big {
+                font-size: 26px;
+                padding: 8px 20px;
+            }
+            .setup-item {
+                grid-template-columns: 1.5fr 0.5fr 0.6fr 0.6fr;
+                font-size: 10px;
+            }
+            .history-item {
+                grid-template-columns: 40px 1fr 40px 30px 50px;
+                font-size: 10px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            body {
+                padding: 10px;
+            }
+            .card {
+                padding: 14px;
+            }
+            .context-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+            .levels-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="dashboard" id="app">
+
+        <!-- ===== HEADER ===== -->
+        <header class="header">
+            <div class="header-left">
+                <div class="logo">
+                    Trading<span>Companion</span>
+                    <span class="badge">LIVE</span>
+                </div>
+            </div>
+            <div class="header-right">
+                <div class="status-indicator">
+                    <span class="status-dot" id="statusDot"></span>
+                    <span id="connectionStatus">Connecting...</span>
+                </div>
+                <button class="theme-toggle" id="themeToggle" title="Toggle Theme">
+                    <i class="fas fa-moon"></i>
+                </button>
+                <span class="time-display" id="timeDisplay">--:--:--</span>
+            </div>
+        </header>
+
+        <!-- ===== SYMBOL TABS ===== -->
+        <div class="symbol-tabs" id="symbolTabs">
+            <button class="symbol-tab active" data-symbol="NIFTY">NIFTY 50</button>
+            <button class="symbol-tab" data-symbol="BANKNIFTY">BANK NIFTY</button>
+            <button class="symbol-tab" data-symbol="SENSEX">SENSEX</button>
+        </div>
+
+        <!-- ===== MAIN GRID ===== -->
+        <div class="grid">
+
+            <!-- ===== LEFT COLUMN ===== -->
+            <div class="left-column">
+
+                <!-- Signal Card -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title"><i class="fas fa-bullhorn"></i> Live Signal</span>
+                        <span class="signal-time" id="signalTime">--</span>
+                    </div>
+                    <div class="signal-box" id="signalDisplay">
+                        <div class="signal-big neutral" id="signalBig">—</div>
+                        <div class="signal-sub" id="signalSub">Waiting for signal...</div>
+                        <div class="signal-setup" id="signalSetup">No active setup</div>
+                    </div>
+                </div>
+
+                <!-- Price & Levels -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title"><i class="fas fa-chart-line"></i> Nifty 50</span>
+                        <span id="symbolLabel">NIFTY</span>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                        <div>
+                            <div style="font-size:28px; font-weight:700;" id="currentPrice">—</div>
+                            <div style="font-size:13px; color:var(--text-muted);">
+                                Change: <span id="priceChange">0.00</span>
+                                (<span id="priceChangePercent">0.00%</span>)
+                            </div>
+                        </div>
+                        <div style="text-align:right; font-size:12px; color:var(--text-muted);">
+                            <div>High: <span id="dayHigh" style="color:var(--green);">—</span></div>
+                            <div>Low: <span id="dayLow" style="color:var(--red);">—</span></div>
+                            <div>Open: <span id="dayOpen" style="color:var(--gold);">—</span></div>
+                        </div>
+                    </div>
+
+                    <div class="levels-grid">
+                        <div class="level-item"><span class="level-label">Entry</span><span class="level-value" id="entryPrice">—</span></div>
+                        <div class="level-item"><span class="level-label">Stop Loss</span><span class="level-value danger" id="stopLoss">—</span></div>
+                        <div class="level-item"><span class="level-label">Target 1</span><span class="level-value warning" id="target1">—</span></div>
+                        <div class="level-item"><span class="level-label">Target 2</span><span class="level-value success" id="target2">—</span></div>
+                    </div>
+                </div>
+
+                <!-- Trading Rules -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title"><i class="fas fa-shield-alt"></i> Trading Rules</span>
+                    </div>
+                    <div class="rules-grid">
+                        <div class="rule-item"><span class="icon">🛑</span> Max 4 Trades/Day</div>
+                        <div class="rule-item"><span class="icon">⛔</span> Stop After 2 Losses</div>
+                        <div class="rule-item"><span class="icon">📊</span> Book 50% at T1</div>
+                        <div class="rule-item"><span class="icon">🔒</span> Trail SL at T1</div>
+                        <div class="rule-item"><span class="icon">⏰</span> Exit after 30 min no move</div>
+                        <div class="rule-item"><span class="icon">📉</span> Daily Loss Limit: 100 pts</div>
+                        <div class="rule-item"><span class="icon">📅</span> Expiry: Close by 1:30 PM</div>
+                        <div class="rule-item"><span class="icon">📈</span> Wednesday = Aggressive</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== RIGHT COLUMN ===== -->
+            <div class="right-column">
+
+                <!-- Market Context -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title"><i class="fas fa-globe"></i> Market Context</span>
+                    </div>
+                    <div class="context-grid">
+                        <div class="context-item"><span class="label">Regime</span><div class="value" id="marketRegime" style="color:var(--gold);">—</div></div>
+                        <div class="context-item"><span class="label">VIX</span><div class="value" id="vixValue">—</div></div>
+                        <div class="context-item"><span class="label">ADX</span><div class="value" id="adxValue">—</div></div>
+                        <div class="context-item"><span class="label">ATR</span><div class="value" id="atrValue">—</div></div>
+                        <div class="context-item"><span class="label">Expiry</span><div class="value" id="expiryStatus">—</div></div>
+                        <div class="context-item"><span class="label">Trades Today</span><div class="value" id="tradesToday">0</div></div>
+                    </div>
+                </div>
+
+                <!-- Active Setups -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title"><i class="fas fa-list"></i> Active Setups</span>
+                        <span style="font-size:11px; color:var(--text-muted);" id="activeCount">0 active</span>
+                    </div>
+                    <div class="setup-list" id="setupList">
+                        <div class="empty-state">Loading setups...</div>
+                    </div>
+                </div>
+
+                <!-- Signal History -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title"><i class="fas fa-history"></i> Signal History</span>
+                        <span style="font-size:11px; color:var(--text-muted);" id="historyCount">0 signals</span>
+                    </div>
+                    <div class="history-list" id="historyList">
+                        <div class="empty-state">No signals yet</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== SIGNALR CLIENT ===== -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js">
+    </script>
+
+    <!-- ===== APP SCRIPT ===== -->
+    <script>        
+        // ============================================================
+            //  CONFIGURATION
+            // ============================================================
+            const SETUP_CONFIG = [
+            {id: 1, name: 'Opening Range Breakout', confidence: 65 },
+            {id: 2, name: 'Gap Fill Scalp', confidence: 70 },
+            {id: 3, name: '9:30 Rejection Wick', confidence: 68 },
+            {id: 4, name: '10:00 AM Breakout', confidence: 58 },
+            {id: 5, name: '20 EMA Pullback', confidence: 70 },
+            {id: 6, name: 'VWAP Reclaim', confidence: 78 },
+            {id: 7, name: 'Trend Day Breakout', confidence: 72 },
+            {id: 8, name: 'Lunch Break Range', confidence: 62 },
+            {id: 9, name: '2:00 PM Reversal', confidence: 68 },
+            {id: 10, name: 'Closing Hour Momentum', confidence: 60 },
+            {id: 11, name: 'Expiry Breakout', confidence: 68 },
+            {id: 12, name: 'Expiry Pin', confidence: 72 },
+            {id: 13, name: 'Oversold Gap Recovery', confidence: 87 },
+            {id: 14, name: 'Weekly Pivot Trap', confidence: 84 },
+            {id: 15, name: 'Monthly Expiry Pin', confidence: 81 },
+            ];
+
+            // ============================================================
+            //  STATE
+            // ============================================================
+            let connection = null;
+            let signalHistory = [];
+            let currentSymbol = 'NIFTY';
+            let isDarkTheme = true;
+
+        // ============================================================
+        //  DOM REFERENCES
+        // ============================================================
+        const $ = (id) => document.getElementById(id);
+            const statusDot = $('statusDot');
+            const connectionStatus = $('connectionStatus');
+            const timeDisplay = $('timeDisplay');
+            const signalBig = $('signalBig');
+            const signalSub = $('signalSub');
+            const signalSetup = $('signalSetup');
+            const signalTime = $('signalTime');
+            const currentPrice = $('currentPrice');
+            const priceChange = $('priceChange');
+            const priceChangePercent = $('priceChangePercent');
+            const dayHigh = $('dayHigh');
+            const dayLow = $('dayLow');
+            const dayOpen = $('dayOpen');
+            const entryPrice = $('entryPrice');
+            const stopLoss = $('stopLoss');
+            const target1 = $('target1');
+            const target2 = $('target2');
+            const marketRegime = $('marketRegime');
+            const vixValue = $('vixValue');
+            const adxValue = $('adxValue');
+            const atrValue = $('atrValue');
+            const expiryStatus = $('expiryStatus');
+            const tradesToday = $('tradesToday');
+            const setupList = $('setupList');
+            const historyList = $('historyList');
+            const activeCount = $('activeCount');
+            const historyCount = $('historyCount');
+            const symbolTabs = $('symbolTabs');
+
+            // ============================================================
+            //  THEME TOGGLE
+            // ============================================================
+            const themeToggle = $('themeToggle');
+        themeToggle.addEventListener('click', () => {
+                isDarkTheme = !isDarkTheme;
+            document.documentElement.setAttribute('data-theme', isDarkTheme ? 'dark' : 'light');
+            themeToggle.innerHTML = isDarkTheme ? '<i class="fas fa-moon"></i>' : '<i class="fas fa-sun"></i>';
+        });
+
+        // ============================================================
+        //  CLOCK
+        // ============================================================
+        setInterval(() => {
+            const now = new Date();
+            timeDisplay.textContent = now.toLocaleTimeString('en-IN', {hour12: false });
+        }, 1000);
+
+        // ============================================================
+        //  SYMBOL TABS
+        // ============================================================
+        symbolTabs.addEventListener('click', (e) => {
+            const tab = e.target.closest('.symbol-tab');
+            if (!tab) return;
+            document.querySelectorAll('.symbol-tab').forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            currentSymbol = tab.dataset.symbol;
+            if (connection && connection.state === signalR.HubConnectionState.Connected) {
+                connection.invoke('SubscribeToSymbol', currentSymbol);
+            }
+            resetDisplay();
+        });
+
+            function resetDisplay() {
+                signalBig.textContent = '—';
+            signalBig.className = 'signal-big neutral';
+            signalSub.textContent = 'Waiting for signal...';
+            signalSetup.textContent = 'No active setup';
+            signalTime.textContent = '--';
+            entryPrice.textContent = '—';
+            stopLoss.textContent = '—';
+            target1.textContent = '—';
+            target2.textContent = '—';
+            currentPrice.textContent = '—';
+            priceChange.textContent = '0.00';
+            priceChangePercent.textContent = '0.00%';
+            dayHigh.textContent = '—';
+            dayLow.textContent = '—';
+            dayOpen.textContent = '—';
+        }
+
+            // ============================================================
+            //  SIGNALR CONNECTION
+            // ============================================================
+            function connectSignalR() {
+                connection = new signalR.HubConnectionBuilder()
+                    .withUrl("/signalhub")
+                    .withAutomaticReconnect()
+                    .build();
+
+            // ✅ TICK UPDATE
+            connection.on("TickUpdate", (tick) => {
+                console.log("📊 Tick:", tick);
+            updatePriceDisplay(tick);
+            });
+
+            // ✅ NEW SIGNAL - FIXED to handle both casing
+            connection.on("NewSignal", (signal) => {
+                console.log("📈 New Signal received:", signal);
+
+            // Normalize the signal object (handle both PascalCase and camelCase)
+            const normalizedSignal = normalizeSignal(signal);
+            console.log("📈 Normalized Signal:", normalizedSignal);
+
+            updateSignalDisplay(normalizedSignal);
+            addToHistory(normalizedSignal);
+            });
+
+            // ✅ RECEIVE SIGNAL - Alternative event name
+            connection.on("ReceiveSignal", (signal) => {
+                console.log("📈 ReceiveSignal:", signal);
+            const normalizedSignal = normalizeSignal(signal);
+            updateSignalDisplay(normalizedSignal);
+            addToHistory(normalizedSignal);
+            });
+
+            // ✅ RECEIVE SIGNALS - Batch
+            connection.on("ReceiveSignals", (signals) => {
+                console.log("📦 Received signal batch:", signals?.length || 0);
+                if (Array.isArray(signals) && signals.length > 0) {
+                signals.forEach(s => {
+                    const normalized = normalizeSignal(s);
+                    addToHistory(normalized);
+                });
+            // Show the latest signal
+            const latest = normalizeSignal(signals[0]);
+            updateSignalDisplay(latest);
+                }
+            });
+
+            // ✅ TRADE UPDATE
+            connection.on("TradeUpdate", (trade) => {
+                console.log("📊 Trade Update:", trade);
+            updateTradeStatus(trade);
+            });
+
+            // ✅ MARKET CONTEXT
+            connection.on("MarketContext", (context) => {
+                updateMarketContext(context);
+            });
+
+            // ✅ SETUPS UPDATE
+            connection.on("SetupsUpdate", (setups) => {
+                renderSetups(setups);
+            });
+
+            // ✅ PONG
+            connection.on("Pong", (timestamp) => {
+                console.log("🏓 Pong received at:", timestamp);
+            });
+
+            connection.start()
+                .then(() => {
+                updateConnectionStatus(true, "Connected");
+            connection.invoke("SubscribeToSymbol", "NIFTY");
+                    // Request initial signals
+                    connection.invoke("GetRecentSignals").catch(e => console.log("No GetRecentSignals method"));
+                })
+                .catch(err => {
+                console.error("SignalR connection failed:", err);
+            updateConnectionStatus(false, "Disconnected");
+            setTimeout(connectSignalR, 5000);
+                });
+        }
+
+            // ============================================================
+            //  NORMALIZE SIGNAL - Handles both PascalCase and camelCase
+            // ============================================================
+            function normalizeSignal(signal) {
+            if (!signal) return null;
+
+            // Map of expected property names to possible alternatives
+            const propertyMap = {
+                signalType: ['SignalType', 'signalType', 'Type', 'type'],
+            entryPrice: ['EntryPrice', 'entryPrice', 'Entry', 'entry'],
+            stopLoss: ['StopLoss', 'stopLoss', 'Stop', 'stop'],
+            target1: ['Target1', 'target1', 'T1', 't1'],
+            target2: ['Target2', 'target2', 'T2', 't2'],
+            riskRewardRatio: ['RiskRewardRatio', 'riskRewardRatio', 'RR', 'rr', 'RiskReward'],
+            confidenceScore: ['ConfidenceScore', 'confidenceScore', 'Confidence', 'confidence'],
+            setupName: ['SetupName', 'setupName', 'Setup', 'setup'],
+            reason: ['Reason', 'reason'],
+            timestamp: ['Timestamp', 'timestamp', 'GeneratedAt', 'generatedAt', 'Time', 'time']
+            };
+
+            const normalized = { };
+
+            // Try to find each property
+            Object.entries(propertyMap).forEach(([key, aliases]) => {
+                for (const alias of aliases) {
+                    if (signal[alias] !== undefined && signal[alias] !== null) {
+                normalized[key] = signal[alias];
+            break;
+                    }
+                }
+            });
+
+            // If no timestamp found, use current time
+            if (!normalized.timestamp) {
+                normalized.timestamp = new Date().toISOString();
+            }
+
+            // Ensure numeric values are numbers
+            if (normalized.entryPrice) normalized.entryPrice = parseFloat(normalized.entryPrice);
+            if (normalized.stopLoss) normalized.stopLoss = parseFloat(normalized.stopLoss);
+            if (normalized.target1) normalized.target1 = parseFloat(normalized.target1);
+            if (normalized.target2) normalized.target2 = parseFloat(normalized.target2);
+            if (normalized.riskRewardRatio) normalized.riskRewardRatio = parseFloat(normalized.riskRewardRatio);
+            if (normalized.confidenceScore) normalized.confidenceScore = parseFloat(normalized.confidenceScore);
+
+            // Map Setup Name to Setup ID if needed
+            if (normalized.setupName && !signal.Setup) {
+                // Try to find matching setup
+                const setupMatch = SETUP_CONFIG.find(s =>
+            s.name.toLowerCase().includes(normalized.setupName.toLowerCase()) ||
+            normalized.setupName.toLowerCase().includes(s.name.toLowerCase())
+            );
+            if (setupMatch) {
+                normalized.Setup = setupMatch.id;
+                }
+            }
+
+            // Default setup if not found
+            if (!normalized.Setup && !signal.Setup) {
+                normalized.Setup = 6; // Default to VWAP Reclaim
+            }
+
+            // If Setup is provided as ID, use it
+            if (signal.Setup) {
+                normalized.Setup = signal.Setup;
+            }
+
+            // Ensure SignalType is properly mapped (0 = Long/Buy, 1 = Short/Sell, 2 = Neutral)
+            if (normalized.signalType !== undefined) {
+                // If it's a string, convert to number
+                if (typeof normalized.signalType === 'string') {
+                    const typeLower = normalized.signalType.toLowerCase();
+            if (typeLower === 'buy' || typeLower === 'long' || typeLower === 'bullish') {
+                normalized.signalType = 0;
+                    } else if (typeLower === 'sell' || typeLower === 'short' || typeLower === 'bearish') {
+                normalized.signalType = 1;
+                    } else {
+                normalized.signalType = 2;
+                    }
+                }
+            } else {
+                normalized.signalType = 2; // Default to neutral
+            }
+
+            return normalized;
+        }
+
+            // ============================================================
+            //  UI UPDATE FUNCTIONS
+            // ============================================================
+            function updateConnectionStatus(connected, status) {
+                connectionStatus.textContent = status;
+            statusDot.className = `status-dot${connected ? ' connected' : ''}`;
+        }
+
+            function updatePriceDisplay(tick) {
+            if (!tick) return;
+
+            currentPrice.textContent = tick.Price?.toFixed(2) || tick.price?.toFixed(2) || '—';
+            dayHigh.textContent = tick.High?.toFixed(2) || tick.high?.toFixed(2) || '—';
+            dayLow.textContent = tick.Low?.toFixed(2) || tick.low?.toFixed(2) || '—';
+            dayOpen.textContent = tick.Open?.toFixed(2) || tick.open?.toFixed(2) || '—';
+
+            const price = tick.Price || tick.price;
+            const open = tick.Open || tick.open;
+
+            if (price && open) {
+                const change = price - open;
+            const changePercent = (change / open) * 100;
+            priceChange.textContent = change.toFixed(2);
+            priceChangePercent.textContent = changePercent.toFixed(2) + '%';
+                priceChange.style.color = change >= 0 ? 'var(--green)' : 'var(--red)';
+                priceChangePercent.style.color = change >= 0 ? 'var(--green)' : 'var(--red)';
+            }
+        }
+
+            function updateSignalDisplay(signal) {
+            if (!signal || signal.signalType === 2 || signal.signalType === undefined) {
+                signalBig.textContent = '—';
+            signalBig.className = 'signal-big neutral';
+            signalSub.textContent = 'Waiting for signal...';
+            signalSetup.textContent = 'No active setup';
+            return;
+            }
+
+            const isLong = signal.signalType === 0;
+            const setupName = signal.setupName || SETUP_CONFIG.find(s => s.id === signal.Setup)?.name || 'Unknown Setup';
+            const confidence = signal.confidenceScore || 0;
+            const rr = signal.riskRewardRatio || 0;
+
+            signalBig.textContent = isLong ? '📈 BUY CALL' : '📉 BUY PUT';
+            signalBig.className = `signal-big ${isLong ? 'bullish' : 'bearish'}`;
+
+            const entry = signal.entryPrice?.toFixed(2) || '—';
+            const sl = signal.stopLoss?.toFixed(2) || '—';
+            signalSub.textContent = `Entry: ${entry} | SL: ${sl} | RR: ${rr.toFixed(2)}`;
+
+            signalSetup.textContent = `📍 ${setupName} • Confidence: ${confidence}% • ${signal.reason || ''}`;
+            signalTime.textContent = new Date(signal.timestamp).toLocaleTimeString('en-IN', {hour12: false });
+
+            entryPrice.textContent = signal.entryPrice?.toFixed(2) || '—';
+            stopLoss.textContent = signal.stopLoss?.toFixed(2) || '—';
+            target1.textContent = signal.target1?.toFixed(2) || '—';
+            target2.textContent = signal.target2?.toFixed(2) || '—';
+
+            // Update active setups list
+            document.querySelectorAll('.setup-item').forEach(item => {
+                const setupId = parseInt(item.dataset.setupId);
+            if (setupId === signal.Setup) {
+                    const dirEl = item.querySelector('.direction');
+            dirEl.textContent = isLong ? 'BUY CALL' : 'BUY PUT';
+            dirEl.className = `direction ${isLong ? 'long' : 'short'}`;
+            const btn = item.querySelector('.action-btn');
+            btn.textContent = 'Active';
+            btn.disabled = true;
+                }
+            });
+        }
+
+            function addToHistory(signal) {
+            if (!signal || signal.signalType === 2) return;
+            signalHistory.unshift(signal);
+            if (signalHistory.length > 50) signalHistory.pop();
+            renderHistory();
+            historyCount.textContent = `${signalHistory.length} signals`;
+        }
+
+            function renderHistory() {
+            if (signalHistory.length === 0) {
+                historyList.innerHTML = '<div class="empty-state">No signals yet</div>';
+            return;
+            }
+
+            historyList.innerHTML = signalHistory.map(s => {
+                const isLong = s.signalType === 0;
+                const setupName = s.setupName || SETUP_CONFIG.find(c => c.id === s.Setup)?.name || 'Setup';
+            const entry = s.entryPrice?.toFixed(2) || '—';
+            const rr = s.riskRewardRatio?.toFixed(1) || '0';
+
+            return `<div class="history-item">
+                <span class="badge ${isLong ? 'long' : 'short'}">${isLong ? 'LONG' : 'SHORT'}</span>
+                <span class="h-setup">${setupName}</span>
+                <span class="h-price">${entry}</span>
+                <span class="h-rr">${rr}:1</span>
+                <span class="h-time">${new Date(s.timestamp).toLocaleTimeString('en-IN', { hour12: false })}</span>
+            </div>`;
+            }).join('');
+        }
+
+            function renderSetups(setups) {
+            if (!setups || setups.length === 0) {
+                setupList.innerHTML = '<div class="empty-state">No active setups</div>';
+            activeCount.textContent = '0 active';
+            return;
+            }
+
+            const activeSetups = setups.filter(s => s.IsActive);
+            activeCount.textContent = `${activeSetups.length} active`;
+
+            setupList.innerHTML = setups.map(s => {
+                const config = SETUP_CONFIG.find(c => c.id === s.SetupId);
+            const name = config?.name || `Setup ${s.SetupId}`;
+                const scoreClass = s.Score >= 70 ? 'high' : s.Score >= 50 ? 'medium' : 'low';
+            const dirText = s.Direction === 0 ? 'BUY CALL' : s.Direction === 1 ? 'BUY PUT' : '—';
+            const dirClass = s.Direction === 0 ? 'long' : s.Direction === 1 ? 'short' : '';
+            return `<div class="setup-item" data-setup-id="${s.SetupId}">
+                <span class="name">${name}</span>
+                <span class="score ${scoreClass}">${s.Score}%</span>
+                <span class="direction ${dirClass}">${dirText}</span>
+                <button class="action-btn" ${!s.IsActive ? 'disabled' : ''}>${s.IsActive ? 'Take Trade' : 'Waiting'}</button>
+            </div>`;
+            }).join('');
+        }
+
+            function updateMarketContext(context) {
+            if (!context) return;
+            marketRegime.textContent = context.Regime || context.regime || '—';
+            const regime = context.Regime || context.regime || '';
+            marketRegime.style.color = regime.includes('Bullish') ? 'var(--green)' :
+            regime.includes('Bearish') ? 'var(--red)' :
+            regime.includes('Volatility') ? 'var(--gold)' : 'var(--text-muted)';
+            vixValue.textContent = context.VIX?.toFixed(1) || context.vix?.toFixed(1) || '—';
+            adxValue.textContent = context.ADX?.toFixed(1) || context.adx?.toFixed(1) || '—';
+            atrValue.textContent = context.ATR?.toFixed(1) || context.atr?.toFixed(1) || '—';
+            expiryStatus.textContent = context.IsExpiryDay || context.isExpiryDay ? '✅ YES' : '❌ NO';
+            tradesToday.textContent = context.TradesToday || context.tradesToday || 0;
+        }
+
+            // ============================================================
+            //  DUMMY DATA FOR TESTING
+            // ============================================================
+            function loadDummyData() {
+            const dummyTick = {
+                Symbol: 'NIFTY',
+            Price: 24400,
+            High: 24450,
+            Low: 24350,
+            Open: 24380,
+            Volume: 1250000
+            };
+            updatePriceDisplay(dummyTick);
+
+            const dummySignal = {
+                SignalType: 0,
+            Setup: 6,
+            EntryPrice: 24400,
+            StopLoss: 24380,
+            Target1: 24450,
+            Target2: 24480,
+            RiskRewardRatio: 2.5,
+            ConfidenceScore: 87,
+            SetupName: 'VWAP Reclaim',
+            Reason: 'Gap Down + PDO reclaimed with strong candle',
+            Timestamp: new Date().toISOString()
+            };
+
+            // Normalize and display
+            const normalized = normalizeSignal(dummySignal);
+            updateSignalDisplay(normalized);
+            addToHistory(normalized);
+
+            const dummyContext = {
+                Regime: 'TrendingBullish',
+            VIX: 22.5,
+            ADX: 38,
+            ATR: 45,
+            IsExpiryDay: false,
+            TradesToday: 1
+            };
+            updateMarketContext(dummyContext);
+
+            const dummySetups = [
+            {SetupId: 6, Score: 87, Direction: 0, IsActive: true },
+            {SetupId: 2, Score: 72, Direction: 0, IsActive: true },
+            {SetupId: 20, Score: 67, Direction: 1, IsActive: true },
+            {SetupId: 5, Score: 62, Direction: 0, IsActive: false },
+            ];
+            renderSetups(dummySetups);
+        }
+
+            // ============================================================
+            //  INIT
+            // ============================================================
+            connectSignalR();
+
+            // Load dummy data for visual testing
+            setTimeout(loadDummyData, 500);
+
+            console.log('🚀 TradingCompanion Dashboard initialized.');
+            console.log('📡 Connected to SignalR hub. Waiting for live data...');
+    </script>
+
+</body>
+</html>

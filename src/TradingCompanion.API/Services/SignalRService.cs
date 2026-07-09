@@ -1,0 +1,82 @@
+using Microsoft.AspNetCore.SignalR;
+using TradingCompanion.API.Hubs;
+using TradingCompanion.Domain.Interfaces.Services;
+
+namespace TradingCompanion.API.Services;
+
+/// <summary>
+/// SignalR event broadcaster service
+/// </summary>
+public class SignalRService : IEventBroadcaster
+{
+    private readonly IHubContext<SignalHub> _hubContext;
+    private readonly ILogger<SignalRService> _logger;
+
+    public SignalRService(
+        IHubContext<SignalHub> hubContext,
+        ILogger<SignalRService> logger)
+    {
+        _hubContext = hubContext;
+        _logger = logger;
+    }
+
+    public async Task BroadcastTickAsync(string symbol, object tickData)
+    {
+        try
+        {
+            await _hubContext.Clients.Group(symbol).SendAsync("TickUpdate", tickData);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, $"Error broadcasting tick for {symbol}");
+        }
+    }
+
+    public async Task BroadcastSignalAsync(string symbol, object signalData)
+    {
+        try
+        {
+            await _hubContext.Clients.Group(symbol).SendAsync("NewSignal", signalData);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, $"Error broadcasting signal for {symbol}");
+        }
+    }
+
+    public async Task BroadcastTradeUpdateAsync(object tradeData)
+    {
+        try
+        {
+            await _hubContext.Clients.All.SendAsync("TradeUpdate", tradeData);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error broadcasting trade update");
+        }
+    }
+
+    public async Task BroadcastMarketContextAsync(object context)
+    {
+        try
+        {
+            await _hubContext.Clients.All.SendAsync("MarketContext", context);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error broadcasting market context");
+        }
+    }
+
+    public async Task BroadcastSetupsAsync(object setups)
+    {
+        try
+        {
+            await _hubContext.Clients.All.SendAsync("SetupsUpdate", setups);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error broadcasting setups");
+        }
+    }
+}

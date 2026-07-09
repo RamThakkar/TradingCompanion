@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TradingCompanion.API/TradingCompanion.API.csproj" />
+    <Project Path="src/TradingCompanion.Application/TradingCompanion.Application.csproj" />
+    <Project Path="src/TradingCompanion.Core/TradingCompanion.Core.csproj" />
+    <Project Path="src/TradingCompanion.Domain/TradingCompanion.Domain.csproj" />
+    <Project Path="src/TradingCompanion.Infrastructure/TradingCompanion.Infrastructure.csproj" />
+    <Project Path="src/TradingCompanion.Shared/TradingCompanion.Shared.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TradingCompanion.IntegrationTests/TradingCompanion.IntegrationTests.csproj" />
+    <Project Path="tests/TradingCompanion.UnitTests/TradingCompanion.UnitTests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,60 @@
+# .NET Core
+bin/
+obj/
+*.user
+*.suo
+*.cache
+*.pdb
+*.pidb
+*.sln.docstates
+
+# Build results
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+build/
+bld/
+[Bb]in/
+[Oo]bj/
+
+# Visual Studio
+.vs/
+*.swp
+*.swo
+*~
+*.bak
+*.tmp
+*.temp
+*.log
+
+# User-specific files
+*.rsuser
+*.suo
+*.user
+*.userosscache
+*.userselect
+
+# Rider
+.idea/
+*.sln.iml
+
+# SQL Server files
+*.mdf
+*.ldf
+
+# Environment
+.env
+appsettings.Development.json
+appsettings.Production.json
+*.local.json
+
+# Logs
+logs/
+*.log
+serilog-*.txt
+
+# Git Token
+GitToken.txt

@@ -6,6 +6,7 @@ using Serilog;
 using TradingCompanion.API.Hubs;
 using TradingCompanion.API.Middleware;
 using TradingCompanion.API.Services;
+using TradingCompanion.Application.DependencyInjection;
 using TradingCompanion.Core.DependencyInjection;
 using TradingCompanion.Domain.Interfaces.Services;
 using TradingCompanion.Infrastructure.Data.Context;
@@ -44,7 +45,7 @@ builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(options 
                 kvp => kvp.Key,
                 kvp => kvp.Value!.Errors.Select(e => e.ErrorMessage).ToArray());
 
-        var response = TradingCompanion.API.Common.Responses.ApiResponseFactory.ValidationError(errors);
+        var response = TradingCompanion.BuildingBlocks.Responses.ApiResponseFactory.ValidationError(errors);
         return new Microsoft.AspNetCore.Mvc.ObjectResult(response) { StatusCode = 422 };
     };
 });
@@ -84,6 +85,9 @@ builder.Services.AddCors(options =>
 
 // ===== INFRASTRUCTURE SERVICES (DB, Redis, AngelOne, Repositories) =====
 builder.Services.AddInfrastructureServices(builder.Configuration);
+
+// ===== APPLICATION SERVICES (AutoMapper) =====
+builder.Services.AddApplicationServices();
 
 // ===== CORE SERVICES (SignalEngine, Setups, Indicators, etc.) =====
 builder.Services.AddCoreServices();

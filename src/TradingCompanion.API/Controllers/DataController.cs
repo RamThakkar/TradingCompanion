@@ -1,4 +1,6 @@
+using AutoMapper;
 using Microsoft.AspNetCore.Mvc;
+using TradingCompanion.Application.DTOs;
 using TradingCompanion.Domain.Enums;
 using TradingCompanion.Domain.Interfaces;
 using TradingCompanion.Domain.Interfaces.Services;
@@ -13,11 +15,13 @@ public class DataController : BaseApiController
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IRedisCacheService _cacheService;
+    private readonly IMapper _mapper;
 
-    public DataController(IUnitOfWork unitOfWork, IRedisCacheService cacheService)
+    public DataController(IUnitOfWork unitOfWork, IRedisCacheService cacheService, IMapper mapper)
     {
         _unitOfWork = unitOfWork;
         _cacheService = cacheService;
+        _mapper = mapper;
     }
 
     /// <summary>Get latest candles for a symbol.</summary>
@@ -29,7 +33,7 @@ public class DataController : BaseApiController
     {
         var tf = Enum.Parse<TimeFrame>(timeframe);
         var candles = await _unitOfWork.CandleRepository.GetLatestCandlesAsync(symbol.ToUpper(), tf, count);
-        return Ok(candles);
+        return Ok(_mapper.Map<List<CandleDto>>(candles));
     }
 
     /// <summary>Get latest daily technical data for a symbol.</summary>
@@ -37,7 +41,7 @@ public class DataController : BaseApiController
     public async Task<IActionResult> GetDailyData(string symbol)
     {
         var dailyData = await _unitOfWork.DailyDataRepository.GetLatestAsync(symbol.ToUpper());
-        return Ok(dailyData);
+        return Ok(_mapper.Map<DailyDataDto?>(dailyData));
     }
 
     /// <summary>Get India VIX data for a date range.</summary>

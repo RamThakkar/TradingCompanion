@@ -29,7 +29,7 @@ public class SetupController : BaseApiController
     {
         var setup = SetupDefinitions.All.FirstOrDefault(s => s.Id == setupType);
         if (setup == null)
-            throw new Common.Exceptions.NotFoundException("Setup", setupType);
+            throw new BuildingBlocks.Exceptions.NotFoundException("Setup", setupType);
 
         var accuracy6M = await _performanceService.GetSetupAccuracyAsync(setupType, 6);
         var accuracy12M = await _performanceService.GetSetupAccuracyAsync(setupType, 12);

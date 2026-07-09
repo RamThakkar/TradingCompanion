@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using TradingCompanion.API.Common.Responses;
+using TradingCompanion.BuildingBlocks.Responses;
 
 namespace TradingCompanion.API.Controllers;
 
@@ -12,14 +12,14 @@ namespace TradingCompanion.API.Controllers;
 [Produces("application/json")]
 public abstract class BaseApiController : ControllerBase
 {
-    /// <summary>Return 200 OK with data.</summary>
+    /// <summary>Return 200 OK with mapped data.</summary>
     protected IActionResult Ok<T>(T data, string message = "Success")
     {
         var response = ApiResponseFactory.Success(data, message);
         return StatusCode(200, response);
     }
 
-    /// <summary>Return 201 Created with data.</summary>
+    /// <summary>Return 201 Created with mapped data.</summary>
     protected IActionResult Created<T>(T data, string message = "Created successfully")
     {
         var response = ApiResponseFactory.Success(data, message, 201);

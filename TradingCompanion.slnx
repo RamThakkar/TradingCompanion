@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/TradingCompanion.API/TradingCompanion.API.csproj" />
     <Project Path="src/TradingCompanion.Application/TradingCompanion.Application.csproj" />
+    <Project Path="src/TradingCompanion.BuildingBlocks/TradingCompanion.BuildingBlocks.csproj" />
     <Project Path="src/TradingCompanion.Core/TradingCompanion.Core.csproj" />
     <Project Path="src/TradingCompanion.Domain/TradingCompanion.Domain.csproj" />
     <Project Path="src/TradingCompanion.Infrastructure/TradingCompanion.Infrastructure.csproj" />

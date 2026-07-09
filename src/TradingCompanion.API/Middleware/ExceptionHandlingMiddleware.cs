@@ -1,8 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using FluentValidation;
-using TradingCompanion.API.Common.Exceptions;
-using TradingCompanion.API.Common.Responses;
+using TradingCompanion.BuildingBlocks.Exceptions;
+using TradingCompanion.BuildingBlocks.Responses;
 
 namespace TradingCompanion.API.Middleware;
 

@@ -1,56 +1,42 @@
 using System.Text.Json.Serialization;
 
-namespace TradingCompanion.API.Common.Responses;
+namespace TradingCompanion.BuildingBlocks.Responses;
 
 /// <summary>
-/// Standard API response wrapper. EVERY endpoint returns this exact shape.
-/// Consumers can always expect: { success, statusCode, message, data, errors, traceId, timestamp }
+/// Standard API response wrapper. EVERY endpoint returns this shape.
+/// Consumers always get: { success, statusCode, message, data, errors, traceId, timestamp }
 /// </summary>
-/// <typeparam name="T">Response data type</typeparam>
-public class ApiResponse<T>
+public record ApiResponse<T>
 {
-    /// <summary>Whether the request succeeded.</summary>
     public bool Success { get; init; }
-
-    /// <summary>HTTP status code.</summary>
     public int StatusCode { get; init; }
-
-    /// <summary>Human-readable message.</summary>
     public string Message { get; init; } = string.Empty;
 
-    /// <summary>Response payload (null on error).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public T? Data { get; init; }
 
-    /// <summary>Validation or error details (null on success).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<ApiError>? Errors { get; init; }
 
-    /// <summary>Correlation/trace ID for debugging.</summary>
     public string TraceId { get; init; } = string.Empty;
-
-    /// <summary>UTC timestamp of the response.</summary>
     public DateTime Timestamp { get; init; } = DateTime.UtcNow;
 }
 
 /// <summary>
 /// Individual error detail (field-level validation or multi-error responses).
 /// </summary>
-public class ApiError
+public record ApiError
 {
-    /// <summary>Error code (machine-readable). e.g., "VALIDATION_FAILED", "NOT_FOUND"</summary>
     public string Code { get; init; } = string.Empty;
-
-    /// <summary>Human-readable error message.</summary>
     public string Message { get; init; } = string.Empty;
 
-    /// <summary>Which field caused the error (null for general errors).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Field { get; init; }
 }
 
 /// <summary>
 /// Factory methods for creating consistent API responses.
+/// Use in controllers and middleware.
 /// </summary>
 public static class ApiResponseFactory
 {
@@ -121,8 +107,5 @@ public static class ApiResponseFactory
     }
 
     private static string GetTraceId()
-    {
-        // Uses the current Activity trace ID if available (set by correlation middleware)
-        return System.Diagnostics.Activity.Current?.Id ?? Guid.NewGuid().ToString("N")[..16];
-    }
+        => System.Diagnostics.Activity.Current?.Id ?? Guid.NewGuid().ToString("N")[..16];
 }

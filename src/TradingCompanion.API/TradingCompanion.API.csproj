@@ -34,6 +34,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\TradingCompanion.Application\TradingCompanion.Application.csproj" />
+    <ProjectReference Include="..\TradingCompanion.BuildingBlocks\TradingCompanion.BuildingBlocks.csproj" />
     <ProjectReference Include="..\TradingCompanion.Infrastructure\TradingCompanion.Infrastructure.csproj" />
     <ProjectReference Include="..\TradingCompanion.Core\TradingCompanion.Core.csproj" />
   </ItemGroup>

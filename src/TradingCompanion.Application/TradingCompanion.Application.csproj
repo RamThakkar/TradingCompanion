@@ -1,13 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Application layer: service interfaces, DTOs, validation (future use) -->
-
   <ItemGroup>
+    <PackageReference Include="AutoMapper" Version="13.0.1" />
+    <PackageReference Include="AutoMapper.Extensions.Microsoft.DependencyInjection" Version="12.0.1" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\TradingCompanion.Domain\TradingCompanion.Domain.csproj" />
+    <ProjectReference Include="..\TradingCompanion.BuildingBlocks\TradingCompanion.BuildingBlocks.csproj" />
   </ItemGroup>
 
 </Project>

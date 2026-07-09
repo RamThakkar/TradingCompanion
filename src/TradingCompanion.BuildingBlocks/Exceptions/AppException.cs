@@ -1,8 +1,8 @@
-namespace TradingCompanion.API.Common.Exceptions;
+namespace TradingCompanion.BuildingBlocks.Exceptions;
 
 /// <summary>
 /// Base exception for all application-specific errors.
-/// The global exception handler maps these to proper HTTP responses.
+/// Global exception handlers map these to proper HTTP responses.
 /// </summary>
 public abstract class AppException : Exception
 {
@@ -17,27 +17,17 @@ public abstract class AppException : Exception
     }
 }
 
-/// <summary>
-/// Thrown when a requested resource does not exist.
-/// Maps to HTTP 404 Not Found.
-/// </summary>
+/// <summary>Resource not found. Maps to HTTP 404.</summary>
 public class NotFoundException : AppException
 {
     public NotFoundException(string resource, object key)
-        : base($"{resource} with key '{key}' was not found", "NOT_FOUND", 404)
-    {
-    }
+        : base($"{resource} with key '{key}' was not found", "NOT_FOUND", 404) { }
 
     public NotFoundException(string message)
-        : base(message, "NOT_FOUND", 404)
-    {
-    }
+        : base(message, "NOT_FOUND", 404) { }
 }
 
-/// <summary>
-/// Thrown when business validation fails (not field-level — that's FluentValidation).
-/// Maps to HTTP 422 Unprocessable Entity.
-/// </summary>
+/// <summary>Business rule violation. Maps to HTTP 422.</summary>
 public class BusinessValidationException : AppException
 {
     public Dictionary<string, string[]> Failures { get; }
@@ -55,34 +45,28 @@ public class BusinessValidationException : AppException
     }
 }
 
-/// <summary>
-/// Thrown when an operation conflicts with current state.
-/// Maps to HTTP 409 Conflict.
-/// </summary>
+/// <summary>State conflict. Maps to HTTP 409.</summary>
 public class ConflictException : AppException
 {
     public ConflictException(string message)
-        : base(message, "CONFLICT", 409)
-    {
-    }
+        : base(message, "CONFLICT", 409) { }
 }
 
-/// <summary>
-/// Thrown when the caller is not authorized.
-/// Maps to HTTP 401 Unauthorized.
-/// </summary>
+/// <summary>Authentication required. Maps to HTTP 401.</summary>
 public class UnauthorizedException : AppException
 {
     public UnauthorizedException(string message = "Authentication required")
-        : base(message, "UNAUTHORIZED", 401)
-    {
-    }
+        : base(message, "UNAUTHORIZED", 401) { }
 }
 
-/// <summary>
-/// Thrown when an external service (Angel One, Redis, etc.) fails.
-/// Maps to HTTP 502 Bad Gateway.
-/// </summary>
+/// <summary>Insufficient permissions. Maps to HTTP 403.</summary>
+public class ForbiddenException : AppException
+{
+    public ForbiddenException(string message = "You do not have permission to perform this action")
+        : base(message, "FORBIDDEN", 403) { }
+}
+
+/// <summary>External service failure. Maps to HTTP 502.</summary>
 public class ExternalServiceException : AppException
 {
     public string ServiceName { get; }
@@ -92,4 +76,11 @@ public class ExternalServiceException : AppException
     {
         ServiceName = serviceName;
     }
+}
+
+/// <summary>Rate limited. Maps to HTTP 429.</summary>
+public class RateLimitedException : AppException
+{
+    public RateLimitedException(string message = "Too many requests. Please try again later.")
+        : base(message, "RATE_LIMITED", 429) { }
 }

@@ -61,8 +61,7 @@ public class Setup1_OpeningRangeBreakout : SetupBase
         {
             var entry = Math.Round(currentCandle.Close, 2);
             var sl = Math.Round(entry - 30, 2);
-            var t1 = Math.Round(entry + 60, 2);
-            var t2 = Math.Round(entry + 70, 2);
+            var (t1, t2) = CalculateTargets(entry, sl, minT1: 30, minT2: 60);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyCall,
@@ -79,8 +78,7 @@ public class Setup1_OpeningRangeBreakout : SetupBase
         {
             var entry = Math.Round(currentCandle.Close, 2);
             var sl = Math.Round(entry + 30, 2);
-            var t1 = Math.Round(entry - 60, 2);
-            var t2 = Math.Round(entry - 70, 2);
+            var (t1, t2) = CalculateTargets(entry, sl, minT1: 30, minT2: 60);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyPut,

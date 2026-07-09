@@ -254,32 +254,48 @@ Tier 3: Final check — ADX > 25? RSI confirms direction? EMA alignment?
 
 ---
 
-## Stop Loss & Targets (Standardized)
+## Stop Loss & Targets
 
-All setups use **fixed-point** SL and targets for consistency and easy risk management:
+All setups use **fixed SL** with **dynamic targets** (calculated, with minimum floor):
 
-| Category | Setups | Stop Loss | Target 1 | Target 2 | R:R |
-|----------|--------|-----------|----------|----------|-----|
-| **Scalp/Morning** | 1, 2, 3, 6, 10 | **30 pts** | **60 pts** | **70 pts** | 2:1 → 2.3:1 |
-| **Trend/Wider** | 4, 5, 7, 8, 9, 11, 12, 13, 14, 15 | **40 pts** | **60 pts** | **70 pts** | 1.5:1 → 1.75:1 |
+| Category | Setups | Stop Loss | Min T1 | Min T2 | Actual Target |
+|----------|--------|-----------|--------|--------|---------------|
+| **Scalp/Morning** | 1, 2, 3, 6, 10 | **30 pts** | 30 pts | 60 pts | MAX(calculated, floor) |
+| **Trend/Wider** | 4, 5, 7, 8, 9, 11, 12, 13, 14, 15 | **40 pts** | 60 pts | 70 pts | MAX(calculated, floor) |
 
-**For LONG (BUY CALL):**
+**How target calculation works:**
 ```
-Entry: 24,400
-SL:    24,370 (entry - 30)  or  24,360 (entry - 40)
-T1:    24,460 (entry + 60)
-T2:    24,470 (entry + 70)
-```
+risk = |entry - SL|                          (30 or 40 pts)
+calculatedT1 = risk × 1.5                   (45 or 60 pts)
+calculatedT2 = risk × 2.5                   (75 or 100 pts)
 
-**For SHORT (BUY PUT):**
-```
-Entry: 24,400
-SL:    24,430 (entry + 30)  or  24,440 (entry + 40)
-T1:    24,340 (entry - 60)
-T2:    24,330 (entry - 70)
+actualT1 = MAX(calculatedT1, minT1)          (whichever is BIGGER)
+actualT2 = MAX(calculatedT2, minT2)          (whichever is BIGGER)
 ```
 
-> These are initial values for live testing. Will be adjusted based on real performance data.
+**Example — Scalp setup (SL=30):**
+```
+Entry: 24,400 | SL: 24,370 (30 pts risk)
+calculatedT1 = 30 × 1.5 = 45 pts → MAX(45, 30) = 45 pts ✓
+calculatedT2 = 30 × 2.5 = 75 pts → MAX(75, 60) = 75 pts ✓
+T1: 24,445 | T2: 24,475
+```
+
+**Example — Trend setup (SL=40):**
+```
+Entry: 24,400 | SL: 24,360 (40 pts risk)
+calculatedT1 = 40 × 1.5 = 60 pts → MAX(60, 60) = 60 pts ✓
+calculatedT2 = 40 × 2.5 = 100 pts → MAX(100, 70) = 100 pts ✓
+T1: 24,460 | T2: 24,500
+```
+
+**Why this approach:**
+- SL is always predictable (30 or 40 pts — easy risk management)
+- Targets scale UP on volatile days (bigger candles = bigger calculated targets)
+- Targets never go BELOW the floor (guaranteed minimum R:R)
+- Easy to change: just update minT1/minT2 values in each setup
+
+> These values will be fine-tuned based on live trading performance.
 
 ---
 

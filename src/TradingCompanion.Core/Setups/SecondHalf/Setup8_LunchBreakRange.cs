@@ -10,6 +10,11 @@ namespace TradingCompanion.Core.Setups.SecondHalf;
 /// Time: 1:15 PM - 2:00 PM
 /// Frequency: ~70% of days
 /// Win Rate: 62%
+/// 
+/// Improvements:
+/// - PassesPreChecks for time/day/ADX filters
+/// - Range during lunch must be less than ATR (tight consolidation)
+/// - Standard 40pt SL with dynamic targets (min T1:60, T2:70)
 /// </summary>
 public class Setup8_LunchBreakRange : SetupBase
 {
@@ -36,10 +41,9 @@ public class Setup8_LunchBreakRange : SetupBase
         DailyData dailyData,
         MarketContext context)
     {
+        if (!PassesPreChecks(context, candles)) return Task.FromResult<SignalEvaluation?>(null);
+
         if (candles.Count < 5) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsTimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsRegimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsDayMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
 
         // Get lunch range (12:15 PM - 1:00 PM)
         var lunchCandles = candles.Where(c =>
@@ -52,8 +56,11 @@ public class Setup8_LunchBreakRange : SetupBase
         var rangeLow = lunchCandles.Min(c => c.Low);
         var range = rangeHigh - rangeLow;
 
-        // Range must not be too wide
-        if (range > 25) return Task.FromResult<SignalEvaluation?>(null);
+        // Range during lunch must be < ATR (tight consolidation)
+        if (range > context.ATR) return Task.FromResult<SignalEvaluation?>(null);
+
+        // Also filter out extremely tight ranges (no meaningful setup)
+        if (range < 10) return Task.FromResult<SignalEvaluation?>(null);
 
         var currentCandle = candles.Last();
 
@@ -61,7 +68,7 @@ public class Setup8_LunchBreakRange : SetupBase
         if (currentCandle.Close > rangeHigh && IsStrongCandle(currentCandle))
         {
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(entry - 40, 2);
+            var sl = Math.Round(entry - StopLossPoints, 2);
             var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
@@ -70,7 +77,7 @@ public class Setup8_LunchBreakRange : SetupBase
                 sl,
                 t1,
                 t2,
-                $"Lunch Break Range Breakout: Price broke above range high at {rangeHigh:F2}",
+                $"Lunch Break Range Breakout: Price broke above range high at {rangeHigh:F2}. Range: {range:F0}pts (ATR: {context.ATR:F0})",
                 5m));
         }
 
@@ -78,7 +85,7 @@ public class Setup8_LunchBreakRange : SetupBase
         if (currentCandle.Close < rangeLow && IsStrongCandle(currentCandle))
         {
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(entry + 40, 2);
+            var sl = Math.Round(entry + StopLossPoints, 2);
             var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
@@ -87,7 +94,7 @@ public class Setup8_LunchBreakRange : SetupBase
                 sl,
                 t1,
                 t2,
-                $"Lunch Break Range Breakout: Price broke below range low at {rangeLow:F2}",
+                $"Lunch Break Range Breakout: Price broke below range low at {rangeLow:F2}. Range: {range:F0}pts (ATR: {context.ATR:F0})",
                 5m));
         }
 

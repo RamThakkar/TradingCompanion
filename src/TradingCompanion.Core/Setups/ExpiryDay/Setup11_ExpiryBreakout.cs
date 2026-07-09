@@ -10,6 +10,11 @@ namespace TradingCompanion.Core.Setups.ExpiryDay;
 /// Time: 10:15 AM (Monthly Expiry)
 /// Frequency: ~12/year
 /// Win Rate: 68%
+/// 
+/// Improvements:
+/// - PassesPreChecks for time/day/ADX filters
+/// - Keep expiry day check
+/// - Standard 40pt SL with dynamic targets (min T1:60, T2:70)
 /// </summary>
 public class Setup11_ExpiryBreakout : SetupBase
 {
@@ -39,11 +44,10 @@ public class Setup11_ExpiryBreakout : SetupBase
         DailyData dailyData,
         MarketContext context)
     {
+        if (!PassesPreChecks(context, candles)) return Task.FromResult<SignalEvaluation?>(null);
+
         if (!context.IsMonthlyExpiry) return Task.FromResult<SignalEvaluation?>(null);
         if (candles.Count < 4) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsTimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsRegimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsDayMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
 
         // Get 9:30 - 10:00 AM consolidation candles
         var consCandles = candles.Where(c =>
@@ -65,7 +69,7 @@ public class Setup11_ExpiryBreakout : SetupBase
         if (currentCandle.Close > rangeHigh && IsStrongCandle(currentCandle))
         {
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(entry - 40, 2);
+            var sl = Math.Round(entry - StopLossPoints, 2);
             var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
@@ -74,7 +78,7 @@ public class Setup11_ExpiryBreakout : SetupBase
                 sl,
                 t1,
                 t2,
-                $"Expiry Breakout: Price broke above consolidation high at {rangeHigh:F2}",
+                $"Expiry Breakout: Price broke above consolidation high at {rangeHigh:F2}. Range: {range:F0}pts",
                 10m));
         }
 
@@ -82,7 +86,7 @@ public class Setup11_ExpiryBreakout : SetupBase
         if (currentCandle.Close < rangeLow && IsStrongCandle(currentCandle))
         {
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(entry + 40, 2);
+            var sl = Math.Round(entry + StopLossPoints, 2);
             var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
@@ -91,7 +95,7 @@ public class Setup11_ExpiryBreakout : SetupBase
                 sl,
                 t1,
                 t2,
-                $"Expiry Breakout: Price broke below consolidation low at {rangeLow:F2}",
+                $"Expiry Breakout: Price broke below consolidation low at {rangeLow:F2}. Range: {range:F0}pts",
                 10m));
         }
 

@@ -10,6 +10,12 @@ namespace TradingCompanion.Core.Setups.MorningTrend;
 /// Time: Morning (Trending Days)
 /// Frequency: ~65% of days
 /// Win Rate: 70%
+/// 
+/// Improvements:
+/// - PassesPreChecks for time/day/ADX filters
+/// - ADX must be > 25 (strong trend required for pullback to work)
+/// - Keep existing EMA pullback logic
+/// - Standard 40pt SL with dynamic targets (min T1:60, T2:70)
 /// </summary>
 public class Setup5_20EMAPullback : SetupBase
 {
@@ -36,9 +42,12 @@ public class Setup5_20EMAPullback : SetupBase
         DailyData dailyData,
         MarketContext context)
     {
+        if (!PassesPreChecks(context, candles)) return Task.FromResult<SignalEvaluation?>(null);
+
         if (candles.Count < 20) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsRegimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsDayMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
+
+        // ADX must be > 25 (strong trend required for pullback to work)
+        if (context.ADX < 25) return Task.FromResult<SignalEvaluation?>(null);
 
         var currentCandle = candles.Last();
         var ema = _indicatorService.CalculateEMA(candles, 20);
@@ -57,7 +66,7 @@ public class Setup5_20EMAPullback : SetupBase
                 return Task.FromResult<SignalEvaluation?>(null);
 
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(entry - 40, 2);
+            var sl = Math.Round(entry - StopLossPoints, 2);
             var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
@@ -66,7 +75,7 @@ public class Setup5_20EMAPullback : SetupBase
                 sl,
                 t1,
                 t2,
-                $"20 EMA Pullback: Price touched EMA at {ema:F2} with bullish pinbar",
+                $"20 EMA Pullback: Price touched EMA at {ema:F2} with bullish pinbar. ADX: {context.ADX:F1}",
                 5m));
         }
 
@@ -82,7 +91,7 @@ public class Setup5_20EMAPullback : SetupBase
                 return Task.FromResult<SignalEvaluation?>(null);
 
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(entry + 40, 2);
+            var sl = Math.Round(entry + StopLossPoints, 2);
             var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
@@ -91,7 +100,7 @@ public class Setup5_20EMAPullback : SetupBase
                 sl,
                 t1,
                 t2,
-                $"20 EMA Pullback: Price touched EMA at {ema:F2} with bearish pinbar",
+                $"20 EMA Pullback: Price touched EMA at {ema:F2} with bearish pinbar. ADX: {context.ADX:F1}",
                 5m));
         }
 

@@ -10,6 +10,11 @@ namespace TradingCompanion.Core.Setups.MorningScalps;
 /// Time: 9:30 AM - 9:45 AM
 /// Frequency: ~65% of days
 /// Win Rate: 68%
+/// 
+/// Improvements:
+/// - PassesPreChecks for time/day/ADX filters
+/// - Wick must be > 2x body (stronger rejection signal)
+/// - Standard 40pt SL with dynamic targets (min T1:60, T2:70)
 /// </summary>
 public class Setup3_930RejectionWick : SetupBase
 {
@@ -36,10 +41,9 @@ public class Setup3_930RejectionWick : SetupBase
         DailyData dailyData,
         MarketContext context)
     {
+        if (!PassesPreChecks(context, candles)) return Task.FromResult<SignalEvaluation?>(null);
+
         if (candles.Count < 2) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsTimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsRegimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsDayMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
 
         var firstCandle = candles.First(); // 9:15 AM
         var secondCandle = candles.ElementAtOrDefault(1); // 9:30 AM
@@ -50,11 +54,11 @@ public class Setup3_930RejectionWick : SetupBase
         if (firstCandle.High > firstCandle.Open + 10 &&
             secondCandle.IsBearish &&
             secondCandle.Close < firstCandle.Open &&
-            secondCandle.UpperWick > secondCandle.Body * 2)
+            secondCandle.UpperWick > secondCandle.Body * 2) // Wick must be > 2x body
         {
             var entry = Math.Round(secondCandle.Close, 2);
-            var sl = Math.Round(entry + 30, 2);
-            var (t1, t2) = CalculateTargets(entry, sl, minT1: 30, minT2: 60);
+            var sl = Math.Round(entry + StopLossPoints, 2);
+            var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyPut,
@@ -62,7 +66,7 @@ public class Setup3_930RejectionWick : SetupBase
                 sl,
                 t1,
                 t2,
-                $"9:30 Rejection Wick: Price spiked to {firstCandle.High:F2}, rejected at {secondCandle.Close:F2}",
+                $"9:30 Rejection Wick: Price spiked to {firstCandle.High:F2}, rejected at {secondCandle.Close:F2}. Wick/Body ratio: {(secondCandle.Body > 0 ? secondCandle.UpperWick / secondCandle.Body : 0):F1}x",
                 5m));
         }
 
@@ -70,11 +74,11 @@ public class Setup3_930RejectionWick : SetupBase
         if (firstCandle.Low < firstCandle.Open - 10 &&
             secondCandle.IsBullish &&
             secondCandle.Close > firstCandle.Open &&
-            secondCandle.LowerWick > secondCandle.Body * 2)
+            secondCandle.LowerWick > secondCandle.Body * 2) // Wick must be > 2x body
         {
             var entry = Math.Round(secondCandle.Close, 2);
-            var sl = Math.Round(entry - 30, 2);
-            var (t1, t2) = CalculateTargets(entry, sl, minT1: 30, minT2: 60);
+            var sl = Math.Round(entry - StopLossPoints, 2);
+            var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyCall,
@@ -82,7 +86,7 @@ public class Setup3_930RejectionWick : SetupBase
                 sl,
                 t1,
                 t2,
-                $"9:30 Rejection Wick: Price spiked to {firstCandle.Low:F2}, rejected at {secondCandle.Close:F2}",
+                $"9:30 Rejection Wick: Price spiked to {firstCandle.Low:F2}, rejected at {secondCandle.Close:F2}. Wick/Body ratio: {(secondCandle.Body > 0 ? secondCandle.LowerWick / secondCandle.Body : 0):F1}x",
                 5m));
         }
 

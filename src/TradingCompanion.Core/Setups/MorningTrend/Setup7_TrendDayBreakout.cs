@@ -10,6 +10,13 @@ namespace TradingCompanion.Core.Setups.MorningTrend;
 /// Time: Morning
 /// Frequency: ~35/year
 /// Win Rate: 72%
+/// 
+/// Improvements:
+/// - PassesPreChecks for time/day/ADX filters
+/// - IsTrendAligned check using 20 EMA
+/// - ADX > 25 required (trend day needs strong ADX)
+/// - Fixed: uses context.CurrentTime instead of DateTime.Now
+/// - Standard 40pt SL with dynamic targets (min T1:60, T2:70)
 /// </summary>
 public class Setup7_TrendDayBreakout : SetupBase
 {
@@ -26,6 +33,9 @@ public class Setup7_TrendDayBreakout : SetupBase
     public override List<DayOfWeek> AvoidDays => new()
         { DayOfWeek.Tuesday, DayOfWeek.Friday };
 
+    public override (TimeSpan Start, TimeSpan End) TimeWindow =>
+        (new TimeSpan(10, 0, 0), new TimeSpan(11, 30, 0));
+
     public Setup7_TrendDayBreakout(
         ITechnicalIndicatorService indicatorService,
         ILogger<Setup7_TrendDayBreakout> logger)
@@ -39,15 +49,21 @@ public class Setup7_TrendDayBreakout : SetupBase
         DailyData dailyData,
         MarketContext context)
     {
+        if (!PassesPreChecks(context, candles)) return Task.FromResult<SignalEvaluation?>(null);
+
         if (candles.Count < 5) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsRegimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsDayMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
+
+        // ADX > 25 required (trend day needs strong ADX)
+        if (context.ADX < 25) return Task.FromResult<SignalEvaluation?>(null);
 
         // Get first 4 candles (9:15, 9:30, 9:45, 10:00)
         var first4 = candles.Take(4).ToList();
         if (first4.Count < 4) return Task.FromResult<SignalEvaluation?>(null);
 
         var currentCandle = candles.Last();
+
+        // Calculate EMA for trend alignment
+        var ema = _indicatorService.CalculateEMA(candles, 20);
 
         // ===== CHECK HHHL (Bullish Trend Day) =====
         bool isHHHL = true;
@@ -90,8 +106,8 @@ public class Setup7_TrendDayBreakout : SetupBase
                 isLHLL = false;
         }
 
-        // Must be after 10:00 AM
-        if (DateTime.Now.TimeOfDay < new TimeSpan(10, 0, 0))
+        // Must be after 10:00 AM (use context.CurrentTime, NOT DateTime.Now)
+        if (context.CurrentTime < new TimeSpan(10, 0, 0))
             return Task.FromResult<SignalEvaluation?>(null);
 
         var range = first4[3].High - first4[0].Low;
@@ -99,8 +115,11 @@ public class Setup7_TrendDayBreakout : SetupBase
         // ===== BULLISH TREND DAY =====
         if (isHHHL)
         {
+            if (!IsTrendAligned(SignalType.BuyCall, currentCandle.Close, ema))
+                return Task.FromResult<SignalEvaluation?>(null);
+
             var entry = Math.Round(first4[3].Close, 2);
-            var sl = Math.Round(entry - 40, 2);
+            var sl = Math.Round(entry - StopLossPoints, 2);
             var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
@@ -109,15 +128,18 @@ public class Setup7_TrendDayBreakout : SetupBase
                 sl,
                 t1,
                 t2,
-                $"Trend Day Breakout (Bullish): HHHL detected. Range: {range:F2} points",
+                $"Trend Day Breakout (Bullish): HHHL detected. Range: {range:F2} points. ADX: {context.ADX:F1}",
                 10m));
         }
 
         // ===== BEARISH TREND DAY =====
         if (isLHLL)
         {
+            if (!IsTrendAligned(SignalType.BuyPut, currentCandle.Close, ema))
+                return Task.FromResult<SignalEvaluation?>(null);
+
             var entry = Math.Round(first4[3].Close, 2);
-            var sl = Math.Round(entry + 40, 2);
+            var sl = Math.Round(entry + StopLossPoints, 2);
             var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
@@ -126,7 +148,7 @@ public class Setup7_TrendDayBreakout : SetupBase
                 sl,
                 t1,
                 t2,
-                $"Trend Day Breakout (Bearish): LHLL detected. Range: {range:F2} points",
+                $"Trend Day Breakout (Bearish): LHLL detected. Range: {range:F2} points. ADX: {context.ADX:F1}",
                 10m));
         }
 

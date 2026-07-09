@@ -10,6 +10,12 @@ namespace TradingCompanion.Core.Setups.MorningTrend;
 /// Time: 9:30 AM - 10:00 AM
 /// Frequency: ~30% of days
 /// Win Rate: 78% (Highest)
+/// 
+/// Improvements:
+/// - PassesPreChecks for time/day/ADX filters
+/// - Keep existing gap down + PDO reclaim logic (already good)
+/// - Break candle body must be > 20pts
+/// - Standard 40pt SL with dynamic targets (min T1:60, T2:70)
 /// </summary>
 public class Setup6_VWAPReclaim : SetupBase
 {
@@ -36,17 +42,15 @@ public class Setup6_VWAPReclaim : SetupBase
     {
     }
 
-
     public override Task<SignalEvaluation?> EvaluateAsync(
         string symbolCode,
         IReadOnlyList<Candle> candles,
         DailyData dailyData,
         MarketContext context)
     {
+        if (!PassesPreChecks(context, candles)) return Task.FromResult<SignalEvaluation?>(null);
+
         if (candles.Count < 3) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsTimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsRegimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsDayMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
 
         var currentCandle = candles.Last();
 
@@ -68,14 +72,14 @@ public class Setup6_VWAPReclaim : SetupBase
 
         if (breakCandle == null) return Task.FromResult<SignalEvaluation?>(null);
 
-        // Break candle must be strong
+        // Break candle must be strong and bullish
         if (!breakCandle.IsBullish) return Task.FromResult<SignalEvaluation?>(null);
-        if (breakCandle.Body < 15) return Task.FromResult<SignalEvaluation?>(null);
+        if (breakCandle.Body < 20) return Task.FromResult<SignalEvaluation?>(null); // Body must be > 20pts
         if (IsRejectionCandle(breakCandle)) return Task.FromResult<SignalEvaluation?>(null);
 
         var entry = Math.Round(breakCandle.Close, 2);
-        var sl = Math.Round(entry - 30, 2);
-        var (t1, t2) = CalculateTargets(entry, sl, minT1: 30, minT2: 60);
+        var sl = Math.Round(entry - StopLossPoints, 2);
+        var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
 
         return Task.FromResult<SignalEvaluation?>(CreateSignal(
             SignalType.BuyCall,
@@ -83,7 +87,7 @@ public class Setup6_VWAPReclaim : SetupBase
             sl,
             t1,
             t2,
-            $"VWAP Reclaim: Price gapped down to {currentCandle.Open:F2}, reclaimed PDO at {dailyData.PDO:F2} with strong candle.",
+            $"VWAP Reclaim: Price gapped down to {currentCandle.Open:F2}, reclaimed PDO at {dailyData.PDO:F2} with strong candle (body: {breakCandle.Body:F0}pts).",
             10m));
     }
 }

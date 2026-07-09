@@ -10,6 +10,11 @@ namespace TradingCompanion.Core.Setups.PremiumAlpha;
 /// Frequency: ~12/year
 /// Win Rate: 84%
 /// Risk:Reward: 1:5+
+/// 
+/// Improvements:
+/// - PassesPreChecks for time/day/ADX filters
+/// - Keep existing bearish engulfing at resistance logic
+/// - Standard 40pt SL with dynamic targets (min T1:60, T2:70)
 /// </summary>
 public class Setup14_WeeklyPivotTrap : SetupBase
 {
@@ -42,10 +47,9 @@ public class Setup14_WeeklyPivotTrap : SetupBase
         DailyData dailyData,
         MarketContext context)
     {
+        if (!PassesPreChecks(context, candles)) return Task.FromResult<SignalEvaluation?>(null);
+
         if (candles.Count < 2) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsTimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsRegimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsDayMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
 
         var currentCandle = candles.Last();
 
@@ -65,7 +69,7 @@ public class Setup14_WeeklyPivotTrap : SetupBase
             var resistance = _weeklyResistance.First(r => Math.Abs(currentCandle.High - r) < 30);
 
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(entry + 40, 2);
+            var sl = Math.Round(entry + StopLossPoints, 2);
             var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(

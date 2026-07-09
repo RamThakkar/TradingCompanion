@@ -10,6 +10,9 @@ namespace TradingCompanion.Core.Setups.SecondHalf;
 /// Time: 2:00 PM
 /// Frequency: ~55% of days
 /// Win Rate: 68%
+/// 
+/// DISABLED: 0% win rate in backtesting. Needs fundamental redesign.
+/// The mean-reversion at 2PM hypothesis does not work in current market conditions.
 /// </summary>
 public class Setup9_2PMReversal : SetupBase
 {
@@ -30,69 +33,13 @@ public class Setup9_2PMReversal : SetupBase
     {
     }
 
-
     public override Task<SignalEvaluation?> EvaluateAsync(
         string symbolCode,
         IReadOnlyList<Candle> candles,
         DailyData dailyData,
         MarketContext context)
     {
-        if (candles.Count < 1) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsTimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsRegimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsDayMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
-
-        var currentCandle = candles.Last();
-
-        // Calculate 20 EMA for 15-min candles
-        var ema = _indicatorService.CalculateEMA(candles, 20);
-        var distance = currentCandle.Close - ema;
-        var absDistance = Math.Abs(distance);
-
-        // Must be stretched 50+ points from EMA
-        if (absDistance < 50) return Task.FromResult<SignalEvaluation?>(null);
-
-        // ===== LONG SETUP: Price is below EMA =====
-        if (distance < 0)
-        {
-            // Wait for bullish reversal candle
-            if (currentCandle.IsBullish && IsStrongCandle(currentCandle))
-            {
-                var entry = Math.Round(currentCandle.Close, 2);
-                var sl = Math.Round(entry - 40, 2);
-                var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
-
-                return Task.FromResult<SignalEvaluation?>(CreateSignal(
-                    SignalType.BuyCall,
-                    entry,
-                    sl,
-                    t1,
-                    t2,
-                    $"2:00 PM Reversal: Price is {absDistance:F2} pts below 20 EMA. Targeting mean reversion.",
-                    5m));
-            }
-        }
-
-        // ===== SHORT SETUP: Price is above EMA =====
-        if (distance > 0)
-        {
-            if (currentCandle.IsBearish && IsStrongCandle(currentCandle))
-            {
-                var entry = Math.Round(currentCandle.Close, 2);
-                var sl = Math.Round(entry + 40, 2);
-                var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
-
-                return Task.FromResult<SignalEvaluation?>(CreateSignal(
-                    SignalType.BuyPut,
-                    entry,
-                    sl,
-                    t1,
-                    t2,
-                    $"2:00 PM Reversal: Price is {absDistance:F2} pts above 20 EMA. Targeting mean reversion.",
-                    5m));
-            }
-        }
-
+        // DISABLED: 0% win rate in backtesting. Needs fundamental redesign.
         return Task.FromResult<SignalEvaluation?>(null);
     }
 }

@@ -63,7 +63,6 @@ public class Setup19_MomentumFlow : SetupBase
 
     public override (TimeSpan Start, TimeSpan End) TimeWindow =>
         (new TimeSpan(9, 45, 0), new TimeSpan(13, 30, 0)); // Cut at 1:30 PM (was 2:30 — most losses happen 2-3 PM)
-
     // Flow needs ADX filter — without it, fires in dead/choppy markets (noise)
     public override bool RequiresADXFilter => true;
     // We check trend alignment manually (must go WITH EMA)

@@ -427,68 +427,117 @@ function renderFib() {
   </div>`).join('');
 }
 
-// SignalR Connection
+// SignalR Connection — connects to /signalhub (must match Program.cs MapHub)
 const connection = new signalR.HubConnectionBuilder()
-  .withUrl('/hubs/signal')
+  .withUrl('/signalhub')
   .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
   .configureLogging(signalR.LogLevel.Warning)
   .build();
 
-connection.on('ReceiveSignal', (signal) => {
-  if (!signal || !signal.symbolCode) return;
-  const sym = signal.symbolCode;
-  const parsed = {
-    direction: signal.direction,
-    entry: signal.entryPrice,
-    sl: signal.stopLoss,
-    target: signal.target1,
-    grade: signal.grade || 'B',
-    setup: signal.setupName,
-    fibLevel: signal.fibLevel,
-    candleStrength: signal.candleStrength,
-    mtfAligned: signal.isMtfAligned,
+// Helper: parse signal from backend SignalResult model into frontend format
+function parseSignal(signal) {
+  // Backend sends: Symbol, SignalType (enum int: 0=BuyCall, 1=BuyPut), SetupName,
+  // EntryPrice, StopLoss, Target1, Target2, ConfidenceScore, ProbabilityScore, Reason
+  const sym = signal.symbol || signal.Symbol || '';
+  const sigType = signal.signalType ?? signal.SignalType ?? 0;
+  const direction = (sigType === 0 || sigType === 'BuyCall') ? 'BUY' : 'SELL';
+  const confidence = signal.confidenceScore ?? signal.ConfidenceScore ?? 60;
+  const grade = confidence >= 80 ? 'A+' : confidence >= 70 ? 'A' : confidence >= 60 ? 'B' : 'C';
+  return {
+    symbol: sym,
+    direction: direction,
+    entry: signal.entryPrice ?? signal.EntryPrice ?? 0,
+    sl: signal.stopLoss ?? signal.StopLoss ?? 0,
+    target: signal.target1 ?? signal.Target1 ?? 0,
+    target2: signal.target2 ?? signal.Target2 ?? 0,
+    grade: grade,
+    setup: signal.setupName ?? signal.SetupName ?? '',
+    reason: signal.reason ?? signal.Reason ?? '',
+    confidence: confidence,
+    rr: signal.riskRewardRatio ?? signal.RiskRewardRatio ?? 0,
+    fibLevel: null,
+    candleStrength: null,
+    mtfAligned: confidence >= 70,
     time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })
   };
+}
+
+// ===== SIGNAL EVENTS =====
+// Backend broadcasts "NewSignal" to symbol group (from BroadcastSignalAsync)
+connection.on('NewSignal', (signal) => {
+  if (!signal) return;
+  const parsed = parseSignal(signal);
+  const sym = parsed.symbol;
+  if (!sym || !state.signals[sym]) return;
   state.signals[sym] = [parsed, ...(state.signals[sym] || [])].slice(0, 10);
-  state.tradeCount = Math.min(4, state.tradeCount + (sym === state.activeSymbol ? 1 : 0));
+  state.tradeCount = Math.min(4, state.tradeCount + 1);
   document.getElementById('tradeCount').textContent = state.tradeCount;
   if (sym === state.activeSymbol) renderSignals();
+  console.log('[TC] Signal received:', parsed.direction, sym, parsed.entry);
 });
 
-connection.on('ReceiveMarketData', (data) => {
-  if (!data || !data.symbolCode) return;
-  const sym = data.symbolCode;
-  state.prices[sym] = { ltp: data.ltp || data.lastPrice || 0, change: data.change || 0, pct: data.changePercent || data.pctChange || 0 };
+// ===== TICK / PRICE EVENTS =====
+// Backend broadcasts "TickUpdate" to symbol group (from BroadcastTickAsync)
+connection.on('TickUpdate', (data) => {
+  if (!data) return;
+  const sym = data.symbol || data.Symbol || '';
+  if (!sym) return;
+  const price = data.price || data.Price || data.ltp || data.LTP || 0;
+  const change = data.change || data.Change || 0;
+  const pct = data.changePercent || data.pctChange || data.ChangePercent || 0;
+  state.prices[sym] = { ltp: price, change: change, pct: pct };
   if (sym === state.activeSymbol) renderPrice();
 });
 
-connection.on('ReceiveMarketContext', (ctx) => {
-  if (!ctx || !ctx.symbolCode) return;
-  const sym = ctx.symbolCode;
-  if (ctx.dailyBias || ctx.hourlyStructure) {
-    state.mtf[sym] = { daily: ctx.dailyBias, hourly: ctx.hourlyStructure, min15: ctx.min15Bias, min5: ctx.min5Bias };
+// ===== MARKET CONTEXT EVENTS =====
+// Backend broadcasts "MarketContext" to all (from BroadcastMarketContextAsync)
+connection.on('MarketContext', (ctx) => {
+  if (!ctx) return;
+  const sym = ctx.symbol || ctx.Symbol || '';
+  if (!sym || !state.mtf[sym]) return;
+  if (ctx.regime || ctx.Regime || ctx.dailyBias) {
+    state.mtf[sym] = {
+      daily: ctx.dailyBias || ctx.DailyBias || 'neutral',
+      hourly: ctx.hourlyStructure || ctx.HourlyStructure || 'neutral',
+      min15: ctx.min15Bias || ctx.Min15Bias || 'neutral',
+      min5: ctx.min5Bias || ctx.Min5Bias || 'neutral'
+    };
   }
-  if (ctx.srLevels) state.sr[sym] = ctx.srLevels;
-  if (ctx.fibLevels) state.fib[sym] = ctx.fibLevels;
+  if (ctx.srLevels || ctx.SRLevels) state.sr[sym] = ctx.srLevels || ctx.SRLevels;
+  if (ctx.fibLevels || ctx.FibLevels) state.fib[sym] = ctx.fibLevels || ctx.FibLevels;
   if (sym === state.activeSymbol) { renderMTF(); renderSR(); renderFib(); }
 });
 
-connection.onreconnecting(() => { setConnState(false, 'Reconnecting...'); });
-connection.onreconnected(() => { setConnState(true, 'Connected'); });
-connection.onclose(() => { setConnState(false, 'Disconnected'); });
+// ===== CACHED SIGNALS ON CONNECT (batch) =====
+// Hub sends "ReceiveSignals" when GetRecentSignals is invoked
+connection.on('ReceiveSignals', (signals) => {
+  if (!signals || !Array.isArray(signals)) return;
+  signals.forEach(signal => {
+    const parsed = parseSignal(signal);
+    const sym = parsed.symbol;
+    if (!sym || !state.signals[sym]) return;
+    // Avoid duplicates — only add if not already present at this entry price
+    const exists = state.signals[sym].some(s => Math.abs(s.entry - parsed.entry) < 1);
+    if (!exists) {
+      state.signals[sym] = [...(state.signals[sym] || []), parsed].slice(0, 10);
+    }
+  });
+  renderSignals();
+});
 
+// ===== P&L UPDATES =====
 connection.on('ReceivePnLUpdate', (pnl) => {
   if (!pnl) return;
   state.pnl = {
-    netPoints: pnl.netPnLPoints || 0,
-    netAmount: pnl.netPnLAmount || 0,
-    wins: pnl.winningTrades || 0,
-    losses: pnl.losingTrades || 0,
-    remaining: pnl.remainingTrades ?? 4,
-    winRate: pnl.winRate || 0,
-    canTrade: pnl.canTrade !== false
+    netPoints: pnl.netPnLPoints || pnl.NetPnLPoints || 0,
+    netAmount: pnl.netPnLAmount || pnl.NetPnLAmount || 0,
+    wins: pnl.winningTrades || pnl.WinningTrades || 0,
+    losses: pnl.losingTrades || pnl.LosingTrades || 0,
+    remaining: pnl.remainingTrades ?? pnl.RemainingTrades ?? 4,
+    winRate: pnl.winRate || pnl.WinRate || 0,
+    canTrade: pnl.canTrade !== false && pnl.CanTrade !== false
   };
-  state.tradeCount = (pnl.winningTrades || 0) + (pnl.losingTrades || 0) + (pnl.breakevenTrades || 0);
+  state.tradeCount = (state.pnl.wins) + (state.pnl.losses);
   document.getElementById('tradeCount').textContent = state.tradeCount;
   renderPnL();
 });
@@ -516,17 +565,22 @@ function renderPnL() {
   else { statusEl.textContent = 'Active'; statusEl.className = 'badge badge-blue'; }
 }
 
+// ===== PRE-MOVE ALERTS =====
 connection.on('ReceivePreMoveAlert', (alert) => {
-  if (!alert || !alert.symbol) return;
-  if (alert.symbol !== state.activeSymbol) return;
+  if (!alert) return;
+  const sym = alert.symbol || alert.Symbol || '';
+  if (sym && sym !== state.activeSymbol) return;
   const card = document.getElementById('preMoveCard');
-  if (!alert.shouldAlert) { card.style.display = 'none'; card.className = 'card'; return; }
+  const shouldAlert = alert.shouldAlert ?? alert.ShouldAlert ?? false;
+  if (!shouldAlert) { card.style.display = 'none'; card.className = 'card'; return; }
 
   card.style.display = 'block';
-  const lvl = alert.level >= 4 ? 'imminent' : alert.level >= 3 ? 'hot' : 'warm';
+  const level = alert.level || alert.Level || 1;
+  const lvl = level >= 4 ? 'imminent' : level >= 3 ? 'hot' : 'warm';
   card.className = 'card ' + lvl;
 
-  document.getElementById('preMoveScore').textContent = alert.score;
+  const score = alert.score || alert.Score || 0;
+  document.getElementById('preMoveScore').textContent = score;
   document.getElementById('preMoveScore').className = 'premove-score ' + lvl;
 
   const levelEl = document.getElementById('preMoveLevel');
@@ -536,15 +590,30 @@ connection.on('ReceivePreMoveAlert', (alert) => {
   document.getElementById('preMoveLabel').textContent =
     lvl === 'imminent' ? 'Big move in 1-2 candles!' : lvl === 'hot' ? 'Movement building!' : 'Compression detected';
 
-  const sigsEl = document.getElementById('preMoveSignals');
-  sigsEl.innerHTML = (alert.signals || []).map(s => `<div>${s}</div>`).join('');
+  const sigs = alert.signals || alert.Signals || [];
+  document.getElementById('preMoveSignals').innerHTML = sigs.map(s => `<div>${s}</div>`).join('');
 
+  const dirHint = alert.directionHint || alert.DirectionHint || '';
   const dirEl = document.getElementById('preMoveDir');
-  dirEl.textContent = alert.directionHint || '';
-  dirEl.style.color = (alert.directionHint || '').includes('BULLISH') ? 'var(--green)' : (alert.directionHint || '').includes('BEARISH') ? 'var(--red)' : 'var(--t2)';
+  dirEl.textContent = dirHint;
+  dirEl.style.color = dirHint.includes('BULLISH') ? 'var(--green)' : dirHint.includes('BEARISH') ? 'var(--red)' : 'var(--t2)';
 
-  document.getElementById('preMoveEta').textContent = alert.expectedIn ? '⏱ Expected: ' + alert.expectedIn : '';
+  const eta = alert.expectedIn || alert.ExpectedIn || '';
+  document.getElementById('preMoveEta').textContent = eta ? '⏱ Expected: ' + eta : '';
 });
+
+// ===== SUBSCRIPTION CONFIRMATION =====
+connection.on('SubscriptionConfirmed', (msg) => {
+  console.log('[TC] Subscribed:', msg.Symbol || msg.symbol);
+});
+
+// ===== CONNECTION STATE =====
+connection.onreconnecting(() => { setConnState(false, 'Reconnecting...'); });
+connection.onreconnected(() => {
+  setConnState(true, 'Connected');
+  subscribeAllSymbols();
+});
+connection.onclose(() => { setConnState(false, 'Disconnected'); });
 
 function setConnState(on, text) {
   state.connected = on;
@@ -552,11 +621,26 @@ function setConnState(on, text) {
   document.getElementById('connText').textContent = text;
 }
 
+// Subscribe to all symbol groups + request cached data
+async function subscribeAllSymbols() {
+  try {
+    await connection.invoke('SubscribeToSymbol', 'NIFTY');
+    await connection.invoke('SubscribeToSymbol', 'BANKNIFTY');
+    await connection.invoke('SubscribeToSymbol', 'SENSEX');
+    await connection.invoke('GetRecentSignals');
+    console.log('[TC] Subscribed to all symbols + requested cached data');
+  } catch (err) {
+    console.warn('[TC] Subscribe error:', err);
+  }
+}
+
 async function startConnection() {
   try {
     await connection.start();
     setConnState(true, 'Connected');
-    console.log('[TC] SignalR connected');
+    console.log('[TC] SignalR connected to /signalhub');
+    // Join all symbol groups so we receive group-targeted messages
+    await subscribeAllSymbols();
   } catch (err) {
     console.error('[TC] Connection failed:', err);
     setConnState(false, 'Failed');

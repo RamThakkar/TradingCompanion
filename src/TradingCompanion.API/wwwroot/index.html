@@ -349,8 +349,9 @@ function renderSignals() {
 }
 
 function renderSignalCard(sig, isNew) {
-  const dir = sig.direction || 'BUY';
-  const dirClass = dir === 'BUY' ? 'buy' : 'sell';
+  const dir = sig.direction || 'BUY CALL';
+  const isCall = dir.includes('CALL');
+  const dirClass = isCall ? 'buy' : 'sell';
   const gradeClass = sig.grade === 'A+' ? 'grade-a-plus' : sig.grade === 'A' ? 'grade-a' : 'grade-b';
   const tags = [];
   if (sig.setup) tags.push(sig.setup);
@@ -359,7 +360,7 @@ function renderSignalCard(sig, isNew) {
   if (sig.mtfAligned) tags.push('MTF ✓');
   return `<div class="signal-card ${dirClass} ${isNew ? 'new-signal fade-in' : ''}" >
     <div class="sig-top">
-      <span class="sig-dir ${dirClass}">${dir === 'BUY' ? '▲ BUY' : '▼ SELL'}</span>
+      <span class="sig-dir ${dirClass}">${isCall ? '▲ BUY CALL' : '▼ BUY PUT'}</span>
       <span class="sig-grade ${gradeClass}">${sig.grade || 'B'}</span>
     </div>
     <div class="sig-meta">${tags.map(t => `<span class="sig-tag">${t}</span>`).join('')}</div>
@@ -440,7 +441,8 @@ function parseSignal(signal) {
   // EntryPrice, StopLoss, Target1, Target2, ConfidenceScore, ProbabilityScore, Reason
   const sym = signal.symbol || signal.Symbol || '';
   const sigType = signal.signalType ?? signal.SignalType ?? 0;
-  const direction = (sigType === 0 || sigType === 'BuyCall') ? 'BUY' : 'SELL';
+  const isBuyCall = (sigType === 0 || sigType === 'BuyCall');
+  const direction = isBuyCall ? 'BUY CALL' : 'BUY PUT';
   const confidence = signal.confidenceScore ?? signal.ConfidenceScore ?? 60;
   const grade = confidence >= 80 ? 'A+' : confidence >= 70 ? 'A' : confidence >= 60 ? 'B' : 'C';
   return {

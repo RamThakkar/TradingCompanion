@@ -72,12 +72,10 @@ public class Setup23_InsideBarExplosion : SetupBase
             return Task.FromResult<SignalEvaluation?>(null);
 
         // Calculate EMA for trend alignment
-        var ema = _indicatorService.CalculateEMA(candles, 20);
 
         // ===== BULLISH EXPLOSION: current candle breaks ABOVE mother bar high =====
         if (currentCandle.Close > motherBar.High && currentCandle.IsBullish && IsStrongCandle(currentCandle))
         {
-            if (!IsTrendAligned(SignalType.BuyCall, currentCandle.Close, ema))
                 return Task.FromResult<SignalEvaluation?>(null);
 
             var entry = Math.Round(currentCandle.Close, 2);
@@ -93,7 +91,6 @@ public class Setup23_InsideBarExplosion : SetupBase
         // ===== BEARISH EXPLOSION: current candle breaks BELOW mother bar low =====
         if (currentCandle.Close < motherBar.Low && currentCandle.IsBearish && IsStrongCandle(currentCandle))
         {
-            if (!IsTrendAligned(SignalType.BuyPut, currentCandle.Close, ema))
                 return Task.FromResult<SignalEvaluation?>(null);
 
             var entry = Math.Round(currentCandle.Close, 2);

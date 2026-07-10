@@ -66,13 +66,11 @@ public class Setup8_LunchBreakRange : SetupBase
         if (context.ATR > 0 && range > context.ATR * 0.5m) return Task.FromResult<SignalEvaluation?>(null);
 
         var currentCandle = candles.Last();
-        var ema = _indicatorService.CalculateEMA(candles, 20);
 
         // ===== BULLISH BREAKOUT =====
         // Price must close CLEARLY above range (not just touching)
         if (currentCandle.Close > rangeHigh + (range * 0.1m) && IsStrongCandle(currentCandle))
         {
-            if (!IsTrendAligned(SignalType.BuyCall, currentCandle.Close, ema))
                 return Task.FromResult<SignalEvaluation?>(null);
 
             var entry = Math.Round(currentCandle.Close, 2);
@@ -88,7 +86,6 @@ public class Setup8_LunchBreakRange : SetupBase
         // ===== BEARISH BREAKOUT =====
         if (currentCandle.Close < rangeLow - (range * 0.1m) && IsStrongCandle(currentCandle))
         {
-            if (!IsTrendAligned(SignalType.BuyPut, currentCandle.Close, ema))
                 return Task.FromResult<SignalEvaluation?>(null);
 
             var entry = Math.Round(currentCandle.Close, 2);

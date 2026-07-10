@@ -5,7 +5,7 @@ namespace TradingCompanion.Domain.Interfaces.Repositories;
 /// <summary>
 /// Repository for Pre-Move Alert records — stores predictions and their outcomes.
 /// </summary>
-public interface IPreMoveAlertRepository : IGenericRepository<PreMoveAlertRecord>
+public interface IPreMoveAlertRepository : IRepository<PreMoveAlertRecord>
 {
     /// <summary>Get all alerts that haven't been verified yet (IsWin is null).</summary>
     Task<List<PreMoveAlertRecord>> GetPendingAlertsAsync(string symbol);

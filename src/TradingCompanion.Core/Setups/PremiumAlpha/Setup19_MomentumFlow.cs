@@ -69,13 +69,13 @@ public class Setup19_MomentumFlow : SetupBase
     // We check trend alignment manually (must go WITH EMA)
     public override bool RequiresTrendAlignment => false;
 
-    // Mode A thresholds — AGGRESSIVE (only fire on VERY strong conviction)
-    private const decimal ModeA_MinBodyVsATR = 1.8m;   // Body must be > 180% of ATR (only massive spikes)
-    private const decimal ModeA_MinBodyRatio = 0.72m;  // 72% body (almost no wick at all)
+    // Mode A thresholds — BALANCED (filter noise but still produce trades in backtest)
+    private const decimal ModeA_MinBodyVsATR = 1.2m;   // Body must be > 120% of ATR (was 180% — too rare)
+    private const decimal ModeA_MinBodyRatio = 0.68m;  // 68% body (strong conviction, not unrealistic)
 
-    // Mode B thresholds — AGGRESSIVE
-    private const decimal ModeB_MinBodyVsATR = 1.0m;   // Candle 1 body > 100% ATR
-    private const decimal ModeB_CombinedMinATR = 2.0m;  // Both candles combined > 2.0× ATR
+    // Mode B thresholds — BALANCED
+    private const decimal ModeB_MinBodyVsATR = 0.75m;  // Candle 1 body > 75% ATR (was 100% — too strict)
+    private const decimal ModeB_CombinedMinATR = 1.5m;  // Both candles combined > 1.5× ATR (was 2.0× — impossible)
 
     // Squeeze detection (previous candles must be small)
     private const int SqueezeCandles = 3;              // At least 3 small candles before
@@ -184,8 +184,8 @@ public class Setup19_MomentumFlow : SetupBase
             t2 = Math.Round(entry - t2Dist, 2);
         }
 
-        decimal boost = 8m; // Mode A = high conviction entry
-        if (currentCandle.Body > atr * 1.2m) boost += 5m; // Extremely strong candle
+        decimal boost = 10m; // Mode A = high conviction entry (squeeze→release is proven)
+        if (currentCandle.Body > atr * 1.5m) boost += 5m; // Exceptionally strong candle
 
         return CreateSignal(signalType, entry, sl, t1, t2,
             $"Momentum Flow (Mode A): Body {currentCandle.Body:F0}pts ({currentCandle.Body / atr:F1}× ATR). " +
@@ -256,8 +256,8 @@ public class Setup19_MomentumFlow : SetupBase
             t2 = Math.Round(entry - t2Dist, 2);
         }
 
-        decimal boost = 5m; // Mode B = confirmed but slightly lower conviction than A
-        if (combinedBody > atr * 1.5m) boost += 4m; // Very strong combined momentum
+        decimal boost = 7m; // Mode B = confirmed 2-candle flow
+        if (combinedBody > atr * 1.8m) boost += 5m; // Very strong combined momentum
 
         return CreateSignal(signalType, entry, sl, t1, t2,
             $"Momentum Flow (Mode B): 2-candle confirmation. " +

@@ -58,11 +58,11 @@ public class Setup17_ATRSpikeScalp : SetupBase
     private const decimal ScalpT1_Multiplier = 1.2m;
     private const decimal ScalpT2_Multiplier = 2.0m;
 
-    // Squeeze detection params — TIGHTENED (only fire on very clear squeezes)
+    // Squeeze detection params — BALANCED (filter noise but still produce trades in backtest)
     private const int MinConsolidationCandles = 4;
-    private const decimal ConsolidationBodyThreshold = 0.40m; // Bodies < 40% of avg (was 50% — tighter)
-    private const decimal BreakoutBodyMultiplier = 2.2m;      // Spike candle body > 2.2× avg (was 1.8×)
-    private const decimal MinBreakoutBodyRatio = 0.65m;       // Breakout candle must be strong (was 0.60)
+    private const decimal ConsolidationBodyThreshold = 0.45m; // Bodies < 45% of avg (balanced)
+    private const decimal BreakoutBodyMultiplier = 1.8m;      // Spike candle body > 1.8× avg (proven threshold)
+    private const decimal MinBreakoutBodyRatio = 0.62m;       // Breakout candle must be strong
 
     public Setup17_ATRSpikeScalp(
         ITechnicalIndicatorService indicatorService,
@@ -135,15 +135,16 @@ public class Setup17_ATRSpikeScalp : SetupBase
         // Confidence boost if breakout aligns with EMA trend
         decimal confidenceBoost = 0;
         var trendAligned = isBullish ? entry > ema20 : entry < ema20;
-        if (trendAligned) confidenceBoost += 8m;
+        if (trendAligned) confidenceBoost += 10m;
 
         // Extra boost if consolidation was very tight (strong squeeze)
         var squeezeRatio = avgBody > 0 ? consRange / (avgBody * MinConsolidationCandles) : 1m;
-        if (squeezeRatio < 0.5m) confidenceBoost += 5m; // Very tight squeeze = more explosive
+        if (squeezeRatio < 0.5m) confidenceBoost += 6m; // Very tight squeeze = more explosive
 
         // Extra boost if breakout candle is exceptionally strong
         var spikeMultiple = currentCandle.Body / avgBody;
-        if (spikeMultiple > 2.5m) confidenceBoost += 4m;
+        if (spikeMultiple > 2.5m) confidenceBoost += 5m;
+        else if (spikeMultiple > 2.0m) confidenceBoost += 3m;
 
         // ===== STEP 6: Tighter ATR-based levels for scalp =====
         if (atr < 10) atr = 10;

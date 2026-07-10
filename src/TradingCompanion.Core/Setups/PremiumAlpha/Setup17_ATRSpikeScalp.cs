@@ -50,8 +50,8 @@ public class Setup17_ATRSpikeScalp : SetupBase
     // ATR Spike is valid even in low-ADX environment (that's the point — squeeze then release)
     public override bool RequiresADXFilter => false;
 
-    // Trend alignment is checked manually (we allow both directions but boost trend-aligned)
-    public override bool RequiresTrendAlignment => false;
+    // BACKTEST FIX: Require trend alignment — counter-trend spikes almost always fail
+    public override bool RequiresTrendAlignment => true;
 
     // Tighter SL for scalp (0.7× ATR instead of default 1.0×)
     private const decimal ScalpSL_Multiplier = 0.7m;

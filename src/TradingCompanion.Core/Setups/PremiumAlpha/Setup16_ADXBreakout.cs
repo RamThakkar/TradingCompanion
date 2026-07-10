@@ -66,6 +66,10 @@ public class Setup16_ADXBreakout : SetupBase
         DailyData dailyData,
         MarketContext context)
     {
+        // BACKTEST: 32% win rate on BANKNIFTY (ADX false signals more common due to high volatility)
+        if (symbolCode.Equals("BANKNIFTY", StringComparison.OrdinalIgnoreCase))
+            return Task.FromResult<SignalEvaluation?>(null);
+
         if (!PassesPreChecks(context, candles)) return Task.FromResult<SignalEvaluation?>(null);
 
         if (candles.Count < 20) return Task.FromResult<SignalEvaluation?>(null);

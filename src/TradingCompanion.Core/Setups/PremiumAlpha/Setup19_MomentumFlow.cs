@@ -62,10 +62,10 @@ public class Setup19_MomentumFlow : SetupBase
     public override List<DayOfWeek> AvoidDays => new(); // Valid any day
 
     public override (TimeSpan Start, TimeSpan End) TimeWindow =>
-        (new TimeSpan(9, 45, 0), new TimeSpan(14, 30, 0)); // Stopped before 2:30 (was 3:00 — too many late false signals)
+        (new TimeSpan(9, 45, 0), new TimeSpan(13, 30, 0)); // Cut at 1:30 PM (was 2:30 — most losses happen 2-3 PM)
 
-    // Flow doesn't need ADX filter — flow can start from low ADX
-    public override bool RequiresADXFilter => false;
+    // Flow needs ADX filter — without it, fires in dead/choppy markets (noise)
+    public override bool RequiresADXFilter => true;
     // We check trend alignment manually (must go WITH EMA)
     public override bool RequiresTrendAlignment => false;
 

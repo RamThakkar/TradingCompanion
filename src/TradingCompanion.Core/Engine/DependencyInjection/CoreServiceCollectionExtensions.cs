@@ -42,6 +42,10 @@ public static class CoreServiceCollectionExtensions
         services.AddScoped<MarketStructure.MultiTimeframeAnalyzer>();
         services.AddScoped<MarketStructure.SignalQualityGrader>();
 
+        // Register Pre-Move Alert Engine
+        services.AddScoped<PreMoveAlertEngine>();
+        services.AddScoped<PreMoveAlertTracker>();
+
         // Register Performance Service
         services.AddScoped<IPerformanceService, PerformanceService>();
 
@@ -73,6 +77,7 @@ public static class CoreServiceCollectionExtensions
         services.AddScoped<SetupBase, Setup16_ADXBreakout>();
         services.AddScoped<SetupBase, Setup17_ATRSpikeScalp>();
         services.AddScoped<SetupBase, Setup18_RSIDivergence>();
+        services.AddScoped<SetupBase, Setup19_MomentumFlow>();
         services.AddScoped<SetupBase, Setup20_PDHLiquidityGrab>();
         services.AddScoped<SetupBase, Setup21_PDLLiquidityGrab>();
         services.AddScoped<SetupBase, Setup23_InsideBarExplosion>();

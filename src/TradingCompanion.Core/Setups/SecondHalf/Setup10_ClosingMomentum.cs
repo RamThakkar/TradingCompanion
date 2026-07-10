@@ -15,9 +15,9 @@ namespace TradingCompanion.Core.Setups.SecondHalf;
 /// - PassesPreChecks for time/day/ADX filters
 /// - ADX > 25 required (must have strong trend into close)
 /// - IsTrendAligned check using 20 EMA
-/// - Current candle body must be > 25pts (not just any "strong" candle)
+/// - Current candle body must be > 40% ATR (meaningful for the symbol)
 /// - Previous candle must also be in same direction (2 consecutive candles = momentum)
-/// - Standard 40pt SL with dynamic targets (min T1:60, T2:70)
+/// - ATR-based dynamic SL/Targets (scales per symbol: NIFTY ~35, BANKNIFTY ~90, SENSEX ~120)
 /// </summary>
 public class Setup10_ClosingMomentum : SetupBase
 {
@@ -56,8 +56,9 @@ public class Setup10_ClosingMomentum : SetupBase
 
         if (prevCandle == null) return Task.FromResult<SignalEvaluation?>(null);
 
-        // Current candle body must be > 25pts (not just any "strong" candle)
-        if (currentCandle.Body < 25) return Task.FromResult<SignalEvaluation?>(null);
+        // Current candle body must be meaningful for this symbol (> 40% ATR)
+        var atr = _indicatorService.CalculateATR(candles, 14);
+        if (currentCandle.Body < atr * 0.4m) return Task.FromResult<SignalEvaluation?>(null);
 
         // Must not have a long wick (rejection)
         if (IsRejectionCandle(currentCandle)) return Task.FromResult<SignalEvaluation?>(null);

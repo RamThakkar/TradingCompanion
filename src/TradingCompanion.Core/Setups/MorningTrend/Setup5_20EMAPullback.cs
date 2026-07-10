@@ -15,7 +15,7 @@ namespace TradingCompanion.Core.Setups.MorningTrend;
 /// - PassesPreChecks for time/day/ADX filters
 /// - ADX must be > 25 (strong trend required for pullback to work)
 /// - Keep existing EMA pullback logic
-/// - Standard 40pt SL with dynamic targets (min T1:60, T2:70)
+/// - ATR-based dynamic SL/Targets (scales per symbol: NIFTY ~35, BANKNIFTY ~90, SENSEX ~120)
 /// </summary>
 public class Setup5_20EMAPullback : SetupBase
 {

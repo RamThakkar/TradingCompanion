@@ -15,7 +15,7 @@ namespace TradingCompanion.Core.Setups.MorningScalps;
 /// - CRITICAL FIX: Gap must be > 0.5% of previous close (was firing on tiny 18pt gaps)
 /// - First candle must recover > 50% of gap (stronger confirmation)
 /// - PassesPreChecks for time/day/ADX filters
-/// - Standard 40pt SL with dynamic targets (min T1:60, T2:70)
+/// - ATR-based dynamic SL/Targets (scales per symbol: NIFTY ~35, BANKNIFTY ~90, SENSEX ~120)
 /// </summary>
 public class Setup2_GapFillScalp : SetupBase
 {

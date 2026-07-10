@@ -73,7 +73,7 @@ public class Setup6_VWAPReclaim : SetupBase
 
         // Current candle must be a strong bullish candle (real conviction, not a wick spike)
         if (!currentCandle.IsBullish) return Task.FromResult<SignalEvaluation?>(null);
-        if (currentCandle.Body < 20) return Task.FromResult<SignalEvaluation?>(null);
+        if (currentCandle.Body < _indicatorService.CalculateATR(candles, 14) * 0.3m) return Task.FromResult<SignalEvaluation?>(null);
         if (IsRejectionCandle(currentCandle)) return Task.FromResult<SignalEvaluation?>(null);
 
         // Price must close AT LEAST 0.1% above PDO (not just barely touching it)

@@ -58,9 +58,10 @@ public class Setup8_LunchBreakRange : SetupBase
         var rangeLow = lunchCandles.Min(c => c.Low);
         var range = rangeHigh - rangeLow;
 
-        // Range must be genuinely tight: min 10pts, max 80pts hard cap
-        if (range < 10) return Task.FromResult<SignalEvaluation?>(null);
-        if (range > 80) return Task.FromResult<SignalEvaluation?>(null); // Hard cap — no range > 80pts
+        // Range must be genuinely tight: min 15% ATR, max 80% ATR
+        var atr = context.ATR > 0 ? context.ATR : 50m;
+        if (range < atr * 0.15m) return Task.FromResult<SignalEvaluation?>(null);
+        if (range > atr * 0.8m) return Task.FromResult<SignalEvaluation?>(null);
 
         // Also: range must be < 50% of ATR (tighter filter than before)
         if (context.ATR > 0 && range > context.ATR * 0.5m) return Task.FromResult<SignalEvaluation?>(null);

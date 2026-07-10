@@ -14,7 +14,7 @@ namespace TradingCompanion.Core.Setups.MorningScalps;
 /// Improvements:
 /// - PassesPreChecks for time/day/ADX filters
 /// - Wick must be > 2x body (stronger rejection signal)
-/// - Standard 40pt SL with dynamic targets (min T1:60, T2:70)
+/// - ATR-based dynamic SL/Targets (scales per symbol: NIFTY ~35, BANKNIFTY ~90, SENSEX ~120)
 /// </summary>
 public class Setup3_930RejectionWick : SetupBase
 {

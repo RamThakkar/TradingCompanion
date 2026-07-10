@@ -91,4 +91,16 @@ public class SignalRService : IEventBroadcaster
             _logger.LogError(ex, "Error broadcasting P&L update");
         }
     }
+
+    public async Task BroadcastPreMoveAlertAsync(object alertData)
+    {
+        try
+        {
+            await _hubContext.Clients.All.SendAsync("ReceivePreMoveAlert", alertData);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error broadcasting pre-move alert");
+        }
+    }
 }

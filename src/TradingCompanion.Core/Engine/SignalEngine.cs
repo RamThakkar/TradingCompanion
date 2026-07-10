@@ -84,7 +84,8 @@ public class SignalEngine : ISignalEngine
             _logger.LogWarning("CRASH ALERT for {Symbol}: {Type} (Confidence: {Score}%)",
                 symbolCode, crashAlert.Type, crashAlert.ConfidenceScore);
 
-            // Broadcast crash alert to dashboard
+            // Broadcast crash alert to dashboard (ATR-based levels)
+            var crashATR = context.ATR > 0 ? context.ATR : 50m;
             await _eventBroadcaster.BroadcastSignalAsync(symbolCode, new SignalResult
             {
                 Symbol = symbolCode,
@@ -92,10 +93,10 @@ public class SignalEngine : ISignalEngine
                 Setup = SetupType.Setup1_OpeningRangeBreakout,
                 SetupName = $"CRASH: {crashAlert.Type}",
                 EntryPrice = crashAlert.CurrentPrice,
-                StopLoss = crashAlert.CurrentPrice + 50,
-                Target1 = crashAlert.CurrentPrice - 60,
-                Target2 = crashAlert.CurrentPrice - 70,
-                RiskRewardRatio = 1.2m,
+                StopLoss = Math.Round(crashAlert.CurrentPrice + crashATR * 1.0m, 2),
+                Target1 = Math.Round(crashAlert.CurrentPrice - crashATR * 1.5m, 2),
+                Target2 = Math.Round(crashAlert.CurrentPrice - crashATR * 2.5m, 2),
+                RiskRewardRatio = 1.5m,
                 ConfidenceScore = crashAlert.ConfidenceScore,
                 ProbabilityScore = crashAlert.ConfidenceScore,
                 Reason = crashAlert.RecommendedAction ?? "Crash detected",

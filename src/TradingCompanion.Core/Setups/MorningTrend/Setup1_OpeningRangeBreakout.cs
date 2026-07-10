@@ -12,10 +12,10 @@ namespace TradingCompanion.Core.Setups.MorningScalps;
 /// Win Rate: 65%
 /// 
 /// Improvements:
-/// - Opening range must be > 30pts (filter out noise/tiny ranges)
+/// - Opening range must be > 30% of ATR (filter out noise/tiny ranges)
 /// - PassesPreChecks for time/day/ADX filters
 /// - IsTrendAligned check using 20 EMA
-/// - Standard 40pt SL with dynamic targets (min T1:60, T2:70)
+/// - ATR-based dynamic SL/Targets (scales per symbol: NIFTY ~35, BANKNIFTY ~90, SENSEX ~120)
 /// </summary>
 public class Setup1_OpeningRangeBreakout : SetupBase
 {
@@ -54,9 +54,11 @@ public class Setup1_OpeningRangeBreakout : SetupBase
         var openingHigh = firstCandle.High;
         var openingLow = firstCandle.Low;
 
-        // Opening range must be > 30pts (filter out noise/tiny ranges)
+        // Opening range must be > 30% of ATR (filter out noise/tiny ranges)
         var openingRange = openingHigh - openingLow;
-        if (openingRange < 30) return Task.FromResult<SignalEvaluation?>(null);
+        var minRange = _indicatorService.CalculateATR(candles, 14) * 0.3m;
+        if (minRange < 10) minRange = 10; // Absolute minimum
+        if (openingRange < minRange) return Task.FromResult<SignalEvaluation?>(null);
 
         // Calculate EMA for trend alignment
         var ema = _indicatorService.CalculateEMA(candles, 20);

@@ -23,6 +23,7 @@ public interface IUnitOfWork : IDisposable, IAsyncDisposable
     IRegimeRepository RegimeRepository { get; }
     IPerformanceRepository PerformanceRepository { get; }
     ISymbolRepository SymbolRepository { get; }
+    IPreMoveAlertRepository PreMoveAlertRepository { get; }
 
     // ===== PERSISTENCE =====
 

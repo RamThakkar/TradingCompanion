@@ -1,5 +1,6 @@
 using TradingCompanion.Domain.Entities;
 using TradingCompanion.Domain.Enums;
+using TradingCompanion.Domain.Interfaces.Services;
 
 namespace TradingCompanion.Core.Engine;
 

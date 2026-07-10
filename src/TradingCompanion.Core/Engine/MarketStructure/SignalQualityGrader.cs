@@ -133,8 +133,8 @@ public class SignalQualityGrader
             : totalScore >= 50 ? SignalGrade.C
             : SignalGrade.D;
 
-        // Only broadcast Grade A or above (was B — too many mediocre signals)
-        result.ShouldBroadcast = result.Grade <= SignalGrade.A;
+        // Only broadcast Grade B or above (documented threshold — balances quality vs trade count)
+        result.ShouldBroadcast = result.Grade <= SignalGrade.B;
 
         return result;
     }

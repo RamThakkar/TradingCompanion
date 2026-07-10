@@ -37,6 +37,11 @@ public static class CoreServiceCollectionExtensions
         // Register Backtest Engine
         services.AddScoped<Backtesting.BacktestEngine>();
 
+        // Register Market Structure services
+        services.AddScoped<MarketStructure.SupportResistanceEngine>();
+        services.AddScoped<MarketStructure.MultiTimeframeAnalyzer>();
+        services.AddScoped<MarketStructure.SignalQualityGrader>();
+
         // Register Performance Service
         services.AddScoped<IPerformanceService, PerformanceService>();
 

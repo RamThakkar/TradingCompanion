@@ -10,6 +10,7 @@ using TradingCompanion.Domain.Entities;
 using TradingCompanion.Domain.Enums;
 using TradingCompanion.Domain.Interfaces;
 using TradingCompanion.Domain.Interfaces.Services;
+using TradingCompanion.Core.Engine.MarketStructure;
 
 namespace TradingCompanion.Infrastructure.External.AngelOne;
 
@@ -340,43 +341,73 @@ public class AngelOneWebSocketService : BackgroundService
         _logger.LogDebug("{Symbol} {TF} candle stored: O={O:F2} H={H:F2} L={L:F2} C={C:F2}",
             symbol, completed.TimeFrame, completed.Open, completed.High, completed.Low, completed.Close);
 
-        // Trigger signal generation on 15-min candle close
-        if (completed.TimeFrame == TimeFrame.FifteenMinute)
+        // Trigger signal generation based on time of day:
+        // 9:15-10:30: trigger on 5-min candle close (morning scalp setups)
+        // 10:30+: trigger on 15-min candle close (main session setups)
+        var timeOfDay = completed.Timestamp.TimeOfDay;
+        var isMorningSession = timeOfDay >= new TimeSpan(9, 15, 0) && timeOfDay <= new TimeSpan(10, 30, 0);
+
+        if (completed.TimeFrame == TimeFrame.FiveMinute && isMorningSession)
         {
-            await TriggerSignalGenerationAsync(scope.ServiceProvider, symbol, symbolEntity.Id);
+            await TriggerSignalGenerationAsync(scope.ServiceProvider, symbol, symbolEntity.Id, TimeFrame.FiveMinute);
+        }
+        else if (completed.TimeFrame == TimeFrame.FifteenMinute && !isMorningSession)
+        {
+            await TriggerSignalGenerationAsync(scope.ServiceProvider, symbol, symbolEntity.Id, TimeFrame.FifteenMinute);
         }
     }
 
     /// <summary>
-    /// THE KEY INTEGRATION: Triggers signal engine when 15-min candle closes.
-    /// Gets last 50 candles from DB, builds context, runs all setups.
+    /// THE KEY INTEGRATION: Triggers signal engine on candle close.
+    /// 
+    /// Flow:
+    /// 1. Load candles for the active timeframe
+    /// 2. Run Multi-Timeframe Analysis (Daily bias + 1H structure)
+    /// 3. Calculate Support/Resistance levels
+    /// 4. Run Signal Engine (all setups)
+    /// 5. Grade each signal (A+/A/B/C/D)
+    /// 6. Only broadcast Grade B or above
     /// </summary>
-    private async Task TriggerSignalGenerationAsync(IServiceProvider sp, string symbolCode, long symbolId)
+    private async Task TriggerSignalGenerationAsync(
+        IServiceProvider sp, string symbolCode, long symbolId, TimeFrame triggerTimeFrame)
     {
         try
         {
             var signalEngine = sp.GetRequiredService<ISignalEngine>();
             var unitOfWork = sp.GetRequiredService<IUnitOfWork>();
+            var indicatorService = sp.GetRequiredService<ITechnicalIndicatorService>();
 
-            // Get last 50 15-min candles for setup evaluation
+            // Get candles for the active timeframe
             var candles = await unitOfWork.CandleRepository.GetLatestCandlesAsync(
-                symbolCode, TimeFrame.FifteenMinute, 50);
+                symbolCode, triggerTimeFrame, 50);
 
             if (candles.Count < 5) return;
 
-            // Get today's DailyData (prepared by DailyDataFetcherJob)
+            // Get 15-min candles for MTF analysis (build 1H from them)
+            var fifteenMinCandles = triggerTimeFrame == TimeFrame.FifteenMinute
+                ? candles
+                : await unitOfWork.CandleRepository.GetLatestCandlesAsync(symbolCode, TimeFrame.FifteenMinute, 50);
+
+            // Get daily data
             var dailyData = await _cacheService.GetDailyDataAsync(symbolCode);
             if (dailyData == null)
-            {
                 dailyData = await unitOfWork.DailyDataRepository.GetLatestAsync(symbolCode);
-            }
-            if (dailyData == null)
-            {
-                _logger.LogDebug("No DailyData for {Symbol}, skipping signal generation", symbolCode);
-                return;
-            }
+            if (dailyData == null) return;
 
-            // Build market context
+            // Get daily candles for MTF analysis
+            var dailyCandles = await unitOfWork.CandleRepository.GetLatestCandlesAsync(
+                symbolCode, TimeFrame.Daily, 30);
+
+            // ===== STEP 1: Multi-Timeframe Analysis =====
+            var mtfAnalyzer = new MultiTimeframeAnalyzer(indicatorService);
+            var hourlyCandles = MultiTimeframeAnalyzer.Build1HourCandles(fifteenMinCandles);
+            var mtfAnalysis = mtfAnalyzer.Analyze(dailyCandles, hourlyCandles, candles.Last().Close);
+
+            // ===== STEP 2: Support/Resistance Levels =====
+            var srEngine = new SupportResistanceEngine();
+            var srLevels = srEngine.CalculateLevels(fifteenMinCandles);
+
+            // ===== STEP 3: Build Market Context =====
             var regime = await _cacheService.GetRegimeAsync(symbolCode) ?? MarketRegime.Choppy;
             var vix = await _cacheService.GetVIXAsync() ?? 20m;
             var today = DateTime.Now;
@@ -400,17 +431,40 @@ public class AngelOneWebSocketService : BackgroundService
                 HasActiveTrade = false
             };
 
-            // Run signal engine
+            // ===== STEP 4: Run Signal Engine =====
             var result = await signalEngine.GenerateSignalsAsync(symbolCode, candles, dailyData, context);
 
+            // ===== STEP 5: Grade each signal =====
             if (result.HasSignals && result.BestSignal != null)
             {
-                _logger.LogInformation("SIGNAL: {Symbol} {Setup} {Type} @ {Price} (Score: {Score}%)",
-                    symbolCode, result.BestSignal.Setup, result.BestSignal.SignalType,
-                    result.BestSignal.EntryPrice, result.BestSignal.ProbabilityScore);
+                var grader = new SignalQualityGrader();
+                var nearestSR = srEngine.GetNearestLevel(result.BestSignal.EntryPrice, srLevels);
+                var isExpiry = context.IsExpiryDay || context.IsMonthlyExpiry;
+
+                var gradeResult = grader.Grade(
+                    result.BestSignal, mtfAnalysis, nearestSR, context, context.TradesToday, isExpiry);
+
+                if (gradeResult.ShouldBroadcast)
+                {
+                    // Enrich the signal with grade info
+                    result.BestSignal.ConfidenceScore = gradeResult.FinalConfidence;
+
+                    _logger.LogInformation(
+                        "SIGNAL [{Grade}] {Symbol} {Setup} {Type} @ {Price} | {MTF} | {SR} | Score: {Score}%",
+                        gradeResult.Grade, symbolCode, result.BestSignal.Setup,
+                        result.BestSignal.SignalType, result.BestSignal.EntryPrice,
+                        mtfAnalysis.Summary,
+                        nearestSR?.Description ?? "No S/R nearby",
+                        gradeResult.FinalConfidence);
+                }
+                else
+                {
+                    _logger.LogDebug("Signal FILTERED for {Symbol}: {Reason}",
+                        symbolCode, gradeResult.FilterReason ?? gradeResult.Summary);
+                }
             }
 
-            // Broadcast market context to dashboard
+            // ===== STEP 6: Broadcast market context =====
             await _eventBroadcaster.BroadcastMarketContextAsync(new
             {
                 Symbol = symbolCode,
@@ -419,7 +473,10 @@ public class AngelOneWebSocketService : BackgroundService
                 ADX = dailyData.ADX14,
                 ATR = dailyData.ATR14,
                 IsExpiryDay = context.IsExpiryDay,
-                TradesToday = 0
+                TradesToday = 0,
+                DailyBias = mtfAnalysis.DailyBias.ToString(),
+                HourlyStructure = mtfAnalysis.HourlyStructure.ToString(),
+                SRLevels = srLevels.Take(5).Select(l => new { l.Price, l.Type, l.TouchCount, l.Strength })
             });
         }
         catch (Exception ex)

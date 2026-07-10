@@ -1,8 +1,6 @@
 # TradingCompanion
 
-Professional trading signal generation platform for Indian index derivatives (Nifty 50, Bank Nifty, Sensex). Evaluates 15 proprietary price-action setups across multiple timeframes and generates high-probability signals in real-time during market hours.
-
-**Backtested:** 3 years of historical data with 60-70% success ratio on live results.
+Professional trading signal generation platform for Indian index derivatives (Nifty 50, Bank Nifty, Sensex). Evaluates **18 active trading setups** across multiple timeframes using a 3-layer confirmation system (Daily Bias → 1-Hour Structure → Entry Timeframe), dynamic support/resistance with touch-count strength scoring, Fibonacci retracement confluence, and ATR-based position sizing. Signals are graded A+ through D — only Grade B+ or above is broadcast to the dashboard. The system runs a self-learning loop where trade outcomes update setup accuracy scores, continuously improving probability estimates.
 
 ---
 
@@ -16,148 +14,220 @@ Professional trading signal generation platform for Indian index derivatives (Ni
 - [Database Migrations](#database-migrations)
 - [Configuration](#configuration)
 - [Running the Application](#running-the-application)
-- [Data Flow](#data-flow)
-- [API Endpoints](#api-endpoints)
+- [Signal Pipeline](#signal-pipeline)
 - [Trading Setups](#trading-setups)
+- [Multi-Timeframe Logic](#multi-timeframe-logic)
+- [Support & Resistance](#support--resistance)
+- [Signal Quality Grading](#signal-quality-grading)
+- [API Endpoints](#api-endpoints)
 - [Background Jobs](#background-jobs)
 - [Docker Setup](#docker-setup)
 - [Design Patterns](#design-patterns)
+- [Trading Rules](#trading-rules)
+- [Symbols](#symbols)
 
 ---
+
 
 ## Architecture
 
-Clean Architecture with 6 layers:
+Clean Architecture with 6 layers + reusable BuildingBlocks:
 
 ```
-┌────────────────────────────────────────────────────────────┐
-│  Presentation: API Controllers + SignalR Hub + Dashboard    │
-├────────────────────────────────────────────────────────────┤
-│  Core: SignalEngine, 15 Setups, ProbabilityEngine,         │
-│        CrashDetection, RegimeCalculator, Indicators        │
-├────────────────────────────────────────────────────────────┤
-│  Infrastructure: Angel One (Auth + WebSocket + Historical),│
-│                  EF Core, Redis, Hangfire Jobs              │
-├────────────────────────────────────────────────────────────┤
-│  Domain: Entities, Enums, Interfaces (zero dependencies)   │
-└────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────┐
+│  PRESENTATION                                                               │
+│  API Controllers │ SignalR Hub │ Static Dashboard │ Swagger                  │
+│  Middleware: ExceptionHandler │ RequestLogging │ CorrelationIDs              │
+├─────────────────────────────────────────────────────────────────────────────┤
+│  APPLICATION                                                                │
+│  AutoMapper Profiles │ DTOs │ FluentValidation                              │
+├─────────────────────────────────────────────────────────────────────────────┤
+│  CORE (Business Logic — Heart of the System)                                │
+│  SignalEngine │ 18 Setups │ ProbabilityEngine │ SignalQualityGrader          │
+│  MultiTimeframeAnalyzer │ SupportResistanceEngine │ CrashDetectionEngine    │
+│  RegimeCalculator │ TechnicalIndicatorService │ BacktestEngine              │
+│  ScalpPatternAnalyzer │ ThreeTierConfirmationEngine                         │
+├─────────────────────────────────────────────────────────────────────────────┤
+│  INFRASTRUCTURE                                                             │
+│  Angel One (REST + WebSocket v2 Binary) │ EF Core │ Redis │ Hangfire Jobs   │
+│  MultiTimeframeCandleBuilder │ Migrations │ SeedData                        │
+├─────────────────────────────────────────────────────────────────────────────┤
+│  DOMAIN (Zero Dependencies)                                                 │
+│  Entities │ Enums (27 SetupTypes, 6 Regimes) │ Interfaces │ Value Objects   │
+├─────────────────────────────────────────────────────────────────────────────┤
+│  BUILDING BLOCKS (Reusable Library)                                         │
+│  Guards │ Pagination │ Extensions │ Exceptions │ ApiResponse │ BaseEntity    │
+└─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-**Data Flow (End-to-End):**
+**End-to-End Data Flow:**
 
 ```
-Angel One WebSocket (binary ticks)
-    → Parse: token → symbol, LTP paise → rupees
+Angel One WebSocket v2 (binary ticks, paise → rupees)
     → Redis cache (price:{symbol})
-    → SignalR broadcast to dashboard
-    → MultiTimeframeCandleBuilder (1min, 5min, 15min)
-    → On 15-min candle close:
-        → Store in SQL Server
-        → Fetch last 50 candles + DailyData
-        → Build MarketContext (regime, VIX, ATR, ADX)
-        → Run SignalEngine (15 setups evaluated)
-        → ProbabilityEngine ranks by weighted score
-        → Best signal broadcast via SignalR → Dashboard
+    → SignalR broadcast (live price to dashboard)
+    → MultiTimeframeCandleBuilder (1min, 5min, 15min simultaneously)
+    │
+    ├── 9:15-10:30 AM: On 5-min candle close →
+    │       Load 50 candles + DailyData + MarketContext
+    │       → Multi-Timeframe Analysis (Daily + 1H)
+    │       → Support/Resistance levels
+    │       → SignalEngine (18 setups evaluated)
+    │       → SignalQualityGrader (A+/A/B/C/D)
+    │       → Only Grade B+ broadcast via SignalR
+    │
+    └── 10:30 AM+: On 15-min candle close →
+            Same pipeline as above (different active setups)
 ```
 
 ---
+
 
 ## Tech Stack
 
-| Component | Technology | Version |
-|-----------|-----------|---------|
-| Runtime | .NET | 10.0 |
-| Framework | ASP.NET Core | 10.0 |
-| ORM | Entity Framework Core | 10.0 |
-| Database | SQL Server | 2022 |
-| Cache | Redis | 7.0+ |
-| Background Jobs | Hangfire | 1.8.23 |
-| Real-Time | SignalR | 10.0 |
-| Market Data | Angel One SmartAPI | v1 |
-| Logging | Serilog (Console + File) | 9.0 |
-| Auth (TOTP) | Otp.NET | 1.4.1 |
+| Component | Technology | Version | Purpose |
+|-----------|-----------|---------|---------|
+| Runtime | .NET | 10.0 | Core platform |
+| Framework | ASP.NET Core | 10.0 | Web API + SignalR |
+| ORM | Entity Framework Core | 10.0 | Database access |
+| Database | SQL Server | 2022 | Primary data store |
+| Cache | Redis | 7.0+ | Real-time state + signal cache |
+| Background Jobs | Hangfire | 1.8.23 | Scheduled + recurring jobs |
+| Real-Time | SignalR | 10.0 | WebSocket push to dashboard |
+| Market Data | Angel One SmartAPI | v1 | REST + WebSocket v2 (binary) |
+| Mapping | AutoMapper | Latest | Entity ↔ DTO transformations |
+| Validation | FluentValidation | Latest | Request validation pipeline |
+| Logging | Serilog (Console + File) | 9.0 | Structured logging |
+| Auth (TOTP) | Otp.NET | 1.4.1 | Angel One 2FA generation |
+| Containerization | Docker Compose | 3.x | Multi-service orchestration |
 
 ---
+
 
 ## Project Structure
 
 ```
 TradingCompanion/
 ├── src/
-│   ├── TradingCompanion.API/            # ASP.NET Core Web API
-│   │   ├── Controllers/                 # REST API endpoints
-│   │   ├── Hubs/                        # SignalR hub for real-time
-│   │   ├── Middleware/                  # Exception, Logging, Auth
-│   │   ├── Services/                    # SignalRService (event broadcaster)
-│   │   ├── wwwroot/index.html           # Live dashboard (single page)
-│   │   └── Program.cs                   # App configuration & pipeline
+│   ├── TradingCompanion.API/                  # ASP.NET Core Web API
+│   │   ├── Controllers/
+│   │   │   ├── BacktestController.cs          # /api/backtest/run, /api/backtest/analyze-scalp
+│   │   │   ├── DataController.cs             # Candles, daily data, VIX, market context
+│   │   │   ├── PerformanceController.cs      # P&L metrics, setup accuracy
+│   │   │   ├── RegimeController.cs           # Market regime detection
+│   │   │   ├── SetupController.cs            # Setup definitions + historical stats
+│   │   │   ├── SignalController.cs           # Signal generation + crash alerts
+│   │   │   └── TradeController.cs            # Trade journal CRUD
+│   │   ├── DTOs/
+│   │   │   ├── Requests/                     # API request models
+│   │   │   └── Validators/                   # FluentValidation rules
+│   │   ├── Hubs/
+│   │   │   └── SignalHub.cs                  # SignalR hub (real-time signals)
+│   │   ├── Middleware/
+│   │   │   ├── ExceptionHandlingMiddleware.cs # Global exception → ApiResponse
+│   │   │   ├── RequestLoggingMiddleware.cs    # Correlation IDs + structured logging
+│   │   │   └── ApiKeyAuthMiddleware.cs        # API key authentication
+│   │   ├── Services/
+│   │   │   └── SignalRService.cs             # IEventBroadcaster implementation
+│   │   ├── wwwroot/index.html                # Live trading dashboard
+│   │   └── Program.cs                        # DI, middleware pipeline, job scheduling
 │   │
-│   ├── TradingCompanion.Core/           # Business logic (HEART of system)
+│   ├── TradingCompanion.Core/                # Business Logic (HEART of system)
 │   │   ├── Engine/
-│   │   │   ├── SignalEngine.cs          # Orchestrates all setups
-│   │   │   ├── ProbabilityEngine.cs     # Weighted scoring (30/25/25/20)
-│   │   │   ├── ThreeTierConfirmationEngine.cs  # Anti-fakeout
-│   │   │   ├── CrashDetectionEngine.cs # 5-condition crash detector
-│   │   │   ├── RegimeCalculator.cs      # Market regime (4 factors)
-│   │   │   ├── TechnicalIndicatorService.cs    # EMA, ATR, ADX, RSI, VWAP
-│   │   │   └── PerformanceService.cs   # P&L metrics
-│   │   └── Setups/                      # 15 trading setups
-│   │       ├── SetupBase.cs             # Abstract base with helpers
-│   │       ├── MorningTrend/            # Setup 1-7
-│   │       ├── MorningScalps/           # Setup 3
-│   │       ├── SecondHalf/              # Setup 8-10
-│   │       ├── ExpiryDay/              # Setup 11-12
-│   │       └── PremiumAlpha/           # Setup 13-15 (highest win rates)
+│   │   │   ├── SignalEngine.cs               # Orchestrates all 18 setups
+│   │   │   ├── ProbabilityEngine.cs          # Weighted scoring (30/25/25/20)
+│   │   │   ├── CrashDetectionEngine.cs      # 5-condition crash detector
+│   │   │   ├── RegimeCalculator.cs           # Market personality (6 regimes)
+│   │   │   ├── TechnicalIndicatorService.cs  # EMA, ATR, ADX, RSI, VWAP, Fibonacci
+│   │   │   ├── ThreeTierConfirmationEngine.cs # Anti-fakeout filter
+│   │   │   ├── PerformanceService.cs         # P&L tracking + metrics
+│   │   │   └── MarketStructure/
+│   │   │       ├── MultiTimeframeAnalyzer.cs # Daily bias + 1H structure
+│   │   │       ├── SupportResistanceEngine.cs # Dynamic S/R with touch-count
+│   │   │       └── SignalQualityGrader.cs    # A+/A/B/C/D grading + filters
+│   │   ├── Setups/
+│   │   │   ├── SetupBase.cs                  # Abstract base (shared filters + ATR levels)
+│   │   │   ├── MorningScalps/               # Setup 1, 2, 3
+│   │   │   ├── MorningTrend/                # Setup 4, 5, 6, 7
+│   │   │   ├── SecondHalf/                  # Setup 8, 9, 10
+│   │   │   ├── ExpiryDay/                   # Setup 11, 12
+│   │   │   └── PremiumAlpha/                # Setup 13-15, 20, 21, 23
+│   │   └── Backtesting/
+│   │       ├── BacktestEngine.cs             # Historical simulation engine
+│   │       └── ScalpPatternAnalyzer.cs       # Volatility squeeze breakout detection
 │   │
-│   ├── TradingCompanion.Domain/         # Entities, enums, interfaces (ZERO deps)
-│   │   ├── Entities/                    # Candle, Signal, TradeJournal, DailyData...
-│   │   ├── Enums/                       # SetupType(27), MarketRegime, TimeFrame...
-│   │   └── Interfaces/
-│   │       ├── Repositories/            # IRepository<T>, ISpecification<T>, IUnitOfWork
-│   │       └── Services/               # ISignalEngine, IAngelOneService...
+│   ├── TradingCompanion.Domain/              # Entities + Interfaces (ZERO deps)
+│   │   ├── Entities/                         # Candle, Signal, TradeJournal, DailyData, Symbol
+│   │   ├── Enums/                            # SetupType(27), MarketRegime(6), TimeFrame, etc.
+│   │   ├── Interfaces/
+│   │   │   ├── Repositories/                # IRepository<T>, IUnitOfWork
+│   │   │   └── Services/                    # ISignalEngine, IAngelOneService, MarketContext
+│   │   └── Models/                           # SignalResult, SignalEvaluation, etc.
 │   │
-│   ├── TradingCompanion.Infrastructure/ # External concerns
-│   │   ├── Cache/                       # RedisCacheService
+│   ├── TradingCompanion.Infrastructure/      # External Concerns
+│   │   ├── Cache/                            # RedisCacheService
 │   │   ├── Data/
-│   │   │   ├── Context/                 # EF Core DbContext
-│   │   │   ├── Repositories/           # GenericRepository + entity-specific
-│   │   │   ├── UnitOfWork/             # UnitOfWork implementation
-│   │   │   └── SeedData/              # DatabaseSeeder (symbols + setup accuracies)
+│   │   │   ├── Context/                     # ApplicationDbContext (EF Core)
+│   │   │   ├── Repositories/               # GenericRepository + entity-specific repos
+│   │   │   ├── UnitOfWork/                 # UnitOfWork pattern
+│   │   │   └── SeedData/                   # DatabaseSeeder (symbols + accuracies)
 │   │   ├── External/
-│   │   │   ├── AngelOne/               # Auth, Historical, WebSocket services
-│   │   │   └── Hangfire/              # Job definitions + scheduler
-│   │   └── Migrations/                 # EF Core migrations
+│   │   │   ├── AngelOne/
+│   │   │   │   ├── AngelOneAuthService.cs   # TOTP generation + session management
+│   │   │   │   ├── AngelOneHistoricalService.cs # REST historical data fetch
+│   │   │   │   └── AngelOneWebSocketService.cs  # Binary tick parsing + candle building
+│   │   │   └── Hangfire/
+│   │   │       ├── HangfireConfig.cs        # Hangfire SQL storage + job registration
+│   │   │       └── Jobs/                    # DailyDataFetcher, TradeMonitor, etc.
+│   │   └── Migrations/                      # EF Core migrations
 │   │
-│   ├── TradingCompanion.Application/    # (Future: DTOs, Validators, MediatR)
-│   └── TradingCompanion.Shared/         # (Future: shared utilities)
+│   ├── TradingCompanion.Application/         # DTOs + AutoMapper + Validators
+│   │   ├── DTOs/                            # CandleDto, SignalDto, TradeDto, etc.
+│   │   ├── Mappings/                        # AutoMapper profiles
+│   │   └── DependencyInjection/             # Service registration
+│   │
+│   └── TradingCompanion.BuildingBlocks/      # Reusable Cross-Cutting Library
+│       ├── Common/                           # BaseEntity (audit fields)
+│       ├── Guards/                           # Guard clauses (null, range, etc.)
+│       ├── Pagination/                       # PagedList<T>, PagingParams
+│       ├── Extensions/                       # DateTime, Enumerable, String extensions
+│       ├── Exceptions/                       # AppException, NotFoundException, etc.
+│       └── Responses/                        # ApiResponse<T>, ApiResponseFactory
 │
 ├── tests/
 │   ├── TradingCompanion.UnitTests/
 │   └── TradingCompanion.IntegrationTests/
 │
 ├── docker/
-│   ├── Dockerfile
-│   └── docker-compose.yml
+│   ├── Dockerfile                            # Multi-stage .NET build
+│   ├── docker-compose.yml                    # SQL Server + Redis + API
+│   └── .env.example                          # Environment variable template
 │
-└── TradingCompanion.slnx                # Solution file
+├── TradingCompanion.slnx                     # Solution file
+├── Directory.Build.props                     # Shared MSBuild properties
+├── global.json                               # .NET SDK version pinning
+├── ENGINE.md                                 # Detailed engine documentation
+└── SYSTEM_UPGRADE_PLAN.md                    # Multi-timeframe upgrade roadmap
 ```
 
 ---
+
 
 ## Prerequisites
 
 | Requirement | Version | Purpose |
 |-------------|---------|---------|
-| .NET SDK | 10.0+ | Build & run |
-| SQL Server | 2022 (or Express/LocalDB) | Primary database |
-| Redis | 7.0+ | Cache + real-time state |
-| Angel One Account | SmartAPI enabled | Market data source |
+| .NET SDK | 10.0+ | Build and run the application |
+| SQL Server | 2022 (Express/LocalDB/Docker) | Primary database |
+| Redis | 7.0+ | Real-time cache + signal state |
+| Angel One Account | SmartAPI enabled | Market data source (REST + WebSocket) |
 
 **Angel One Setup:**
+
 1. Open Angel One demat account
-2. Enable SmartAPI from [smartapi.angelone.in](https://smartapi.angelone.in)
-3. Generate API Key
-4. Set up TOTP (Google Authenticator) and note the secret key
+2. Enable SmartAPI at [smartapi.angelone.in](https://smartapi.angelone.in)
+3. Generate API Key from the SmartAPI dashboard
+4. Set up TOTP (Google Authenticator) and note the base32 secret key
 
 ---
 
@@ -172,38 +242,31 @@ cd TradingCompanion
 
 ### 2. Install .NET 10 SDK
 
-Download from: https://dotnet.microsoft.com/download/dotnet/10.0
-
-Verify:
 ```bash
-dotnet --version
-# Should show 10.x.x
+# Download from: https://dotnet.microsoft.com/download/dotnet/10.0
+dotnet --version  # Should show 10.x.x
 ```
 
 ### 3. Install SQL Server
 
-**Option A: SQL Server Express (Windows)**
-```bash
-# Download from https://www.microsoft.com/en-us/sql-server/sql-server-downloads
-# Install with default instance name: .\SQLExpress
-```
-
-**Option B: Docker (Any OS)**
+**Option A: Docker (recommended, any OS)**
 ```bash
 docker run -e "ACCEPT_EULA=Y" -e "SA_PASSWORD=YourStrong@Password" \
   -p 1433:1433 --name trading-sql \
   -d mcr.microsoft.com/mssql/server:2022-latest
 ```
 
+**Option B: SQL Server Express (Windows)**
+```bash
+# Download from https://www.microsoft.com/en-us/sql-server/sql-server-downloads
+# Install with default instance: .\SQLExpress
+```
+
 ### 4. Install Redis
 
-**Option A: Docker (recommended)**
 ```bash
 docker run -p 6379:6379 --name trading-redis -d redis:7-alpine
 ```
-
-**Option B: Windows**
-Download from: https://github.com/microsoftarchive/redis/releases
 
 ### 5. Restore NuGet packages
 
@@ -213,7 +276,7 @@ dotnet restore
 
 ### 6. Configure credentials
 
-Create the file `src/TradingCompanion.API/appsettings.Development.json`:
+Create `src/TradingCompanion.API/appsettings.Development.json`:
 
 ```json
 {
@@ -226,334 +289,666 @@ Create the file `src/TradingCompanion.API/appsettings.Development.json`:
   "AngelOne": {
     "ClientCode": "YOUR_CLIENT_CODE",
     "ClientPIN": "YOUR_PIN",
-    "TOTPSecret": "YOUR_TOTP_SECRET_FROM_AUTHENTICATOR_SETUP",
-    "APIKey": "YOUR_API_KEY_FROM_SMARTAPI_DASHBOARD",
+    "TOTPSecret": "YOUR_TOTP_SECRET",
+    "APIKey": "YOUR_API_KEY",
     "FeedToken": ""
   }
 }
 ```
 
-> This file is in `.gitignore` and will NOT be committed.
+> This file is `.gitignore`d and will NOT be committed.
 
 ### 7. Apply database migrations
 
-```bash
-cd src/TradingCompanion.Infrastructure
-dotnet ef database update --startup-project ../TradingCompanion.API
-```
-
-Or from the solution root:
 ```bash
 dotnet ef database update \
   --project src/TradingCompanion.Infrastructure \
   --startup-project src/TradingCompanion.API
 ```
 
-### 8. Run the application
+### 8. Run
 
 ```bash
-cd src/TradingCompanion.API
-dotnet run
+dotnet run --project src/TradingCompanion.API
 ```
 
-The app will:
-1. Apply any pending migrations automatically
-2. Seed the database (3 symbols + 27 setup accuracies)
-3. Start the Angel One WebSocket connection
-4. Begin receiving live ticks during market hours (9:15 AM - 3:30 PM IST)
-
 **Access points:**
-- Dashboard: http://localhost:5000/index.html
-- Swagger: http://localhost:5000/swagger
-- Hangfire: http://localhost:5000/hangfire (admin/admin)
-- Health: http://localhost:5000/health
+| URL | Description |
+|-----|-------------|
+| `http://localhost:5000/index.html` | Live trading dashboard |
+| `http://localhost:5000/swagger` | Swagger API explorer |
+| `http://localhost:5000/hangfire` | Background jobs dashboard |
+| `http://localhost:5000/health` | Health check endpoint |
 
 ---
+
 
 ## Database Migrations
 
 ### Create a new migration
 
 ```bash
-cd src/TradingCompanion.Infrastructure
-
 dotnet ef migrations add <MigrationName> \
-  --startup-project ../TradingCompanion.API \
+  --project src/TradingCompanion.Infrastructure \
+  --startup-project src/TradingCompanion.API \
   --output-dir Migrations
 ```
 
 ### Apply migrations
 
 ```bash
-dotnet ef database update --startup-project ../TradingCompanion.API
+dotnet ef database update \
+  --project src/TradingCompanion.Infrastructure \
+  --startup-project src/TradingCompanion.API
 ```
 
 ### Remove last migration (if not applied)
 
 ```bash
-dotnet ef migrations remove --startup-project ../TradingCompanion.API
+dotnet ef migrations remove \
+  --project src/TradingCompanion.Infrastructure \
+  --startup-project src/TradingCompanion.API
 ```
 
-### Generate SQL script (for production)
+### Generate SQL script (production)
 
 ```bash
-dotnet ef migrations script --startup-project ../TradingCompanion.API \
+dotnet ef migrations script \
+  --project src/TradingCompanion.Infrastructure \
+  --startup-project src/TradingCompanion.API \
   --output migrations.sql --idempotent
 ```
 
-> **Note:** The app auto-applies migrations on startup in Development environment. For production, use the SQL script approach.
+> The app auto-applies pending migrations on startup in Development. Use the SQL script for Production.
 
 ---
 
 ## Configuration
 
-### appsettings.json (committed - safe defaults)
-
-Contains placeholder values and non-sensitive configuration.
-
-### appsettings.Development.json (gitignored - your credentials)
-
-Contains real Angel One credentials, connection strings for your local DB/Redis.
-
-### Key Configuration Sections
-
-| Section | Purpose |
-|---------|---------|
-| `ConnectionStrings:DefaultConnection` | SQL Server connection |
-| `Redis:ConnectionString` | Redis connection |
-| `AngelOne:ClientCode` | Your Angel One client ID |
-| `AngelOne:ClientPIN` | Your trading PIN |
-| `AngelOne:TOTPSecret` | Base32 TOTP secret from authenticator setup |
-| `AngelOne:APIKey` | SmartAPI key from dashboard |
-| `Serilog` | Log levels and output sinks |
+| Section | Key | Purpose |
+|---------|-----|---------|
+| `ConnectionStrings` | `DefaultConnection` | SQL Server connection string |
+| `Redis` | `ConnectionString` | Redis connection (host:port) |
+| `AngelOne` | `ClientCode` | Angel One client ID |
+| `AngelOne` | `ClientPIN` | Trading PIN |
+| `AngelOne` | `TOTPSecret` | Base32 TOTP secret for 2FA |
+| `AngelOne` | `APIKey` | SmartAPI key |
+| `AngelOne` | `FeedToken` | WebSocket feed token (auto-generated) |
+| `ApiKey` | — | API authentication key for external clients |
+| `Serilog` | — | Log levels, sinks (Console + rolling file) |
 
 ---
 
 ## Running the Application
 
-### Development
-
-```bash
-dotnet run --project src/TradingCompanion.API
-```
-
-### Watch mode (auto-restart on changes)
+### Development (with hot-reload)
 
 ```bash
 dotnet watch run --project src/TradingCompanion.API
 ```
 
-### Docker
+### Standard
+
+```bash
+dotnet run --project src/TradingCompanion.API
+```
+
+### Docker (full stack)
 
 ```bash
 cd docker
+cp .env.example .env   # Edit with your credentials
 docker-compose up -d
 ```
 
-This starts: SQL Server + Redis + API + Hangfire worker.
+On startup the app will:
+1. Apply pending EF Core migrations
+2. Seed the database (3 symbols + setup accuracy baselines)
+3. Connect to Angel One WebSocket
+4. Begin receiving live ticks during market hours (9:15 AM - 3:30 PM IST)
+5. Schedule all Hangfire recurring jobs
 
 ---
 
-## Data Flow
 
-### Historical Data (One-time backfill)
+## Signal Pipeline
 
-```
-CandleBackfillJob (Hangfire background)
-  → Angel One REST API: POST /rest/secure/angelbroking/historical/v1/getCandleData
-  → Fetches in chunks (30 days for 1min, 200 days for 15min, 2000 days for daily)
-  → Rate limited: 3 requests/second
-  → Deduplicates via HasCandleAsync before insert
-  → Stores: 3 years Daily + 6 months 15-min + 1 month 5-min
-```
-
-### Daily Pre-Market (8:45 AM IST)
+The 6-step flow that runs on every qualifying candle close:
 
 ```
-DailyDataFetcherJob
-  → Reads last 50 daily candles from DB
-  → Calculates: EMA20, EMA50, ATR14, ADX14, RSI14, VWAP
-  → Sets: PDH, PDL, PDO, PDC (Previous Day levels)
-  → Stores DailyData in SQL + Redis cache
-```
-
-### Live Trading (9:15 AM - 3:30 PM IST)
-
-```
-AngelOneWebSocketService (BackgroundService)
-  → Connects to: wss://smartapisocket.angelone.in/smart-stream
-  → Binary protocol: parses tick data (LTP in paise → rupees)
-  → Broadcasts tick to dashboard via SignalR
-  → Builds candles: 1min, 5min, 15min simultaneously
-  → On 15-min candle close:
-      → Stores candle in SQL Server
-      → Loads last 50 candles + DailyData + MarketContext
-      → Runs SignalEngine (15 setups evaluated)
-      → ProbabilityEngine scores and ranks
-      → Best signal broadcast to dashboard
+┌─────────────────────────────────────────────────────────────────────┐
+│  STEP 1: DATA COLLECTION                                            │
+│                                                                     │
+│  • Last 50 candles (5-min morning / 15-min afternoon)               │
+│  • DailyData: EMA20, ATR14, ADX14, RSI14, VWAP, PDH/PDL/PDO/PDC   │
+│  • MarketContext: Regime, VIX, IsExpiry, TradesToday, ADX           │
+└──────────────────────────────────┬──────────────────────────────────┘
+                                   ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│  STEP 2: MULTI-TIMEFRAME ANALYSIS                                   │
+│                                                                     │
+│  Layer 1 — Daily Bias: Price vs Daily EMA20                         │
+│    • Above +0.5% → BULLISH  • Below -0.5% → BEARISH  • Else NEUTRAL│
+│                                                                     │
+│  Layer 2 — 1-Hour Structure: Last 3-4 hourly candles                │
+│    • HH + HL → UPTREND  • LH + LL → DOWNTREND  • Else RANGE       │
+│                                                                     │
+│  Layer 3 — Entry Timeframe: Setup-specific pattern matching         │
+└──────────────────────────────────┬──────────────────────────────────┘
+                                   ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│  STEP 3: SETUP EVALUATION (18 setups, priority-ordered)             │
+│                                                                     │
+│  Pre-checks: Time window ✓ Day match ✓ ADX > 18 ✓ Regime ✓         │
+│  Each triggered setup produces: Entry, SL, T1, T2, Confidence       │
+│  Fibonacci retracement check (golden ratio = +8% boost)             │
+└──────────────────────────────────┬──────────────────────────────────┘
+                                   ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│  STEP 4: PROBABILITY SCORING (Self-Learning)                        │
+│                                                                     │
+│  FinalScore = (BaseWinRate × 30%)                                   │
+│             + (Last6M_WinRate × 25%)                                │
+│             + (Last12M_WinRate × 25%)                               │
+│             + (CurrentMonth_WinRate × 20%)                          │
+│             + RegimeAdj (+8 match / -10 mismatch)                   │
+│             + TimeAdj (+5 in window / -15 outside)                  │
+│             + SampleAdj (+2 if >100 signals / -5 if <20)            │
+└──────────────────────────────────┬──────────────────────────────────┘
+                                   ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│  STEP 5: SIGNAL QUALITY GRADING                                     │
+│                                                                     │
+│  Inputs: MTF alignment, S/R confluence, Fib level, filters          │
+│  Adjustments: +10 fully aligned, -15 conflicting, +4-10 S/R boost  │
+│  Filters: Lunch zone, Expiry day, Max 4 trades/day                  │
+│  Output: Grade A+/A/B/C/D — Only B+ broadcast to dashboard         │
+└──────────────────────────────────┬──────────────────────────────────┘
+                                   ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│  STEP 6: BROADCAST + PERSIST                                        │
+│                                                                     │
+│  • Best signal saved to SQL Server (permanent performance record)   │
+│  • All signals cached in Redis (15-min TTL)                         │
+│  • Best signal broadcast via SignalR to dashboard                   │
+│  • Crash alerts broadcast immediately (bypass grading)              │
+└─────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## API Endpoints
-
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/api/signal/latest/{symbol}` | Get best current signal |
-| GET | `/api/signal/active/{symbol}` | Get all active signals |
-| POST | `/api/signal/generate-dummy` | Generate test signal |
-| GET | `/api/data/candles/{symbol}?timeframe=FifteenMinute&count=50` | Get candles |
-| GET | `/api/data/daily/{symbol}` | Get daily data |
-| GET | `/api/data/context/{symbol}` | Get market context |
-| GET | `/api/trade/{symbol}` | Get trades |
-| GET | `/api/trade/open/{symbol}` | Get open trades |
-| POST | `/api/trade` | Create trade |
-| PUT | `/api/trade/{id}` | Update/close trade |
-| GET | `/api/performance/today/{symbol}` | Today's P&L |
-| GET | `/api/performance/accuracy` | All setup accuracies |
-| GET | `/api/regime/{symbol}` | Current market regime |
-| GET | `/api/setup` | All setup definitions |
-
----
 
 ## Trading Setups
 
-15 proprietary setups evaluated in real-time:
+18 active setups evaluated in real-time, organized by trading session:
 
-| # | Setup | Time | Win Rate | Best Regime |
-|---|-------|------|----------|-------------|
-| 1 | Opening Range Breakout | 9:30-9:45 | 65% | Choppy/HighVol |
-| 2 | Gap Fill Scalp | 9:30-10:00 | 70% | Any |
-| 3 | 9:30 Rejection Wick | 9:30-9:45 | 68% | Choppy |
-| 4 | 10:00 AM Breakout | 10:15-11:00 | 58% | Trending |
-| 5 | 20 EMA Pullback | Morning | 70% | Trending |
-| 6 | VWAP Reclaim | 9:30-10:00 | 78% | HighVol |
-| 7 | Trend Day Breakout | 10:00-11:30 | 72% | Trending |
-| 8 | Lunch Break Range | 13:15-14:00 | 62% | Choppy |
-| 9 | 2:00 PM Reversal | 14:00-14:15 | 68% | Choppy |
-| 10 | Closing Momentum | 14:30-14:35 | 60% | Any |
-| 11 | Expiry Breakout | Expiry days | 68% | HighVol |
-| 12 | Expiry Pin | Monthly expiry | 72% | HighVol |
-| 13 | Oversold Gap Recovery | 9:30-9:45 | 87% | HighVol |
-| 14 | Weekly Pivot Trap | Any | 84% | Choppy |
-| 15 | Monthly Expiry Pin | Monthly expiry | 81% | HighVol |
+### Morning Scalps (9:15 - 10:30 AM, 5-min candles)
+
+| # | Setup | Time Window | Win Rate | Best Regime | Description |
+|---|-------|-------------|----------|-------------|-------------|
+| 1 | Opening Range Breakout | 9:30 - 9:45 | 65% | Choppy/HighVol | Break above/below first 15-min range |
+| 2 | Gap Fill Scalp | 9:30 - 10:00 | 70% | Any | Gap-down recovery > 50% |
+| 3 | 9:30 Rejection Wick | 9:30 - 9:45 | 68% | Choppy | Long wick rejection at key level |
+| 6 | VWAP Reclaim | 9:30 - 10:00 | 78% | HighVol | Gap down + reclaim PDO with strong candle |
+| 20 | PDH Liquidity Grab | 9:30 - 11:30 | 67% | Choppy/HighVol | Trap above PDH, reversal below |
+| 21 | PDL Liquidity Grab | 9:30 - 11:30 | 65% | Choppy/HighVol | Trap below PDL, reversal above |
+
+### Morning Trend (10:30 AM+, 15-min candles)
+
+| # | Setup | Time Window | Win Rate | Best Regime | Description |
+|---|-------|-------------|----------|-------------|-------------|
+| 4 | 10:00 AM Breakout | 10:15 - 11:00 | 58% | Trending | Post-opening-range breakout |
+| 5 | 20 EMA Pullback | Morning | 70% | Trending | Trend pullback to EMA20 bounce |
+| 7 | Trend Day Breakout | 10:00 - 11:30 | 72% | Trending | Sustained HH/HL or LH/LL continuation |
+
+### Second Half (1:00 - 3:15 PM, 15-min candles)
+
+| # | Setup | Time Window | Win Rate | Best Regime | Description |
+|---|-------|-------------|----------|-------------|-------------|
+| 8 | Lunch Break Range | 13:15 - 14:00 | 62% | Choppy | Consolidation breakout after lunch |
+| 9 | 2:00 PM Reversal | 14:00 - 14:15 | 68% | Choppy | Mean-reversion at stretched price |
+| 10 | Closing Momentum | 14:30 - 14:35 | 60% | Any | Ride momentum into close |
+| 23 | Inside Bar Explosion | 9:45 - 14:30 | 68% | Trending/Choppy | Compression breakout from mother bar |
+
+### Expiry Day (Thursdays)
+
+| # | Setup | Time Window | Win Rate | Best Regime | Description |
+|---|-------|-------------|----------|-------------|-------------|
+| 11 | Expiry Breakout | Expiry days | 68% | HighVol | Range compression → breakout |
+| 12 | Expiry Pin | Monthly expiry | 72% | HighVol | Pinbar at weekly support |
+
+### Premium Alpha (Rare, Highest Win Rates)
+
+| # | Setup | Time Window | Win Rate | Best Regime | Description |
+|---|-------|-------------|----------|-------------|-------------|
+| 13 | Oversold Gap Recovery | 9:30 - 9:45 | **87%** | HighVol | Oversold + gap down + recovery |
+| 14 | Weekly Pivot Trap | Any | **84%** | Choppy | Trap at weekly pivot, sharp reversal |
+| 15 | Monthly Expiry Pin | Monthly expiry | **81%** | HighVol | Pinbar at key level on monthly expiry |
 
 ---
+
+
+## Multi-Timeframe Logic
+
+The system adapts to your actual trading workflow — faster timeframes in the volatile opening, slower after the initial rush settles.
+
+### Timeframe Selection
+
+| Session | Time | Candle TF | Trigger | Active Setups |
+|---------|------|-----------|---------|---------------|
+| Morning Opening | 9:15 - 10:30 AM | 5-min | Every 5-min close | 1, 2, 3, 6, 20, 21 |
+| Main Session | 10:30 AM - 3:15 PM | 15-min | Every 15-min close | 4, 5, 7, 8, 9, 10, 23, 11, 12 |
+
+### 3-Layer Confirmation
+
+Every signal must pass through all 3 layers before broadcasting:
+
+**Layer 1 — Daily Bias** (calculated once at 9:15 AM):
+```
+Price > Daily EMA20 (+0.5%) → BULLISH bias → BUY signals get +5%
+Price < Daily EMA20 (-0.5%) → BEARISH bias → SELL signals get +5%
+Price ≈ Daily EMA20          → NEUTRAL     → No adjustment
+Counter-trend signals: -10% penalty (but NOT blocked)
+```
+
+**Layer 2 — 1-Hour Structure** (checked before every signal):
+```
+Last 3 hourly candles: Higher Highs + Higher Lows → UPTREND
+Last 3 hourly candles: Lower Highs + Lower Lows  → DOWNTREND
+Otherwise → RANGE (high fakeout risk)
+
+Signal aligned with 1H  → Full confidence
+Signal against 1H       → -15% penalty
+1H is RANGE            → Only allow if R:R > 2:1
+```
+
+**Layer 3 — Entry Timeframe** (setup-specific):
+```
+Setup conditions met + Strong candle (body > 40% ATR) + Direction confirmed
+FINAL CONFIDENCE = Setup Base + Fib Boost + Daily Alignment + 1H Alignment + Volume
+```
+
+### Alignment Scoring
+
+| Alignment | Adjustment | Meaning |
+|-----------|-----------|---------|
+| Fully aligned (Daily + 1H + Entry) | +10% | All timeframes agree — high conviction |
+| Partial (1 TF aligns, 1 neutral) | +5% | Reasonable setup |
+| Neutral (no clear direction) | 0% | Trade on setup merit alone |
+| Conflicting (both TFs oppose signal) | -15% | Counter-trend — reduce size |
+
+---
+
+
+## Support & Resistance
+
+Dynamic S/R levels calculated from historical price data with touch-count strength scoring.
+
+### Algorithm
+
+1. **Pivot Point Detection** — scan candle highs/lows for local extremes (high > 2 neighbors on each side)
+2. **Zone Clustering** — group pivots within 0.2% tolerance into single price zones
+3. **Touch Counting** — count how many times each zone was tested
+4. **Strength Scoring** — `Strength = TouchCount × RecencyWeight`
+
+### Recency Weights
+
+| Last Touch | Weight | Meaning |
+|------------|--------|---------|
+| < 1 day ago | 3.0× | Very fresh, actively respected |
+| 1-3 days | 2.0× | Recent, still relevant |
+| 3-7 days | 1.5× | Moderately fresh |
+| 7-14 days | 1.0× | Standard |
+| > 14 days | 0.5× | Stale, less reliable |
+
+### Signal Integration
+
+- **S/R supports signal direction** → Confidence boost (+4 to +10% based on touch count)
+- **Signal target blocked by S/R** → Confidence penalty (-8%) + warning in reason
+- Top 10 strongest levels tracked per symbol (minimum 2 touches to qualify)
+
+### Fibonacci Retracement
+
+Calculated from previous day's range (PDH - PDL):
+- **61.8% (Golden Ratio)** → +8% confidence boost
+- **50%** → +5% confidence boost
+- **38.2%** → +3% confidence boost
+- Entry near a Fib level = additional confluence confirmation
+
+---
+
+
+## Signal Quality Grading
+
+The SignalQualityGrader is the **final gate** before broadcast. Every signal receives a grade:
+
+| Grade | Confidence | Action | Broadcast? |
+|-------|-----------|--------|------------|
+| **A+** | 80 - 100% | Take full position size, all TFs aligned | Yes |
+| **A** | 70 - 80% | Take trade, strong signal | Yes |
+| **B** | 60 - 70% | Take reduced size, one concern present | Yes |
+| **C** | 50 - 60% | Only if R:R > 2.5:1, very small size | No |
+| **D** | < 50% | Skip — not recommended | No |
+
+**Only Grade B or above is broadcast to the dashboard.**
+
+### Grading Factors
+
+| Factor | Impact | Description |
+|--------|--------|-------------|
+| MTF Alignment | +10 to -15% | All 3 timeframes agree → boost; conflicting → penalty |
+| S/R Confluence | +4 to +10% | Near a 2-4+ touch support/resistance level |
+| S/R Blocking | -8% | Target path blocked by strong S/R |
+| Fibonacci Level | +3 to +8% | Entry near 38.2%, 50%, or 61.8% retracement |
+| Lunch Zone | Filter | Rejected if R:R < 2:1 OR ADX < 25 |
+| Expiry After 1:30 PM | Filter | Rejected unless score ≥ 75 AND R:R > 2.5 AND ADX > 30 |
+| Max Trades | Filter | Rejected if 4 trades already taken today |
+
+### Dashboard Output Example
+
+```
+A+ BUY CALL 24,400 | SL: 24,365 | T1: 24,452 | T2: 24,487
+Reason: VWAP Reclaim + Fib 61.8% + 3TF aligned
+```
+
+---
+
+
+## API Endpoints
+
+### Signals
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/signal/latest/{symbol}` | Best current signal for a symbol |
+| GET | `/api/signal/active/{symbol}` | All active (non-expired) signals |
+| GET | `/api/signal/crash/{symbol}` | Latest crash/breakdown alert |
+| POST | `/api/signal/generate-dummy` | Generate test signal (dev only) |
+
+### Market Data
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/data/candles/{symbol}?timeframe=FifteenMinute&count=50` | Historical candles |
+| GET | `/api/data/daily/{symbol}` | Daily technical data (EMA, ATR, ADX, RSI, VWAP) |
+| GET | `/api/data/vix?days=30` | India VIX history |
+| GET | `/api/data/context/{symbol}` | Full market context (regime, indicators, expiry) |
+
+### Trades
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/trade/{symbol}?days=30` | Trade journal for a symbol |
+| GET | `/api/trade/open/{symbol}` | Open trades |
+| GET | `/api/trade/active/{symbol}` | Currently active trade |
+| POST | `/api/trade` | Create trade entry |
+| PUT | `/api/trade/{id}` | Update/close trade (SL hit, target hit, manual) |
+
+### Performance
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/performance/today/{symbol}` | Today's P&L |
+| GET | `/api/performance/week/{symbol}` | Weekly P&L |
+| GET | `/api/performance/month/{symbol}` | Monthly P&L |
+| GET | `/api/performance/history/{symbol}?days=30` | Performance history |
+| GET | `/api/performance/accuracy` | All setup accuracy scores |
+| GET | `/api/performance/accuracy/{setupType}?windowMonths=6` | Specific setup accuracy |
+
+### Regime
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/regime/{symbol}` | Current market regime |
+| POST | `/api/regime/calculate/{symbol}` | Force regime recalculation |
+
+### Setups
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/setup` | All setup definitions with base stats |
+| GET | `/api/setup/{setupType}` | Setup details + 6M/12M accuracy |
+
+### Backtesting
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/api/backtest/run` | Run backtest for a symbol (`{ symbol, daysBack }`) |
+| POST | `/api/backtest/run-all` | Run backtest for all 3 symbols |
+| POST | `/api/backtest/analyze-scalp` | Volatility squeeze breakout pattern analysis |
+
+---
+
 
 ## Background Jobs
 
 Managed by Hangfire. Dashboard at `/hangfire`.
 
-| Job | Schedule | Purpose |
-|-----|----------|---------|
-| `daily-data-fetcher` | 8:45 AM IST (Mon-Fri) | Calculate indicators |
-| `trade-monitor` | Every minute (market hours) | Check SL/T1/T2 hits |
-| `regime-calculator` | Last day of month | Update market regime |
-| `candle-backfill` | 8:30 AM IST (Mon-Fri) | Fetch missing candles |
-| `totp-refresh` | Every 5 min (market hours) | Log TOTP status |
+| Job | Schedule (UTC) | IST Equivalent | Purpose |
+|-----|---------------|----------------|---------|
+| `DailyDataFetcherJob` | `45 3 * * 1-5` | 9:15 AM Mon-Fri | Calculate daily indicators (EMA, ATR, ADX, RSI, VWAP, PDH/PDL/PDO/PDC) |
+| `TradeMonitorJob` | `* 3-10 * * 1-5` | Every min 9:00-15:30 | Monitor open trades for SL/Target hits |
+| `RegimeCalculatorJob` | `0 10 L * *` | 3:30 PM last day of month | Recalculate market regime (monthly scorecard) |
+| `CandleBackfillJob` | `0 3 * * 1-5` | 8:30 AM Mon-Fri | Backfill missing historical candles before market open |
+| `TOTPRefreshJob` | `*/5 3-10 * * 1-5` | Every 5 min during market | Keep Angel One session alive |
+| `SignalGeneratorJob` | On-demand | — | Manual trigger for signal generation |
+
+### Hangfire Configuration
+
+- **SQL Server storage** (same database as main app)
+- **5 worker threads** across 4 queues: `default`, `critical`, `data-fetch`, `trade-monitor`
+- Dashboard accessible at `/hangfire`
 
 ---
+
 
 ## Docker Setup
 
+Full-stack deployment with SQL Server + Redis + API:
+
 ```bash
 cd docker
+cp .env.example .env   # Add your Angel One credentials
 docker-compose up -d
 ```
 
-Services:
-- **trading-sql** — SQL Server 2022 on port 1433
-- **trading-redis** — Redis 7 on port 6379
-- **trading-api** — API on port 5000
-- **trading-hangfire** — Background job worker on port 6000
+### Services
+
+| Service | Image | Port | Health Check |
+|---------|-------|------|-------------|
+| `tc-sqlserver` | `mcr.microsoft.com/mssql/server:2022-latest` | 1433 | SQL query `SELECT 1` |
+| `tc-redis` | `redis:7-alpine` | 6379 | `redis-cli ping` |
+| `tc-api` | Custom (multi-stage .NET build) | 5000 → 8080 | `curl http://localhost:8080/health` |
+
+### Environment Variables
+
+```env
+SA_PASSWORD=Trading@2024#Strong
+ANGELONE_CLIENT_CODE=your_client_code
+ANGELONE_CLIENT_PIN=your_pin
+ANGELONE_TOTP_SECRET=your_totp_secret
+ANGELONE_API_KEY=your_api_key
+```
+
+### Volumes
+
+| Volume | Purpose |
+|--------|---------|
+| `sqlserver_data` | Persistent SQL Server data |
+| `redis_data` | Redis persistence |
+| `app_logs` | Application log files |
+
+### Health Check Configuration
+
+- API waits for both `sqlserver` and `redis` to be healthy before starting
+- API health checked every 30s with 15s start period
+- SQL Server health checked every 10s with 30s start period
 
 ---
+
 
 ## Design Patterns
 
-### Repository + Unit of Work + Specification
+| Pattern | Where Used | Purpose |
+|---------|-----------|---------|
+| **Clean Architecture** | Solution-wide | Dependency inversion, testable layers |
+| **Repository + Unit of Work** | Infrastructure | Data access abstraction, transactional consistency |
+| **Strategy Pattern** | `SetupBase` + 18 implementations | Each setup is a pluggable strategy |
+| **Template Method** | `SetupBase.PassesPreChecks()` | Shared pre-filters, override-specific logic |
+| **Observer/Event** | `IEventBroadcaster` + SignalR | Decouple signal generation from broadcasting |
+| **Builder** | `MultiTimeframeCandleBuilder` | Build candles from raw ticks |
+| **Factory** | `ApiResponseFactory` | Consistent API response creation |
+| **Decorator** | Middleware pipeline | Exception handling, logging, auth wrap controllers |
+| **Singleton** | `SignalRService`, `RedisCacheService` | Single instance for shared state |
+| **Background Service** | `AngelOneWebSocketService` | Long-running WebSocket connection as hosted service |
+| **Self-Learning Loop** | `ProbabilityEngine` | Trade results → update accuracy → improve scores |
 
-```csharp
-// All repository access goes through IUnitOfWork (single entry point)
-var candles = await _unitOfWork.CandleRepository.GetLatestCandlesAsync("NIFTY", TimeFrame.FifteenMinute, 50);
-var trades = await _unitOfWork.TradeJournalRepository.GetOpenTradesAsync("NIFTY");
-await _unitOfWork.SaveChangesAsync();
+### Key Design Decisions
 
-// Generic repository for simple CRUD
-var entity = await _unitOfWork.Repository<Symbol>().GetByIdAsync(1);
+- **ATR-based SL/Targets**: Scales automatically per symbol (NIFTY ~35 pts, BANKNIFTY ~90 pts, SENSEX ~120 pts)
+- **SL checked FIRST in backtest**: If both SL and Target touched in same candle → SL wins (conservative)
+- **Grade-based broadcasting**: Reduces noise — dashboard only shows actionable signals
+- **Fibonacci enrichment**: Every signal checked against previous-day Fib levels for confluence
+- **BuildingBlocks isolation**: Guards, Pagination, Exceptions are reusable across projects
 
-// Specification pattern for complex queries
-public class ActiveSignalsSpec : BaseSpecification<Signal>
-{
-    public ActiveSignalsSpec(long symbolId)
-        : base(s => s.SymbolId == symbolId && !s.IsTaken && s.ExpiresAt > DateTime.UtcNow)
-    {
-        AddOrderByDescending(s => s.ProbabilityScore);
-        ApplyPaging(0, 10);
-        ApplyAsNoTracking();
-    }
-}
-var signals = await _unitOfWork.Repository<Signal>().FindAsync(new ActiveSignalsSpec(symbolId));
+---
+
+
+## Trading Rules
+
+### Position Limits
+
+| Rule | Value | Rationale |
+|------|-------|-----------|
+| Max trades per day | **4** | Quality over quantity |
+| Max consecutive losses | 2 | Stop trading for 1 hour after 2 losses |
+| Cooldown between trades | 30 min | Only after 10:30 AM |
+| Max hold time (backtest) | 4 candles (1 hour) | Avoid overnight risk |
+
+### Lunch Zone Filter (11:00 AM - 1:00 PM)
+
+Not blocked — but requires extra confirmation:
+
+| Condition | Requirement | Reason |
+|-----------|-------------|--------|
+| Risk:Reward | > 2:1 | Small SL, big target compensates for low energy |
+| ADX | > 25 | Must have genuine directional movement |
+| Both fail? | SKIP | High fakeout probability during lunch |
+
+### Expiry Day Rules (Thursdays)
+
+| Time | Behavior |
+|------|----------|
+| Before 11:00 AM | Trade normally (morning setups active) |
+| 11:00 AM - 1:30 PM | Only if ADX > 30 (strong directional move) |
+| After 1:30 PM | Allow 1-2 trades ONLY if: A/A+ grade + R:R > 2.5 + ADX > 30 |
+
+### Monthly Expiry (Last Thursday)
+
+- Setup 11, 12, 15 become active (expiry-specific patterns)
+- Watch for pin at max-pain level
+- Short covering spikes 1:00 - 2:30 PM are genuine moves
+
+### Crash Detection Engine
+
+Runs every candle close alongside signal generation. Checks 5 conditions:
+
+| # | Condition | Threshold |
+|---|-----------|-----------|
+| 1 | Range Expansion | Current candle range > 2× average |
+| 2 | ADX Spike | ADX > 35 |
+| 3 | VWAP Deviation | Price > 3% away from VWAP |
+| 4 | Consecutive Red Candles | 2+ strong bearish candles |
+| 5 | Support Breakdown | Close below Previous Day Low |
+
+**If 3+ conditions met → CRASH ALERT broadcast immediately.**
+
+Also detects pre-crash patterns:
+- **Squeeze**: Price hugging EMA with shrinking range → explosion imminent
+- **Institutional Dumping**: Large red candles with tiny wicks → smart money selling
+
+### ATR-Based SL/Target Scaling
+
+```
+SL  = Entry ± (ATR14 × 1.0)    → adapts to symbol volatility
+T1  = Entry ± (ATR14 × 1.5)    → minimum 1.5:1 R:R
+T2  = Entry ± (ATR14 × 2.5)    → stretch target for runners
 ```
 
-### Event Broadcasting (SignalR)
+| Symbol | Typical ATR | SL | T1 | T2 |
+|--------|------------|-----|-----|-----|
+| NIFTY | ~35 pts | 35 | 52 | 87 |
+| BANKNIFTY | ~90 pts | 90 | 135 | 225 |
+| SENSEX | ~120 pts | 120 | 180 | 300 |
 
-```csharp
-// Server pushes to all clients subscribed to a symbol group
-await _eventBroadcaster.BroadcastSignalAsync("NIFTY", signalResult);
-await _eventBroadcaster.BroadcastTickAsync("NIFTY", tickData);
-await _eventBroadcaster.BroadcastMarketContextAsync(context);
-```
-
-### Probability Scoring
+### Self-Learning Loop
 
 ```
-Final Score = (BaseWinRate × 30%) + (Recent6M × 25%) + (Recent12M × 25%) + (CurrentMonth × 20%)
-            + Regime Adjustment (+8 if match, -10 if mismatch)
-            + Time Adjustment (+5 if in window, -15 if outside)
+Trade Completed → Log Result (Win/Loss + R:R)
+    → ProbabilityEngine.UpdateSetupAccuracyAsync()
+    → Rolling 6M/12M win rates updated
+    → Next signal for that setup uses UPDATED scores
+    → System gets smarter over time
 ```
 
 ---
+
 
 ## Symbols
 
-| Symbol | Code | Angel One Token | Lot Size |
-|--------|------|-----------------|----------|
-| Nifty 50 | NIFTY | 99926000 | 50 |
-| Bank Nifty | BANKNIFTY | 99926009 | 25 |
-| Sensex | SENSEX | 99926002 | 10 |
+| Symbol | Angel One Token | Exchange | Exchange Type | Description |
+|--------|----------------|----------|---------------|-------------|
+| NIFTY | `99926000` | NSE | 1 | Nifty 50 Index |
+| BANKNIFTY | `99926009` | NSE | 1 | Bank Nifty Index |
+| SENSEX | `99919000` | BSE | 3 | BSE Sensex Index |
+
+### Angel One SmartAPI Integration
+
+| Component | Protocol | URL | Purpose |
+|-----------|----------|-----|---------|
+| Authentication | REST | `https://apiconnect.angelone.in/rest/auth/angelbroking/user/v1/loginByPassword` | Login + TOTP |
+| Historical Data | REST | `https://apiconnect.angelone.in/rest/secure/angelbroking/historical/v1/getCandleData` | Backfill candles |
+| Live Ticks | WebSocket v2 | `wss://smartapisocket.angelone.in/smart-stream` | Binary tick streaming |
+
+### WebSocket v2 Binary Protocol
+
+- **Subscription**: JSON message `{ action: 1, params: { mode: 2, tokenList: [...] } }`
+- **Mode 2 (Quote)**: 61+ bytes per tick — LTP, volume, avg price
+- **Price format**: Int64 in paise (divide by 100 for rupees)
+- **Token format**: `{ exchangeType: 1, tokens: ["99926000"] }`
+- **Auth**: Query params — `clientCode`, `feedToken`, `apiKey`
+
+### Data Storage Requirements
+
+| Data Type | Retention | Source |
+|-----------|-----------|--------|
+| Daily candles | 3 years | Angel One Historical API |
+| 15-min candles | 6 months | Angel One + Live WebSocket |
+| 5-min candles | 1 month | Live WebSocket |
+| Trade journal | Permanent | User input via API |
+| Setup accuracy | Rolling 6M/12M | Calculated from trade journal |
 
 ---
 
-## Trading Rules (Built into the system)
+## Backtesting Module
 
-- Max 4 trades per day
-- Stop after 2 consecutive losses
-- Book 50% at Target 1
-- Trail stop-loss to entry after T1 hit
-- Exit if no movement in 30 minutes
-- Daily loss limit: 100 points
-- Expiry day: close all by 1:30 PM
-- Wednesday = aggressive (best historical day)
+The BacktestEngine simulates the signal engine against historical candle data with realistic constraints:
 
----
+- **Intra-candle SL checking**: Uses candle High/Low, not just Close
+- **SL-first rule**: If both SL and Target touched in same candle → SL wins (worst-case assumption)
+- **Max 4 trades/day** per symbol
+- **30-minute cooldown** between trades (after 10:30 AM)
+- **Stop after 2 consecutive losses**
+- **Max hold**: 4 candles (1 hour) then force-exit at close
 
-## Logging
+### Scalp Pattern Analyzer
 
-Structured logging via Serilog. All logs use named placeholders (never string interpolation):
-
-```csharp
-_logger.LogInformation("Signal generated for {Symbol}: {Setup} ({Score}%)", symbol, setup, score);
-```
-
-Log output:
-- Console (development)
-- File: `logs/tradingcompanion-{date}.txt` (rolling daily)
-
-Log levels configured in `appsettings.json` → `Serilog:MinimumLevel`.
+The `ScalpPatternAnalyzer` identifies **volatility squeeze breakout** patterns:
+- Detects periods of compression (shrinking range, price near EMA)
+- Measures the subsequent breakout move
+- Reports: win rate, best time of day, average move size
+- API: `POST /api/backtest/analyze-scalp`
 
 ---
 
-## License
-
-Private repository. All rights reserved.
+*Built for professional Indian derivatives trading. Not financial advice — always manage your risk.*

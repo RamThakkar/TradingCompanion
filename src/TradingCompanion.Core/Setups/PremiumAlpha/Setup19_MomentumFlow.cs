@@ -62,20 +62,20 @@ public class Setup19_MomentumFlow : SetupBase
     public override List<DayOfWeek> AvoidDays => new(); // Valid any day
 
     public override (TimeSpan Start, TimeSpan End) TimeWindow =>
-        (new TimeSpan(9, 45, 0), new TimeSpan(15, 0, 0));
+        (new TimeSpan(9, 45, 0), new TimeSpan(14, 30, 0)); // Stopped before 2:30 (was 3:00 — too many late false signals)
 
     // Flow doesn't need ADX filter — flow can start from low ADX
     public override bool RequiresADXFilter => false;
     // We check trend alignment manually (must go WITH EMA)
     public override bool RequiresTrendAlignment => false;
 
-    // Mode A thresholds (first candle conviction)
-    private const decimal ModeA_MinBodyVsATR = 0.8m;   // Body must be > 80% of ATR
-    private const decimal ModeA_MinBodyRatio = 0.65m;  // 65% body (small wicks)
+    // Mode A thresholds (first candle conviction) — TIGHTENED after backtest (was firing too often)
+    private const decimal ModeA_MinBodyVsATR = 1.2m;   // Body must be > 120% of ATR (was 80% — too loose)
+    private const decimal ModeA_MinBodyRatio = 0.70m;  // 70% body (was 65%)
 
-    // Mode B thresholds (second candle confirmation)
-    private const decimal ModeB_MinBodyVsATR = 0.5m;   // Candle 1 body > 50% ATR
-    private const decimal ModeB_CombinedMinATR = 1.0m;  // Both candles combined > 1× ATR
+    // Mode B thresholds (second candle confirmation) — TIGHTENED
+    private const decimal ModeB_MinBodyVsATR = 0.7m;   // Candle 1 body > 70% ATR (was 50%)
+    private const decimal ModeB_CombinedMinATR = 1.5m;  // Both candles combined > 1.5× ATR (was 1.0×)
 
     // Squeeze detection (previous candles must be small)
     private const int SqueezeCandles = 3;              // At least 3 small candles before

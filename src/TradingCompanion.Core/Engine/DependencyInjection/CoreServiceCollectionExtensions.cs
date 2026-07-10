@@ -73,7 +73,8 @@ public static class CoreServiceCollectionExtensions
 
         // Premium Alpha
         services.AddScoped<SetupBase, Setup13_OversoldGapRecovery>();
-        services.AddScoped<SetupBase, Setup14_WeeklyPivotTrap>();
+        // Setup14_WeeklyPivotTrap: DISABLED (0% win rate across all symbols in backtest)
+        // services.AddScoped<SetupBase, Setup14_WeeklyPivotTrap>();
         services.AddScoped<SetupBase, Setup15_MonthlyExpiryPin>();
         services.AddScoped<SetupBase, Setup16_ADXBreakout>();
         services.AddScoped<SetupBase, Setup17_ATRSpikeScalp>();
@@ -81,7 +82,8 @@ public static class CoreServiceCollectionExtensions
         services.AddScoped<SetupBase, Setup19_MomentumFlow>();
         services.AddScoped<SetupBase, Setup20_PDHLiquidityGrab>();
         services.AddScoped<SetupBase, Setup21_PDLLiquidityGrab>();
-        services.AddScoped<SetupBase, Setup23_InsideBarExplosion>();
+        // Setup23_InsideBarExplosion: DISABLED (23-25% win rate — had stray return null bug, consistently loses)
+        // services.AddScoped<SetupBase, Setup23_InsideBarExplosion>();
         services.AddScoped<SetupBase, Setup24_EngulfingBreakout>();
         services.AddScoped<SetupBase, Setup27_QuarterlyRebalancing>();
 

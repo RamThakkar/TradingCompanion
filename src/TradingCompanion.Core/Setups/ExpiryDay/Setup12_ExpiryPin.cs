@@ -15,7 +15,7 @@ namespace TradingCompanion.Core.Setups.ExpiryDay;
 /// Improvements:
 /// - PassesPreChecks for time/day/ADX filters
 /// - Keep monthly expiry + pinbar at support logic
-/// - Standard 40pt SL with dynamic targets (min T1:60, T2:70)
+/// - ATR-based dynamic SL/Targets (scales per symbol: NIFTY ~35, BANKNIFTY ~90, SENSEX ~120)
 /// </summary>
 public class Setup12_ExpiryPin : SetupBase
 {

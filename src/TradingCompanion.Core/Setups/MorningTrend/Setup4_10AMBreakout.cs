@@ -14,8 +14,8 @@ namespace TradingCompanion.Core.Setups.MorningTrend;
 /// Improvements:
 /// - PassesPreChecks for time/day/ADX filters
 /// - IsTrendAligned check using 20 EMA
-/// - Range (10AM high - 10AM low) must be > 25pts
-/// - Standard 40pt SL with dynamic targets (min T1:60, T2:70)
+/// - Range (10AM high - 10AM low) must be > 25% ATR
+/// - ATR-based dynamic SL/Targets (scales per symbol: NIFTY ~35, BANKNIFTY ~90, SENSEX ~120)
 /// </summary>
 public class Setup4_10AMBreakout : SetupBase
 {
@@ -60,8 +60,11 @@ public class Setup4_10AMBreakout : SetupBase
         var rangeLow = rangeCandles.Min(c => c.Low);
         var range = rangeHigh - rangeLow;
 
-        // Range must be > 25pts (meaningful consolidation)
-        if (range < 25) return Task.FromResult<SignalEvaluation?>(null);
+        // Range must be meaningful for this symbol (> 25% ATR)
+        var atr = _indicatorService.CalculateATR(candles, 14);
+        var minRange = atr * 0.25m;
+        if (minRange < 10) minRange = 10;
+        if (range < minRange) return Task.FromResult<SignalEvaluation?>(null);
 
         var currentCandle = candles.Last();
         var prevCandle = candles.ElementAtOrDefault(candles.Count - 2);

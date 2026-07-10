@@ -14,7 +14,7 @@ namespace TradingCompanion.Core.Setups.PremiumAlpha;
 /// Improvements:
 /// - PassesPreChecks BUT RequiresADXFilter = false (this works in oversold/choppy conditions)
 /// - Keep existing logic (already strict — gap > 0.8%, first candle GREEN, recovers > 50%)
-/// - Standard 40pt SL with dynamic targets (min T1:60, T2:70)
+/// - ATR-based dynamic SL/Targets (scales per symbol: NIFTY ~35, BANKNIFTY ~90, SENSEX ~120)
 /// </summary>
 public class Setup13_OversoldGapRecovery : SetupBase
 {

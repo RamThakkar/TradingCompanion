@@ -1,6 +1,6 @@
 # TradingCompanion
 
-Professional trading signal generation platform for Indian index derivatives (Nifty 50, Bank Nifty, Sensex). Evaluates **18 active trading setups** across multiple timeframes using a 3-layer confirmation system (Daily Bias → 1-Hour Structure → Entry Timeframe), dynamic support/resistance with touch-count strength scoring, Fibonacci retracement confluence, and ATR-based position sizing. Signals are graded A+ through D — only Grade B+ or above is broadcast to the dashboard. The system runs a self-learning loop where trade outcomes update setup accuracy scores, continuously improving probability estimates.
+Professional trading signal generation platform for Indian index derivatives (Nifty 50, Bank Nifty, Sensex). Evaluates **23 active trading setups** across multiple timeframes using a 3-layer confirmation system (Daily Bias → 1-Hour Structure → Entry Timeframe), dynamic support/resistance with touch-count strength scoring, Fibonacci retracement confluence, and ATR-based position sizing. Signals are graded A+ through D — only Grade B+ or above is broadcast to the dashboard. The system runs a self-learning loop where trade outcomes update setup accuracy scores, continuously improving probability estimates.
 
 ---
 
@@ -43,7 +43,7 @@ Clean Architecture with 6 layers + reusable BuildingBlocks:
 │  AutoMapper Profiles │ DTOs │ FluentValidation                              │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │  CORE (Business Logic — Heart of the System)                                │
-│  SignalEngine │ 18 Setups │ ProbabilityEngine │ SignalQualityGrader          │
+│  SignalEngine │ 23 Setups │ ProbabilityEngine │ SignalQualityGrader          │
 │  MultiTimeframeAnalyzer │ SupportResistanceEngine │ CrashDetectionEngine    │
 │  RegimeCalculator │ TechnicalIndicatorService │ BacktestEngine              │
 │  ScalpPatternAnalyzer │ ThreeTierConfirmationEngine                         │
@@ -72,7 +72,7 @@ Angel One WebSocket v2 (binary ticks, paise → rupees)
     │       Load 50 candles + DailyData + MarketContext
     │       → Multi-Timeframe Analysis (Daily + 1H)
     │       → Support/Resistance levels
-    │       → SignalEngine (18 setups evaluated)
+    │       → SignalEngine (23 setups evaluated)
     │       → SignalQualityGrader (A+/A/B/C/D)
     │       → Only Grade B+ broadcast via SignalR
     │
@@ -134,7 +134,7 @@ TradingCompanion/
 │   │
 │   ├── TradingCompanion.Core/                # Business Logic (HEART of system)
 │   │   ├── Engine/
-│   │   │   ├── SignalEngine.cs               # Orchestrates all 18 setups
+│   │   │   ├── SignalEngine.cs               # Orchestrates all 23 setups
 │   │   │   ├── ProbabilityEngine.cs          # Weighted scoring (30/25/25/20)
 │   │   │   ├── CrashDetectionEngine.cs      # 5-condition crash detector
 │   │   │   ├── RegimeCalculator.cs           # Market personality (6 regimes)
@@ -437,7 +437,7 @@ The 6-step flow that runs on every qualifying candle close:
 └──────────────────────────────────┬──────────────────────────────────┘
                                    ▼
 ┌─────────────────────────────────────────────────────────────────────┐
-│  STEP 3: SETUP EVALUATION (18 setups, priority-ordered)             │
+│  STEP 3: SETUP EVALUATION (23 setups, priority-ordered)             │
 │                                                                     │
 │  Pre-checks: Time window ✓ Day match ✓ ADX > 18 ✓ Regime ✓         │
 │  Each triggered setup produces: Entry, SL, T1, T2, Confidence       │
@@ -480,7 +480,7 @@ The 6-step flow that runs on every qualifying candle close:
 
 ## Trading Setups
 
-18 active setups evaluated in real-time, organized by trading session:
+23 active setups evaluated in real-time, organized by trading session:
 
 ### Morning Scalps (9:15 - 10:30 AM, 5-min candles)
 
@@ -537,7 +537,29 @@ The system adapts to your actual trading workflow — faster timeframes in the v
 | Session | Time | Candle TF | Trigger | Active Setups |
 |---------|------|-----------|---------|---------------|
 | Morning Opening | 9:15 - 10:30 AM | 5-min | Every 5-min close | 1, 2, 3, 6, 20, 21 |
-| Main Session | 10:30 AM - 3:15 PM | 15-min | Every 15-min close | 4, 5, 7, 8, 9, 10, 23, 11, 12 |
+| Main Session | 10:30 AM - 3:15 PM | 15-min | Every 15-min close | 4, 5, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 23, 24, 27 |
+
+### Additional Setups (Since v2)
+
+| # | Name | Type | Win Rate |
+|---|------|------|----------|
+| 16 | ADX Breakout | New trend detection (ADX crosses 25 from below) | ~65% |
+| 17 | ATR Spike Scalp | Volatility squeeze → explosion | ~62% |
+| 18 | RSI Divergence | Price vs momentum divergence (reversal) | ~68% |
+| 19 | Momentum Flow | Early flow detection (Mode A: 1st candle, Mode B: 2nd candle) | ~64% |
+| 24 | Engulfing Breakout | Classic bullish/bearish engulfing pattern | ~65% |
+| 27 | Quarterly Rebalancing | First week of quarter institutional moves | ~70% |
+
+### Risk Management Engine
+
+| Component | Function |
+|-----------|----------|
+| **PositionSizingService** | Calculates lots from capital (₹5L) + risk% (1%) + SL distance. Reduces to 0.5% after 2 losses. |
+| **DailyPnLTracker** | Tracks running P&L. Stops trading at -₹5000 or -200pts or 4 trades. |
+| **TrailingStopManager** | Breakeven at +0.5×ATR, trail at +0.8×ATR (distance 0.5×ATR). |
+| **PreMoveAlertEngine** | Detects compression/squeeze (5 signals) → flashes warning on dashboard before move. |
+| **PreMoveAlertTracker** | Records predictions in DB, verifies after 60 min. Tracks per-signal accuracy over time. |
+| **CrashDetectionEngine v2** | ATR-scaled, 30-min cooldown, VIX weighting, melt-up detection. |
 
 ### 3-Layer Confirmation
 

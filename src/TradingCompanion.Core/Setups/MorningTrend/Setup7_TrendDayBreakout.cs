@@ -16,7 +16,7 @@ namespace TradingCompanion.Core.Setups.MorningTrend;
 /// - IsTrendAligned check using 20 EMA
 /// - ADX > 25 required (trend day needs strong ADX)
 /// - Fixed: uses context.CurrentTime instead of DateTime.Now
-/// - Standard 40pt SL with dynamic targets (min T1:60, T2:70)
+/// - ATR-based dynamic SL/Targets (scales per symbol: NIFTY ~35, BANKNIFTY ~90, SENSEX ~120)
 /// </summary>
 public class Setup7_TrendDayBreakout : SetupBase
 {

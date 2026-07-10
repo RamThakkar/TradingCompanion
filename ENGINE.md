@@ -9,7 +9,7 @@ How the signal generation engine works, what criteria it evaluates, when it runs
 Every **15 minutes** during market hours, when a candle closes:
 
 1. Engine loads last 50 candles + today's technical data
-2. Runs **15 setups** in parallel — each checks its own conditions
+2. Runs **23 setups** in parallel — each checks its own conditions
 3. Setups that trigger get scored by the **ProbabilityEngine** (0-100%)
 4. Results are **ranked** — best score wins
 5. Best signal is **broadcast** to your dashboard in real-time
@@ -53,7 +53,7 @@ The engine ONLY runs when real price data confirms a candle has closed. No guess
                                 │
                                 ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│  STEP 2: SETUP EVALUATION (15 setups, priority-ordered)          │
+│  STEP 2: SETUP EVALUATION (23 setups, priority-ordered)          │
 │  ─────────────────────────────────────────────────────           │
 │  Each setup checks:                                              │
 │    ✓ Is it the right TIME? (9:30 setup won't fire at 2 PM)      │
@@ -115,7 +115,7 @@ The conductor. It doesn't know HOW to trade — it coordinates:
 - Passes results to ProbabilityEngine for scoring
 - Ranks and broadcasts
 
-### SetupBase (Template for all 15 setups)
+### SetupBase (Template for all 23 setups)
 
 Every setup inherits from this. It provides:
 
@@ -210,7 +210,7 @@ Tier 3: Final check — ADX > 25? RSI confirms direction? EMA alignment?
 
 ---
 
-## The 15 Setups Explained
+## The 23 Setups Explained
 
 ### Morning Scalps (9:15 - 9:45 AM)
 
@@ -390,7 +390,7 @@ Monthly data (last 20 trading days) →
 
 ## Why These Specific Setups?
 
-All 15 setups were selected based on:
+All 23 setups were selected based on:
 
 1. **3 years of backtesting** on Nifty 50, Bank Nifty, Sensex
 2. **Minimum 60% win rate** over the testing period

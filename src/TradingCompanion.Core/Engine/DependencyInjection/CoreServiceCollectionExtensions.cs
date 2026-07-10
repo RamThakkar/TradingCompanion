@@ -70,13 +70,20 @@ public static class CoreServiceCollectionExtensions
         services.AddScoped<SetupBase, Setup13_OversoldGapRecovery>();
         services.AddScoped<SetupBase, Setup14_WeeklyPivotTrap>();
         services.AddScoped<SetupBase, Setup15_MonthlyExpiryPin>();
+        services.AddScoped<SetupBase, Setup16_ADXBreakout>();
         services.AddScoped<SetupBase, Setup17_ATRSpikeScalp>();
+        services.AddScoped<SetupBase, Setup18_RSIDivergence>();
         services.AddScoped<SetupBase, Setup20_PDHLiquidityGrab>();
         services.AddScoped<SetupBase, Setup21_PDLLiquidityGrab>();
         services.AddScoped<SetupBase, Setup23_InsideBarExplosion>();
+        services.AddScoped<SetupBase, Setup24_EngulfingBreakout>();
 
         // Trailing Stop Manager
         services.AddScoped<Engine.TrailingStopManager>();
+
+        // Position Sizing & P&L Tracking
+        services.AddSingleton<IPositionSizingService, PositionSizingService>();
+        services.AddSingleton<IDailyPnLTracker, DailyPnLTracker>();
 
         return services;
     }

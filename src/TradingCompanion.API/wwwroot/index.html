@@ -101,6 +101,18 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--t1);min-hei
 .fib-bar{flex:1;height:3px;background:var(--bg);border-radius:2px;position:relative}
 .fib-mark{position:absolute;width:2px;height:10px;top:-3px;background:var(--gold);border-radius:1px}
 
+/* Daily P&L Widget */
+.pnl-grid{text-align:center}
+.pnl-main{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;margin-bottom:2px}
+.pnl-main.profit{color:var(--green)}.pnl-main.loss{color:var(--red)}.pnl-main.flat{color:var(--t2)}
+.pnl-amount{font-size:12px;color:var(--t2);margin-bottom:10px}
+.pnl-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+.pnl-stat{text-align:center;padding:6px 4px;background:var(--bg2);border-radius:var(--rs)}
+.pnl-stat-val{display:block;font-size:14px;font-weight:700;color:var(--t1)}
+.pnl-stat-val.pnl-win{color:var(--green)}.pnl-stat-val.pnl-loss{color:var(--red)}
+.pnl-stat-lbl{font-size:8px;color:var(--t3);text-transform:uppercase;letter-spacing:.5px}
+.pnl-risk{font-size:9px;color:var(--t3);padding-top:6px;border-top:1px solid var(--brd)}
+
 /* Price Display */
 .price-row{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}
 .price-val{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}
@@ -175,6 +187,22 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--t1);min-hei
 
     <!-- Side Column -->
     <div class="side-col">
+      <!-- Daily P&L -->
+      <div class="card" id="pnlCard">
+        <div class="card-h"><span class="card-t">Today's P&L</span><span class="badge badge-green" id="pnlStatus">Active</span></div>
+        <div class="pnl-grid">
+          <div class="pnl-main" id="pnlMain">+0 pts</div>
+          <div class="pnl-amount" id="pnlAmount">₹0</div>
+          <div class="pnl-stats">
+            <div class="pnl-stat"><span class="pnl-stat-val pnl-win" id="pnlWins">0</span><span class="pnl-stat-lbl">Wins</span></div>
+            <div class="pnl-stat"><span class="pnl-stat-val pnl-loss" id="pnlLosses">0</span><span class="pnl-stat-lbl">Losses</span></div>
+            <div class="pnl-stat"><span class="pnl-stat-val" id="pnlRemaining">4</span><span class="pnl-stat-lbl">Left</span></div>
+            <div class="pnl-stat"><span class="pnl-stat-val" id="pnlWinRate">0%</span><span class="pnl-stat-lbl">Win Rate</span></div>
+          </div>
+          <div class="pnl-risk" id="pnlRisk">Risk: 1% per trade | Capital: ₹5,00,000</div>
+        </div>
+      </div>
+
       <!-- MTF Alignment -->
       <div class="card">
         <div class="card-h"><span class="card-t">MTF Alignment</span><span class="badge badge-gold" id="mtfStatus">--</span></div>
@@ -214,6 +242,7 @@ const state = {
   mtf: { NIFTY: {}, BANKNIFTY: {}, SENSEX: {} },
   sr: { NIFTY: [], BANKNIFTY: [], SENSEX: [] },
   fib: { NIFTY: [], BANKNIFTY: [], SENSEX: [] },
+  pnl: { netPoints: 0, netAmount: 0, wins: 0, losses: 0, remaining: 4, winRate: 0, canTrade: true },
   tradeCount: 0,
   connected: false
 };
@@ -419,6 +448,45 @@ connection.on('ReceiveMarketContext', (ctx) => {
 connection.onreconnecting(() => { setConnState(false, 'Reconnecting...'); });
 connection.onreconnected(() => { setConnState(true, 'Connected'); });
 connection.onclose(() => { setConnState(false, 'Disconnected'); });
+
+connection.on('ReceivePnLUpdate', (pnl) => {
+  if (!pnl) return;
+  state.pnl = {
+    netPoints: pnl.netPnLPoints || 0,
+    netAmount: pnl.netPnLAmount || 0,
+    wins: pnl.winningTrades || 0,
+    losses: pnl.losingTrades || 0,
+    remaining: pnl.remainingTrades ?? 4,
+    winRate: pnl.winRate || 0,
+    canTrade: pnl.canTrade !== false
+  };
+  state.tradeCount = (pnl.winningTrades || 0) + (pnl.losingTrades || 0) + (pnl.breakevenTrades || 0);
+  document.getElementById('tradeCount').textContent = state.tradeCount;
+  renderPnL();
+});
+
+function renderPnL() {
+  const p = state.pnl;
+  const mainEl = document.getElementById('pnlMain');
+  const amtEl = document.getElementById('pnlAmount');
+  const statusEl = document.getElementById('pnlStatus');
+
+  mainEl.textContent = (p.netPoints >= 0 ? '+' : '') + p.netPoints.toFixed(0) + ' pts';
+  mainEl.className = 'pnl-main ' + (p.netPoints > 0 ? 'profit' : p.netPoints < 0 ? 'loss' : 'flat');
+
+  amtEl.textContent = (p.netAmount >= 0 ? '+' : '') + '₹' + Math.abs(p.netAmount).toLocaleString('en-IN', {maximumFractionDigits:0});
+  if (p.netAmount < 0) amtEl.textContent = '-₹' + Math.abs(p.netAmount).toLocaleString('en-IN', {maximumFractionDigits:0});
+
+  document.getElementById('pnlWins').textContent = p.wins;
+  document.getElementById('pnlLosses').textContent = p.losses;
+  document.getElementById('pnlRemaining').textContent = p.remaining;
+  document.getElementById('pnlWinRate').textContent = p.winRate.toFixed(0) + '%';
+
+  if (!p.canTrade) { statusEl.textContent = 'STOPPED'; statusEl.className = 'badge badge-red'; }
+  else if (p.netPoints > 0) { statusEl.textContent = 'PROFIT'; statusEl.className = 'badge badge-green'; }
+  else if (p.netPoints < 0) { statusEl.textContent = 'LOSS'; statusEl.className = 'badge badge-red'; }
+  else { statusEl.textContent = 'Active'; statusEl.className = 'badge badge-blue'; }
+}
 
 function setConnState(on, text) {
   state.connected = on;

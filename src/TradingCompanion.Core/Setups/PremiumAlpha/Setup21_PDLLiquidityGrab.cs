@@ -65,6 +65,13 @@ public class Setup21_PDLLiquidityGrab : SetupBase
         // CONDITION 2: Current candle must CLOSE BACK ABOVE PDL (the "trap")
         if (currentCandle.Close <= dailyData.PDL) return Task.FromResult<SignalEvaluation?>(null);
 
+        // CONDITION 2B (BACKTEST FIX): Close must be MEANINGFULLY above PDL
+        // Not just 1pt above — must recover at least 50% of the grab distance
+        var grabDistance = dailyData.PDL - Math.Min(currentCandle.Low, prevCandle.Low);
+        var recoveryAbovePDL = currentCandle.Close - dailyData.PDL;
+        if (grabDistance > 0 && recoveryAbovePDL < grabDistance * 0.5m)
+            return Task.FromResult<SignalEvaluation?>(null);
+
         // CONDITION 3: Must be a bullish candle (reversal confirmation)
         if (!currentCandle.IsBullish) return Task.FromResult<SignalEvaluation?>(null);
 

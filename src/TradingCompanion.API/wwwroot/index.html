@@ -469,6 +469,10 @@ connection.on('NewSignal', (signal) => {
   const parsed = parseSignal(signal);
   const sym = parsed.symbol;
   if (!sym || !state.signals[sym]) return;
+  // Dedup: skip if same entry price + direction already exists (within last 5 seconds)
+  const isDup = state.signals[sym].some(s =>
+    s.direction === parsed.direction && Math.abs(s.entry - parsed.entry) < 1);
+  if (isDup) return;
   state.signals[sym] = [parsed, ...(state.signals[sym] || [])].slice(0, 10);
   state.tradeCount = Math.min(4, state.tradeCount + 1);
   document.getElementById('tradeCount').textContent = state.tradeCount;

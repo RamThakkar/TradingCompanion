@@ -93,6 +93,36 @@ public class BacktestController : BaseApiController
 
         return Ok(results);
     }
+    /// <summary>
+    /// Analyze historical data for Volatility Squeeze Breakout (scalp) patterns.
+    /// Finds instances where market consolidated then exploded.
+    /// Returns: win rate, best time of day, avg move size.
+    /// 
+    /// POST /api/backtest/analyze-scalp
+    /// Body: { "symbol": "NIFTY", "daysBack": 365 }
+    /// </summary>
+    [HttpPost("analyze-scalp")]
+    public async Task<IActionResult> AnalyzeScalpPattern([FromBody] RunBacktestRequest? request = null)
+    {
+        var symbol = request?.Symbol?.ToUpper() ?? "NIFTY";
+        var daysBack = request?.DaysBack > 0 ? request.DaysBack : 365;
+
+        var endDate = DateTime.Now;
+        var startDate = endDate.AddDays(-daysBack);
+
+        var candles = await _unitOfWork.CandleRepository.GetCandlesAsync(
+            symbol, TimeFrame.FifteenMinute, startDate, endDate);
+
+        if (candles.Count < 100)
+            return Ok(new { Error = $"Not enough data. Found: {candles.Count} candles" });
+
+        var analyzer = new Backtesting.ScalpPatternAnalyzer(
+            HttpContext.RequestServices.GetRequiredService<Domain.Interfaces.Services.ITechnicalIndicatorService>());
+
+        var result = analyzer.AnalyzeSqueezeBreakouts(symbol, candles);
+
+        return Ok(result);
+    }
 }
 
 /// <summary>

@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using TradingCompanion.Core.Backtesting;
 using TradingCompanion.Core.Engine;
+using TradingCompanion.Core.Engine.MarketStructure;
 using TradingCompanion.Core.Setups;
 using TradingCompanion.Core.Setups.MorningScalps;
 using TradingCompanion.Core.Setups.MorningTrend;
@@ -38,9 +39,9 @@ public static class CoreServiceCollectionExtensions
         services.AddScoped<Backtesting.BacktestEngine>();
 
         // Register Market Structure services
-        services.AddScoped<MarketStructure.SupportResistanceEngine>();
-        services.AddScoped<MarketStructure.MultiTimeframeAnalyzer>();
-        services.AddScoped<MarketStructure.SignalQualityGrader>();
+        services.AddScoped<SupportResistanceEngine>();
+        services.AddScoped<MultiTimeframeAnalyzer>();
+        services.AddScoped<SignalQualityGrader>();
 
         // Register Pre-Move Alert Engine
         services.AddScoped<PreMoveAlertEngine>();

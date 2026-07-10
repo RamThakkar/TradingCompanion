@@ -49,6 +49,11 @@ public class Setup20_PDHLiquidityGrab : SetupBase
         DailyData dailyData,
         MarketContext context)
     {
+        // BACKTEST INSIGHT: 0% win rate on NIFTY but 71% on BANKNIFTY/SENSEX
+        // NIFTY's PDH breaks are genuine breakouts, not liquidity grabs
+        if (symbolCode.Equals("NIFTY", StringComparison.OrdinalIgnoreCase))
+            return Task.FromResult<SignalEvaluation?>(null);
+
         if (!PassesPreChecks(context, candles)) return Task.FromResult<SignalEvaluation?>(null);
 
         if (candles.Count < 3) return Task.FromResult<SignalEvaluation?>(null);

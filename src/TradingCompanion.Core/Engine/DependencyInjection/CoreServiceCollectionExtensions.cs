@@ -44,6 +44,7 @@ public static class CoreServiceCollectionExtensions
 
         // Register Pre-Move Alert Engine
         services.AddScoped<PreMoveAlertEngine>();
+        services.AddScoped<PreMoveAlertTracker>();
 
         // Register Performance Service
         services.AddScoped<IPerformanceService, PerformanceService>();

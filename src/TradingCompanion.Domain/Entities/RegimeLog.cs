@@ -20,5 +20,5 @@ public class RegimeLog : BaseEntity
     public decimal? EMAPercentage { get; set; }
     public decimal? VIXAverage { get; set; }
 
-    public bool IsActive { get; set; } = true;
+    public new bool IsActive { get; set; } = true;
 }

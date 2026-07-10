@@ -8,11 +8,8 @@ namespace TradingCompanion.Infrastructure.Data.Repositories;
 
 public class CandleRepository : GenericRepository<Candle>, ICandleRepository
 {
-    private readonly ApplicationDbContext _context;
-
     public CandleRepository(ApplicationDbContext context) : base(context)
     {
-        _context = context;
     }
 
     public async Task<IReadOnlyList<Candle>> GetCandlesAsync(

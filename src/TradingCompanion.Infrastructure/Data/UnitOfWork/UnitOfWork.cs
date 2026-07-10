@@ -71,6 +71,10 @@ public sealed class UnitOfWork : IUnitOfWork
     public ISymbolRepository SymbolRepository =>
         _symbolRepository ??= new SymbolRepository(_context);
 
+    private IPreMoveAlertRepository? _preMoveAlertRepository;
+    public IPreMoveAlertRepository PreMoveAlertRepository =>
+        _preMoveAlertRepository ??= new PreMoveAlertRepository(_context);
+
     // ===== PERSISTENCE =====
 
     public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)

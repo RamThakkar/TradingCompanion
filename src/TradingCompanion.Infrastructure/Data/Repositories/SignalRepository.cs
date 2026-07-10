@@ -8,11 +8,8 @@ namespace TradingCompanion.Infrastructure.Data.Repositories;
 
 public class SignalRepository : GenericRepository<Signal>, ISignalRepository
 {
-    private readonly ApplicationDbContext _context;
-
     public SignalRepository(ApplicationDbContext context) : base(context)
     {
-        _context = context;
     }
 
     public async Task<IReadOnlyList<Signal>> GetSignalsForSymbolAsync(
@@ -108,5 +105,14 @@ public class SignalRepository : GenericRepository<Signal>, ISignalRepository
             signal.ConfirmedAt = DateTime.UtcNow;
             Update(signal);
         }
+    }
+
+    public async Task<IReadOnlyList<Signal>> GetSignalsWithResultsAsync(DateTime startDate, DateTime endDate)
+    {
+        return await _context.Signals
+            .Include(s => s.Symbol)
+            .Where(s => s.GeneratedAt >= startDate && s.GeneratedAt <= endDate)
+            .OrderByDescending(s => s.GeneratedAt)
+            .ToListAsync();
     }
 }

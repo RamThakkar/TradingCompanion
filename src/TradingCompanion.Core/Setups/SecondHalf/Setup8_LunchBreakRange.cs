@@ -72,8 +72,6 @@ public class Setup8_LunchBreakRange : SetupBase
         // Price must close CLEARLY above range (not just touching)
         if (currentCandle.Close > rangeHigh + (range * 0.1m) && IsStrongCandle(currentCandle))
         {
-                return Task.FromResult<SignalEvaluation?>(null);
-
             var entry = Math.Round(currentCandle.Close, 2);
             var (sl, t1, t2) = CalculateATRLevels(entry, SignalType.BuyCall, candles);
 
@@ -87,8 +85,6 @@ public class Setup8_LunchBreakRange : SetupBase
         // ===== BEARISH BREAKOUT =====
         if (currentCandle.Close < rangeLow - (range * 0.1m) && IsStrongCandle(currentCandle))
         {
-                return Task.FromResult<SignalEvaluation?>(null);
-
             var entry = Math.Round(currentCandle.Close, 2);
             var (sl, t1, t2) = CalculateATRLevels(entry, SignalType.BuyPut, candles);
 

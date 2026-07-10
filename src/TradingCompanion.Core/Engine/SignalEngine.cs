@@ -29,6 +29,8 @@ public class SignalEngine : ISignalEngine
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<SignalEngine> _logger;
     private readonly IEventBroadcaster _eventBroadcaster;
+    private readonly IDailyPnLTracker _pnlTracker;
+    private readonly IPositionSizingService _positionSizing;
 
     public SignalEngine(
         IEnumerable<SetupBase> setups,
@@ -37,7 +39,9 @@ public class SignalEngine : ISignalEngine
         IRedisCacheService cacheService,
         IUnitOfWork unitOfWork,
         ILogger<SignalEngine> logger,
-        IEventBroadcaster eventBroadcaster)
+        IEventBroadcaster eventBroadcaster,
+        IDailyPnLTracker pnlTracker,
+        IPositionSizingService positionSizing)
     {
         _setups = setups.OrderBy(s => s.Priority);
         _probabilityEngine = probabilityEngine;
@@ -46,6 +50,8 @@ public class SignalEngine : ISignalEngine
         _unitOfWork = unitOfWork;
         _logger = logger;
         _eventBroadcaster = eventBroadcaster;
+        _pnlTracker = pnlTracker;
+        _positionSizing = positionSizing;
     }
 
     public async Task<SignalEngineResult> GenerateSignalsAsync(
@@ -62,6 +68,14 @@ public class SignalEngine : ISignalEngine
             GeneratedAt = DateTime.UtcNow,
             AllSignals = new List<SignalEvaluation>()
         };
+
+        // ===== PRE-CHECK: Can we still trade today? =====
+        var tradingStatus = _pnlTracker.GetTradingStatus();
+        if (!tradingStatus.CanTrade)
+        {
+            _logger.LogWarning("Trading STOPPED for today: {Reason}", tradingStatus.Reason);
+            return result;
+        }
 
         // ===== STEP 1: Run Crash Detection =====
         var crashAlert = await _crashDetectionEngine.DetectCrashAsync(symbolCode, candles, dailyData, context);
@@ -145,9 +159,19 @@ public class SignalEngine : ISignalEngine
                 await SaveSignalToDatabaseAsync(symbolCode, result.BestSignal);
             }
 
-            // ===== STEP 6: Broadcast best signal via SignalR =====
+            // ===== STEP 6: Broadcast best signal via SignalR (with position sizing) =====
             if (result.BestSignal != null && result.BestSignal.IsRecommended)
             {
+                // Calculate position size
+                var consecutiveLosses = _pnlTracker.GetConsecutiveLosses();
+                var dailyPnl = _pnlTracker.GetNetPnLPoints();
+                var posSize = _positionSizing.Calculate(
+                    symbolCode,
+                    result.BestSignal.EntryPrice,
+                    result.BestSignal.StopLoss,
+                    consecutiveLosses,
+                    dailyPnl);
+
                 var signalResult = new SignalResult
                 {
                     Symbol = symbolCode,
@@ -169,6 +193,30 @@ public class SignalEngine : ISignalEngine
                 };
 
                 await _eventBroadcaster.BroadcastSignalAsync(symbolCode, signalResult);
+
+                // Broadcast position sizing info alongside signal
+                await _eventBroadcaster.BroadcastTradeUpdateAsync(new
+                {
+                    Symbol = symbolCode,
+                    posSize.Lots,
+                    posSize.Quantity,
+                    posSize.LotSize,
+                    posSize.SLPoints,
+                    posSize.RiskAmount,
+                    posSize.ActualRiskAmount,
+                    posSize.ActualRiskPercent,
+                    posSize.Reason,
+                    Capital = _positionSizing.GetCapital(),
+                    RiskPercent = _positionSizing.GetRiskPercent()
+                });
+
+                // Broadcast current P&L status
+                var pnlSummary = _pnlTracker.GetDailySummary();
+                await _eventBroadcaster.BroadcastPnLUpdateAsync(pnlSummary);
+
+                _logger.LogInformation(
+                    "Signal broadcasted: {Symbol} {Setup} | {Lots} lots ({Qty} qty) | Risk: ₹{Risk:F0}",
+                    symbolCode, result.BestSignal.Setup, posSize.Lots, posSize.Quantity, posSize.ActualRiskAmount);
             }
 
             _logger.LogInformation(
@@ -226,6 +274,70 @@ public class SignalEngine : ISignalEngine
         {
             _logger.LogError(ex, "Failed to save signal to DB for {Symbol}", symbolCode);
             // Don't throw — signal was already broadcast, DB save failure is non-critical
+        }
+    }
+
+    /// <summary>
+    /// Record a completed trade result into the P&L tracker and broadcast update.
+    /// Call this when a trade exits (SL hit, target hit, or manual close).
+    /// 
+    /// This is the BRIDGE between signal generation and P&L tracking.
+    /// Without calling this, the P&L widget stays at zero.
+    /// </summary>
+    public async Task RecordTradeResultAsync(
+        string symbolCode,
+        SetupType setup,
+        SignalType signalType,
+        decimal entryPrice,
+        decimal exitPrice,
+        int lots,
+        string exitReason)
+    {
+        try
+        {
+            var lotSize = symbolCode.ToUpper() switch
+            {
+                "NIFTY" => 25,
+                "BANKNIFTY" => 15,
+                "SENSEX" => 10,
+                _ => 25
+            };
+
+            var qty = lots * lotSize;
+            var pnlPoints = signalType == SignalType.BuyCall
+                ? exitPrice - entryPrice
+                : entryPrice - exitPrice;
+            var pnlAmount = pnlPoints * qty;
+
+            // Record in tracker
+            _pnlTracker.RecordTrade(new TradeRecord
+            {
+                Symbol = symbolCode,
+                Setup = setup,
+                SignalType = signalType,
+                EntryPrice = entryPrice,
+                ExitPrice = exitPrice,
+                PnLPoints = pnlPoints,
+                PnLAmount = pnlAmount,
+                Quantity = qty,
+                Lots = lots,
+                EntryTime = DateTime.UtcNow.AddMinutes(-15), // Approximate
+                ExitTime = DateTime.UtcNow,
+                ExitReason = exitReason
+            });
+
+            // Broadcast updated P&L to dashboard
+            var pnlSummary = _pnlTracker.GetDailySummary();
+            await _eventBroadcaster.BroadcastPnLUpdateAsync(pnlSummary);
+
+            _logger.LogInformation(
+                "Trade recorded: {Symbol} {Setup} | {PnL:+0;-0} pts (₹{Amount:+0;-0}) | Daily: {DailyPnL:+0;-0} pts | {Wins}W {Losses}L",
+                symbolCode, setup, pnlPoints, pnlAmount,
+                pnlSummary.NetPnLPoints, pnlSummary.WinningTrades, pnlSummary.LosingTrades);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error recording trade result for {Symbol}", symbolCode);
         }
     }
 

@@ -27,6 +27,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<PerformanceDaily> PerformanceDaily { get; set; } = null!;
     public DbSet<BackfillProgress> BackfillProgress { get; set; } = null!;
     public DbSet<AuditLog> AuditLogs { get; set; } = null!;
+    public DbSet<PreMoveAlertRecord> PreMoveAlertRecords { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

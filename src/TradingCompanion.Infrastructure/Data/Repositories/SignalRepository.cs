@@ -109,4 +109,13 @@ public class SignalRepository : GenericRepository<Signal>, ISignalRepository
             Update(signal);
         }
     }
+
+    public async Task<IReadOnlyList<Signal>> GetSignalsWithResultsAsync(DateTime startDate, DateTime endDate)
+    {
+        return await _context.Signals
+            .Include(s => s.Symbol)
+            .Where(s => s.GeneratedAt >= startDate && s.GeneratedAt <= endDate)
+            .OrderByDescending(s => s.GeneratedAt)
+            .ToListAsync();
+    }
 }

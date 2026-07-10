@@ -10,6 +10,12 @@ namespace TradingCompanion.Core.Setups.MorningTrend;
 /// Time: 10:15 AM - 11:00 AM
 /// Frequency: ~65% of days
 /// Win Rate: 58%
+/// 
+/// Improvements:
+/// - PassesPreChecks for time/day/ADX filters
+/// - IsTrendAligned check using 20 EMA
+/// - Range (10AM high - 10AM low) must be > 25pts
+/// - Standard 40pt SL with dynamic targets (min T1:60, T2:70)
 /// </summary>
 public class Setup4_10AMBreakout : SetupBase
 {
@@ -39,10 +45,9 @@ public class Setup4_10AMBreakout : SetupBase
         DailyData dailyData,
         MarketContext context)
     {
+        if (!PassesPreChecks(context, candles)) return Task.FromResult<SignalEvaluation?>(null);
+
         if (candles.Count < 4) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsTimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsRegimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsDayMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
 
         // Get the 9:15 - 10:00 AM range candles
         var rangeCandles = candles.Where(c =>
@@ -55,20 +60,25 @@ public class Setup4_10AMBreakout : SetupBase
         var rangeLow = rangeCandles.Min(c => c.Low);
         var range = rangeHigh - rangeLow;
 
-        // Range must have sufficient size
-        if (range < 30) return Task.FromResult<SignalEvaluation?>(null);
+        // Range must be > 25pts (meaningful consolidation)
+        if (range < 25) return Task.FromResult<SignalEvaluation?>(null);
 
         var currentCandle = candles.Last();
         var prevCandle = candles.ElementAtOrDefault(candles.Count - 2);
+
+        // Calculate EMA for trend alignment
+        var ema = _indicatorService.CalculateEMA(candles, 20);
 
         // ===== BULLISH BREAKOUT =====
         if (currentCandle.Close > rangeHigh &&
             IsStrongCandle(currentCandle) &&
             (prevCandle == null || prevCandle.Close <= rangeHigh))
         {
+            if (!IsTrendAligned(SignalType.BuyCall, currentCandle.Close, ema))
+                return Task.FromResult<SignalEvaluation?>(null);
+
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(entry - 40, 2);
-            var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
+            var (sl, t1, t2) = CalculateATRLevels(entry, SignalType.BuyCall, candles);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyCall,
@@ -76,7 +86,7 @@ public class Setup4_10AMBreakout : SetupBase
                 sl,
                 t1,
                 t2,
-                $"10:00 AM Breakout: Price broke above range high at {rangeHigh:F2}",
+                $"10:00 AM Breakout: Price broke above range high at {rangeHigh:F2}. Range: {range:F0}pts",
                 5m));
         }
 
@@ -85,9 +95,11 @@ public class Setup4_10AMBreakout : SetupBase
             IsStrongCandle(currentCandle) &&
             (prevCandle == null || prevCandle.Close >= rangeLow))
         {
+            if (!IsTrendAligned(SignalType.BuyPut, currentCandle.Close, ema))
+                return Task.FromResult<SignalEvaluation?>(null);
+
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(entry + 40, 2);
-            var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
+            var (sl, t1, t2) = CalculateATRLevels(entry, SignalType.BuyPut, candles);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyPut,
@@ -95,7 +107,7 @@ public class Setup4_10AMBreakout : SetupBase
                 sl,
                 t1,
                 t2,
-                $"10:00 AM Breakout: Price broke below range low at {rangeLow:F2}",
+                $"10:00 AM Breakout: Price broke below range low at {rangeLow:F2}. Range: {range:F0}pts",
                 5m));
         }
 

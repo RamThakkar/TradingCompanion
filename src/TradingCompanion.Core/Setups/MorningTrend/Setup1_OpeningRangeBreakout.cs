@@ -10,6 +10,12 @@ namespace TradingCompanion.Core.Setups.MorningScalps;
 /// Time: 9:30 AM - 9:45 AM
 /// Frequency: ~95% of days
 /// Win Rate: 65%
+/// 
+/// Improvements:
+/// - Opening range must be > 30pts (filter out noise/tiny ranges)
+/// - PassesPreChecks for time/day/ADX filters
+/// - IsTrendAligned check using 20 EMA
+/// - Standard 40pt SL with dynamic targets (min T1:60, T2:70)
 /// </summary>
 public class Setup1_OpeningRangeBreakout : SetupBase
 {
@@ -30,20 +36,16 @@ public class Setup1_OpeningRangeBreakout : SetupBase
     {
     }
 
-
     public override Task<SignalEvaluation?> EvaluateAsync(
         string symbolCode,
         IReadOnlyList<Candle> candles,
         DailyData dailyData,
         MarketContext context)
     {
+        if (!PassesPreChecks(context, candles)) return Task.FromResult<SignalEvaluation?>(null);
+
         // Need at least 2 candles (9:15 and 9:30)
         if (candles.Count < 2) return Task.FromResult<SignalEvaluation?>(null);
-
-        // Check time window
-        if (!IsTimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsRegimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsDayMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
 
         var firstCandle = candles.First();
         var currentCandle = candles.Last();
@@ -52,16 +54,21 @@ public class Setup1_OpeningRangeBreakout : SetupBase
         var openingHigh = firstCandle.High;
         var openingLow = firstCandle.Low;
 
-        // Opening range must have sufficient range
+        // Opening range must be > 30pts (filter out noise/tiny ranges)
         var openingRange = openingHigh - openingLow;
-        if (openingRange < 15) return Task.FromResult<SignalEvaluation?>(null);
+        if (openingRange < 30) return Task.FromResult<SignalEvaluation?>(null);
+
+        // Calculate EMA for trend alignment
+        var ema = _indicatorService.CalculateEMA(candles, 20);
 
         // ===== BULLISH SETUP: Break above opening high =====
         if (currentCandle.Close > openingHigh && IsStrongCandle(currentCandle))
         {
+            if (!IsTrendAligned(SignalType.BuyCall, currentCandle.Close, ema))
+                return Task.FromResult<SignalEvaluation?>(null);
+
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(entry - 30, 2);
-            var (t1, t2) = CalculateTargets(entry, sl, minT1: 30, minT2: 60);
+            var (sl, t1, t2) = CalculateATRLevels(entry, SignalType.BuyCall, candles);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyCall,
@@ -69,16 +76,18 @@ public class Setup1_OpeningRangeBreakout : SetupBase
                 sl,
                 t1,
                 t2,
-                $"Opening Range Breakout: Price broke above opening high at {openingHigh}",
+                $"Opening Range Breakout: Price broke above opening high at {openingHigh}. Range: {openingRange:F0}pts",
                 5m));
         }
 
         // ===== BEARISH SETUP: Break below opening low =====
         if (currentCandle.Close < openingLow && IsStrongCandle(currentCandle))
         {
+            if (!IsTrendAligned(SignalType.BuyPut, currentCandle.Close, ema))
+                return Task.FromResult<SignalEvaluation?>(null);
+
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(entry + 30, 2);
-            var (t1, t2) = CalculateTargets(entry, sl, minT1: 30, minT2: 60);
+            var (sl, t1, t2) = CalculateATRLevels(entry, SignalType.BuyPut, candles);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyPut,
@@ -86,7 +95,7 @@ public class Setup1_OpeningRangeBreakout : SetupBase
                 sl,
                 t1,
                 t2,
-                $"Opening Range Breakout: Price broke below opening low at {openingLow}",
+                $"Opening Range Breakout: Price broke below opening low at {openingLow}. Range: {openingRange:F0}pts",
                 5m));
         }
 

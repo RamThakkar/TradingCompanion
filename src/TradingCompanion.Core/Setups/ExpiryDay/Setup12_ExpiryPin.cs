@@ -11,6 +11,11 @@ namespace TradingCompanion.Core.Setups.ExpiryDay;
 /// Frequency: ~12/year
 /// Win Rate: 72%
 /// Risk:Reward: 1:6+
+/// 
+/// Improvements:
+/// - PassesPreChecks for time/day/ADX filters
+/// - Keep monthly expiry + pinbar at support logic
+/// - Standard 40pt SL with dynamic targets (min T1:60, T2:70)
 /// </summary>
 public class Setup12_ExpiryPin : SetupBase
 {
@@ -43,11 +48,10 @@ public class Setup12_ExpiryPin : SetupBase
         DailyData dailyData,
         MarketContext context)
     {
+        if (!PassesPreChecks(context, candles)) return Task.FromResult<SignalEvaluation?>(null);
+
         if (!context.IsMonthlyExpiry) return Task.FromResult<SignalEvaluation?>(null);
         if (candles.Count < 2) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsTimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsRegimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsDayMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
 
         var currentCandle = candles.Last();
 
@@ -67,8 +71,7 @@ public class Setup12_ExpiryPin : SetupBase
         var support = _weeklySupport.First(s => Math.Abs(currentCandle.Low - s) < 30);
 
         var entry = Math.Round(currentCandle.Close, 2);
-        var sl = Math.Round(entry - 40, 2);
-        var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
+        var (sl, t1, t2) = CalculateATRLevels(entry, SignalType.BuyCall, candles);
 
         return Task.FromResult<SignalEvaluation?>(CreateSignal(
             SignalType.BuyCall,

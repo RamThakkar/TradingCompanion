@@ -228,4 +228,74 @@ public class TechnicalIndicatorService : ITechnicalIndicatorService
     /// </summary>
     public bool IsOversold(decimal rsi, decimal threshold = 30)
         => rsi < threshold;
+
+    // ===== FIBONACCI =====
+
+    /// <summary>
+    /// Calculate Fibonacci retracement levels from Previous Day High/Low.
+    /// 
+    /// For a BULLISH day (close > open): levels are measured from Low upward.
+    ///   A pullback to 61.8% means price retraced 61.8% of yesterday's range → strong support.
+    /// 
+    /// For a BEARISH day (close < open): levels are measured from High downward.
+    ///   A rally to 61.8% means price retraced 61.8% of yesterday's range → strong resistance.
+    /// </summary>
+    public FibonacciLevels CalculateFibonacciLevels(decimal high, decimal low, bool isBullishDay)
+    {
+        var range = high - low;
+
+        if (isBullishDay)
+        {
+            // Bullish: retracement from top (price pulling back down from high)
+            return new FibonacciLevels
+            {
+                High = high,
+                Low = low,
+                Range = range,
+                IsBullish = true,
+                Level236 = high - (range * 0.236m),
+                Level382 = high - (range * 0.382m),
+                Level500 = high - (range * 0.500m),
+                Level618 = high - (range * 0.618m),  // Golden ratio — strongest support
+                Level786 = high - (range * 0.786m)
+            };
+        }
+        else
+        {
+            // Bearish: retracement from bottom (price bouncing up from low)
+            return new FibonacciLevels
+            {
+                High = high,
+                Low = low,
+                Range = range,
+                IsBullish = false,
+                Level236 = low + (range * 0.236m),
+                Level382 = low + (range * 0.382m),
+                Level500 = low + (range * 0.500m),
+                Level618 = low + (range * 0.618m),  // Golden ratio — strongest resistance
+                Level786 = low + (range * 0.786m)
+            };
+        }
+    }
+
+    /// <summary>
+    /// Check if a price is near any Fibonacci level.
+    /// Returns "61.8%" / "50%" / "38.2%" etc., or "None" if not near any level.
+    /// Tolerance: default 0.3% of price (e.g., within ~72pts for Nifty at 24000).
+    /// </summary>
+    public string GetNearestFibLevel(decimal price, FibonacciLevels levels, decimal tolerancePercent = 0.003m)
+    {
+        if (price <= 0 || levels.Range <= 0) return "None";
+
+        var tolerance = price * tolerancePercent;
+
+        // Check in order of importance (Golden ratio first)
+        if (Math.Abs(price - levels.Level618) <= tolerance) return "61.8%";
+        if (Math.Abs(price - levels.Level500) <= tolerance) return "50%";
+        if (Math.Abs(price - levels.Level382) <= tolerance) return "38.2%";
+        if (Math.Abs(price - levels.Level786) <= tolerance) return "78.6%";
+        if (Math.Abs(price - levels.Level236) <= tolerance) return "23.6%";
+
+        return "None";
+    }
 }

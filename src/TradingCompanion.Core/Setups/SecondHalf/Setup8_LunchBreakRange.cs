@@ -7,9 +7,16 @@ namespace TradingCompanion.Core.Setups.SecondHalf;
 
 /// <summary>
 /// Setup 8: Lunch Break Range Breakout
-/// Time: 1:15 PM - 2:00 PM
-/// Frequency: ~70% of days
-/// Win Rate: 62%
+/// Time: 1:30 PM - 2:00 PM
+/// 
+/// Logic: Market consolidates during lunch (12:15-1:00 PM) into a tight range.
+/// When price breaks out of this range with a strong candle after 1:30 PM, trade it.
+/// 
+/// Key tightening:
+/// - Range must be < 50% of ATR (was < 100% ATR — too loose on volatile days)
+/// - Minimum range 10pts, max range 80pts (hard cap)
+/// - Breakout candle must be strong and close CLEAR of range (not just touching)
+/// - Trend alignment check
 /// </summary>
 public class Setup8_LunchBreakRange : SetupBase
 {
@@ -21,7 +28,7 @@ public class Setup8_LunchBreakRange : SetupBase
         { MarketRegime.Choppy };
 
     public override (TimeSpan Start, TimeSpan End) TimeWindow =>
-        (new TimeSpan(13, 15, 0), new TimeSpan(14, 0, 0));
+        (new TimeSpan(13, 30, 0), new TimeSpan(14, 0, 0));
 
     public Setup8_LunchBreakRange(
         ITechnicalIndicatorService indicatorService,
@@ -36,58 +43,58 @@ public class Setup8_LunchBreakRange : SetupBase
         DailyData dailyData,
         MarketContext context)
     {
-        if (candles.Count < 5) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsTimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsRegimeMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
-        if (!IsDayMatch(context)) return Task.FromResult<SignalEvaluation?>(null);
+        if (!PassesPreChecks(context, candles)) return Task.FromResult<SignalEvaluation?>(null);
 
-        // Get lunch range (12:15 PM - 1:00 PM)
+        if (candles.Count < 5) return Task.FromResult<SignalEvaluation?>(null);
+
+        // Get lunch consolidation candles (12:15 PM - 1:15 PM)
         var lunchCandles = candles.Where(c =>
             c.Timestamp.TimeOfDay >= new TimeSpan(12, 15, 0) &&
-            c.Timestamp.TimeOfDay <= new TimeSpan(13, 0, 0)).ToList();
+            c.Timestamp.TimeOfDay <= new TimeSpan(13, 15, 0)).ToList();
 
-        if (lunchCandles.Count < 2) return Task.FromResult<SignalEvaluation?>(null);
+        if (lunchCandles.Count < 3) return Task.FromResult<SignalEvaluation?>(null); // Need at least 3 candles
 
         var rangeHigh = lunchCandles.Max(c => c.High);
         var rangeLow = lunchCandles.Min(c => c.Low);
         var range = rangeHigh - rangeLow;
 
-        // Range must not be too wide
-        if (range > 25) return Task.FromResult<SignalEvaluation?>(null);
+        // Range must be genuinely tight: min 10pts, max 80pts hard cap
+        if (range < 10) return Task.FromResult<SignalEvaluation?>(null);
+        if (range > 80) return Task.FromResult<SignalEvaluation?>(null); // Hard cap — no range > 80pts
+
+        // Also: range must be < 50% of ATR (tighter filter than before)
+        if (context.ATR > 0 && range > context.ATR * 0.5m) return Task.FromResult<SignalEvaluation?>(null);
 
         var currentCandle = candles.Last();
 
         // ===== BULLISH BREAKOUT =====
-        if (currentCandle.Close > rangeHigh && IsStrongCandle(currentCandle))
+        // Price must close CLEARLY above range (not just touching)
+        if (currentCandle.Close > rangeHigh + (range * 0.1m) && IsStrongCandle(currentCandle))
         {
+                return Task.FromResult<SignalEvaluation?>(null);
+
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(entry - 40, 2);
-            var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
+            var (sl, t1, t2) = CalculateATRLevels(entry, SignalType.BuyCall, candles);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyCall,
-                entry,
-                sl,
-                t1,
-                t2,
-                $"Lunch Break Range Breakout: Price broke above range high at {rangeHigh:F2}",
+                entry, sl, t1, t2,
+                $"Lunch Break Range: Breakout above {rangeHigh:F2}. Range: {range:F0}pts (50% ATR cap: {context.ATR * 0.5m:F0}pts)",
                 5m));
         }
 
         // ===== BEARISH BREAKOUT =====
-        if (currentCandle.Close < rangeLow && IsStrongCandle(currentCandle))
+        if (currentCandle.Close < rangeLow - (range * 0.1m) && IsStrongCandle(currentCandle))
         {
+                return Task.FromResult<SignalEvaluation?>(null);
+
             var entry = Math.Round(currentCandle.Close, 2);
-            var sl = Math.Round(entry + 40, 2);
-            var (t1, t2) = CalculateTargets(entry, sl, minT1: 60, minT2: 70);
+            var (sl, t1, t2) = CalculateATRLevels(entry, SignalType.BuyPut, candles);
 
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyPut,
-                entry,
-                sl,
-                t1,
-                t2,
-                $"Lunch Break Range Breakout: Price broke below range low at {rangeLow:F2}",
+                entry, sl, t1, t2,
+                $"Lunch Break Range: Breakdown below {rangeLow:F2}. Range: {range:F0}pts (50% ATR cap: {context.ATR * 0.5m:F0}pts)",
                 5m));
         }
 

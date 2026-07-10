@@ -65,6 +65,9 @@ public static class CoreServiceCollectionExtensions
         services.AddScoped<SetupBase, Setup13_OversoldGapRecovery>();
         services.AddScoped<SetupBase, Setup14_WeeklyPivotTrap>();
         services.AddScoped<SetupBase, Setup15_MonthlyExpiryPin>();
+        services.AddScoped<SetupBase, Setup20_PDHLiquidityGrab>();
+        services.AddScoped<SetupBase, Setup21_PDLLiquidityGrab>();
+        services.AddScoped<SetupBase, Setup23_InsideBarExplosion>();
 
         return services;
     }

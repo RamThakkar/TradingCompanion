@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Trading Rulebook — TradingCompanion</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+<style>
+:root{--bg:#0f1117;--card:#1a1f2e;--brd:#2a3146;--t1:#f0f4ff;--t2:#94a3c8;--t3:#5b6b8a;
+--green:#00e4a0;--red:#ff4d6a;--gold:#ffb830;--blue:#5090ff;--purple:#a855f7;
+--gbg:rgba(0,228,160,.08);--rbg:rgba(255,77,106,.08);--goldbg:rgba(255,184,48,.08);
+--bbg:rgba(80,144,255,.08);--pbg:rgba(168,85,247,.08)}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--t1);line-height:1.7;padding:0}
+.container{max-width:900px;margin:0 auto;padding:40px 24px}
+</style>
+
+<style>
+.hero{text-align:center;padding:60px 20px 40px;border-bottom:1px solid var(--brd);margin-bottom:40px}
+.hero h1{font-size:36px;font-weight:900;background:linear-gradient(135deg,var(--gold),var(--blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:8px}
+.hero p{color:var(--t2);font-size:14px;max-width:500px;margin:0 auto}
+.section{margin-bottom:48px}
+.section-title{display:flex;align-items:center;gap:12px;margin-bottom:20px;padding-bottom:12px;border-bottom:1px solid var(--brd)}
+.section-icon{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.section-title h2{font-size:18px;font-weight:700}
+.rule-card{background:var(--card);border:1px solid var(--brd);border-radius:14px;padding:24px;margin-bottom:16px;border-left:4px solid var(--brd);transition:.2s}
+.rule-card:hover{border-left-color:var(--gold);transform:translateX(4px)}
+.rule-num{font-size:11px;font-weight:800;color:var(--gold);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px}
+.rule-title{font-size:16px;font-weight:700;margin-bottom:8px;color:var(--t1)}
+.rule-body{color:var(--t2);font-size:13px;line-height:1.8}
+.rule-body strong{color:var(--t1)}
+.highlight{background:var(--goldbg);color:var(--gold);padding:2px 8px;border-radius:6px;font-weight:600;font-size:12px}
+.danger{background:var(--rbg);color:var(--red);padding:2px 8px;border-radius:6px;font-weight:600;font-size:12px}
+.safe{background:var(--gbg);color:var(--green);padding:2px 8px;border-radius:6px;font-weight:600;font-size:12px}
+
+<style>
+.visual-box{background:var(--bg);border:1px solid var(--brd);border-radius:10px;padding:20px;margin:12px 0;font-family:monospace;font-size:12px;color:var(--t2);line-height:1.8;white-space:pre;overflow-x:auto}
+.do-dont{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+@media(max-width:600px){.do-dont{grid-template-columns:1fr}}
+.do-box,.dont-box{padding:16px;border-radius:10px;font-size:12px}
+.do-box{background:var(--gbg);border:1px solid rgba(0,228,160,.2)}
+.dont-box{background:var(--rbg);border:1px solid rgba(255,77,106,.2)}
+.do-box h4{color:var(--green);margin-bottom:8px;font-size:12px}.dont-box h4{color:var(--red);margin-bottom:8px;font-size:12px}
+.do-box li,.dont-box li{color:var(--t2);margin-bottom:4px;list-style:none;padding-left:16px;position:relative}
+.do-box li::before{content:"✓";position:absolute;left:0;color:var(--green)}
+.dont-box li::before{content:"✕";position:absolute;left:0;color:var(--red)}
+.quote{border-left:3px solid var(--gold);padding:12px 16px;margin:12px 0;background:var(--goldbg);border-radius:0 8px 8px 0;font-style:italic;color:var(--gold);font-size:13px}
+.footer{text-align:center;padding:40px 20px;color:var(--t3);font-size:11px;border-top:1px solid var(--brd);margin-top:40px}
+</style>
+</head>
+
+<body>
+<div class="container">
+  <div class="hero">
+    <h1>Trading Rulebook</h1>
+    <p>Rules that protect your capital and keep you profitable. Break these and the market will punish you. Follow these and compounding does the rest.</p>
+  </div>
+
+  <!-- GOLDEN RULES -->
+  <div class="section">
+    <div class="section-title">
+      <div class="section-icon" style="background:var(--goldbg)">🏆</div>
+      <h2>Golden Rules (Never Break These)</h2>
+    </div>
+
+    <div class="rule-card" style="border-left-color:var(--gold)">
+      <div class="rule-num">Golden Rule #1</div>
+      <div class="rule-title">Never Trade Inside a Range — Wait for the Breakout</div>
+      <div class="rule-body">
+        If market has been stuck in a <strong>50-point range for more than 1 hour</strong>, do NOT enter until a 15-min candle <strong>CLOSES</strong> outside the range with a strong body (>65%).<br><br>
+        <span class="danger">CLOSES</span> — not "touches", not "wick pokes above". The candle must CLOSE outside.<br><br>
+        <strong>Why:</strong> During range, every small move looks like a breakout but it's just noise. Smart money wants you to enter here so they can take your stop loss. The real move comes AFTER the range — that's when you enter.
+      </div>
+      <div class="visual-box">
+WRONG (You lose):          RIGHT (You win):
+
+ ─── Resistance ───         ─── Resistance ───── BREAK! →
+ │  ↑ ↓ ↑ ↓ ↑ ↓           │  ↑ ↓ ↑ ↓    /
+ │  YOU ENTER HERE          │  YOU WAIT   / ← 15-min CLOSES above
+ │  (FOMO, noise)           │  (patient) /    with 70% body = ENTER
+ ─── Support ──────         ─── Support ──────
+
+ Result: SL hit × 3         Result: +40-60 pts in 30 min</div>
+    </div>
+
+    <div class="rule-card" style="border-left-color:var(--gold)">
+      <div class="rule-num">Golden Rule #2</div>
+      <div class="rule-title">Trade What You SEE, Not What You HEAR</div>
+      <div class="rule-body">
+        If your reason for entering a trade is <strong>"someone told me market will go to 24300"</strong> — you have ZERO edge. That person doesn't know your SL, won't call you when it fails, and has different risk appetite.<br><br>
+        <span class="safe">YOUR REASON</span> = I see a strong candle closing outside a level with confirmation.<br>
+        <span class="danger">NOT YOUR REASON</span> = Telegram tip, friend's opinion, news anchor's prediction.<br><br>
+        <strong>Rule:</strong> Every trade entry must have a VISUAL reason on YOUR chart. If you can't point at a candle and say "THIS is why I entered" — you shouldn't be in the trade.
+      </div>
+    </div>
+  </div>
+
+  <!-- RISK MANAGEMENT -->
+  <div class="section">
+    <div class="section-title">
+      <div class="section-icon" style="background:var(--rbg)">🛡️</div>
+      <h2>Risk Management Rules</h2>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-num">Rule #3</div>
+      <div class="rule-title">Maximum 4 Trades Per Day — No Exceptions</div>
+      <div class="rule-body">
+        After 4 trades, STOP. Close your terminal. Go for a walk.<br><br>
+        <strong>Why:</strong> After 4 trades your judgment deteriorates. Trade 5 and 6 are almost always revenge trades or FOMO. The math: even at 65% win rate, 4 trades is enough to be profitable. More trades ≠ more profit.
+      </div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-num">Rule #4</div>
+      <div class="rule-title">Stop After 2 Consecutive Losses</div>
+      <div class="rule-body">
+        Two losses in a row = <strong>STOP for 30 minutes minimum</strong>. If it happens before 11 AM, you can resume after cooldown. If after 11 AM, consider stopping for the day.<br><br>
+        <strong>Why:</strong> 2 losses means either (a) your read of the market is wrong today, or (b) you're tilting emotionally. Both need a reset. The market will be there tomorrow.
+      </div>
+      <div class="quote">"The market doesn't know you exist. It doesn't owe you a recovery trade."</div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-num">Rule #5</div>
+      <div class="rule-title">Risk Only 1% Per Trade (₹5,000 on ₹5L Capital)</div>
+      <div class="rule-body">
+        Calculate your lot size BEFORE entering: <strong>Lots = Risk Amount ÷ SL Distance</strong><br><br>
+        Example: Capital ₹5,00,000. Risk 1% = ₹5,000. SL = 35 points. Lot size = 25 (NIFTY).<br>
+        Qty = 5000 ÷ 35 = 142 → Round down to 5 lots (125 qty).<br><br>
+        After 2 consecutive losses → reduce to <strong>0.5%</strong> (half size) until you win one.
+      </div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-num">Rule #6</div>
+      <div class="rule-title">Daily Loss Limit: -₹5,000 or -200 Points — Then STOP</div>
+      <div class="rule-body">
+        If total losses for the day reach ₹5,000 or 200 points (whichever comes first), <strong>trading is OVER for today</strong>.<br><br>
+        <strong>Why:</strong> One bad day can wipe out an entire good week. Cutting losses at a fixed limit means your worst day is predictable and survivable.
+      </div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-num">Rule #7</div>
+      <div class="rule-title">Always Set SL BEFORE Entry — Never After</div>
+      <div class="rule-body">
+        Know your SL <strong>before</strong> you click buy. Not "I'll figure it out after entering."<br><br>
+        If you can't identify a clear SL level → the trade isn't clear → <strong>don't take it</strong>.
+      </div>
+      <div class="do-dont">
+        <div class="do-box"><h4>DO</h4><ul>
+          <li>"SL at 24,440 (below support). Entry 24,475. If SL hits, I lose 35pts. I accept this."</li>
+          <li>SL placed immediately after entry</li>
+        </ul></div>
+        <div class="dont-box"><h4>DON'T</h4><ul>
+          <li>"I'll enter first and see where it goes"</li>
+          <li>"SL? Let me decide later based on how it moves"</li>
+        </ul></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ENTRY RULES -->
+  <div class="section">
+    <div class="section-title">
+      <div class="section-icon" style="background:var(--bbg)">🎯</div>
+      <h2>Entry Rules</h2>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-num">Rule #8</div>
+      <div class="rule-title">Only Enter on 15-Min Candle CLOSE (Not Live Moves)</div>
+      <div class="rule-body">
+        A candle that's still forming can do ANYTHING. Wait for it to <strong>close</strong>. If it closes strong (big body, small wicks, outside key level) — THEN enter.<br><br>
+        Watching a candle form in real-time is like watching a movie half-way and predicting the ending. Wait for the credits.
+      </div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-num">Rule #9</div>
+      <div class="rule-title">No Trading Between 11:00 AM - 1:00 PM (Unless Signal is A/A+)</div>
+      <div class="rule-body">
+        This is the <span class="highlight">LUNCH ZONE</span>. Volume drops 40%. Moves are fake. Wicks are long. Everything that looks like a breakout fails.<br><br>
+        <strong>Exception:</strong> If your system gives an A or A+ grade signal with R:R > 2:1 and ADX > 25 — take it. Otherwise, go eat lunch.
+      </div>
+      <div class="visual-box">
+Time vs Quality of Moves:
+
+9:15─────10:30─────11:00═══════1:00═════2:00─────3:30
+  HIGH        HIGH     ▼ LOW (AVOID) ▼    HIGH      HIGH
+  (morning)  (trend)   (lunch trap)       (afternoon) (close)
+                       ↑                  ↑
+                  MOST LOSSES         BEST BREAKOUTS
+                  HAPPEN HERE         HAPPEN HERE</div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-num">Rule #10</div>
+      <div class="rule-title">Minimum R:R of 1:1.5 — No Trade Below This</div>
+      <div class="rule-body">
+        If your SL is 30 points, your target MUST be at least 45 points. If you can't find a logical target that gives you 1.5× your risk — <strong>skip the trade</strong>.<br><br>
+        <strong>Why:</strong> Even at 60% win rate, if your average loss equals your average win, you barely break even after charges. You need wins bigger than losses.
+      </div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-num">Rule #11</div>
+      <div class="rule-title">Don't Chase — If You Missed It, Let It Go</div>
+      <div class="rule-body">
+        If a breakout happened and price already moved 70% toward your target — <strong>it's too late</strong>. Your R:R is now terrible (big SL, small remaining target).<br><br>
+        <strong>Rule:</strong> If price is more than 50% toward where your target would be, wait for a pullback or skip entirely. Another setup will come.
+      </div>
+      <div class="quote">"There's always another trade. There's never another capital once it's gone."</div>
+    </div>
+  </div>
+
+  <!-- PSYCHOLOGY RULES -->
+  <div class="section">
+    <div class="section-title">
+      <div class="section-icon" style="background:var(--pbg)">🧠</div>
+      <h2>Psychology & Discipline</h2>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-num">Rule #12</div>
+      <div class="rule-title">Pre-Decide Tonight, Execute Tomorrow</div>
+      <div class="rule-body">
+        Every night write in your notebook: <strong>"If [level] breaks, I will [action]"</strong><br><br>
+        When it happens live, your brain already knows what to do. No panic. No hesitation. No "let me think..." while the move runs away.<br><br>
+        Example: "If 24,500 resistance breaks with strong candle → BUY. SL 24,470. Target 24,560."
+      </div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-num">Rule #13</div>
+      <div class="rule-title">Boredom is Not a Reason to Trade</div>
+      <div class="rule-body">
+        Market is flat. Nothing happening. Your brain says <em>"Do something!"</em><br><br>
+        <strong>Answer:</strong> Doing nothing IS doing something. You're preserving capital for when the REAL move comes. The best traders spend 80% of market hours NOT trading.
+      </div>
+      <div class="do-dont">
+        <div class="do-box"><h4>PRODUCTIVE "BORING" TIME</h4><ul>
+          <li>Mark S/R levels on chart</li>
+          <li>Review morning trades</li>
+          <li>Set alerts for breakout levels</li>
+          <li>Walk away from screen</li>
+        </ul></div>
+        <div class="dont-box"><h4>DESTRUCTIVE "BORING" TIME</h4><ul>
+          <li>Enter random trades "just to do something"</li>
+          <li>Scalp 5-min chart in a range</li>
+          <li>Increase lot size "to make something from small move"</li>
+          <li>Listen to Telegram tips out of boredom</li>
+        </ul></div>
+      </div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-num">Rule #14</div>
+      <div class="rule-title">Never Average a Losing Trade</div>
+      <div class="rule-body">
+        Trade going against you? <strong>Adding more quantity to "reduce average" is the #1 account killer.</strong><br><br>
+        If your analysis was wrong (SL about to hit), accepting a small loss is smart. Doubling down on a wrong analysis is gambling.<br><br>
+        <span class="danger">Averaging down</span> turns a -₹2,000 loss into a -₹10,000 loss. Every single time.
+      </div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-num">Rule #15</div>
+      <div class="rule-title">Revenge Trading = Guaranteed Loss</div>
+      <div class="rule-body">
+        Just lost money? Brain screams <em>"I need to make it back NOW!"</em><br><br>
+        This feeling is your enemy. The next trade taken from this emotion has a ~80% chance of losing because you'll:<br>
+        • Enter without proper setup<br>
+        • Use larger size (to recover faster)<br>
+        • Ignore SL ("it'll come back")<br><br>
+        <strong>Fix:</strong> After a loss → 30 min break. After 2 losses → done for the session.
+      </div>
+      <div class="quote">"The market rewards patience and punishes urgency. Every. Single. Time."</div>
+    </div>
+  </div>
+
+  <!-- TIMEFRAME & TIMING -->
+  <div class="section">
+    <div class="section-title">
+      <div class="section-icon" style="background:var(--gbg)">⏰</div>
+      <h2>Timing & Timeframe Rules</h2>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-num">Rule #16</div>
+      <div class="rule-title">15-Min is Your Decision Timeframe. 5-Min is For Fine-Tuning Only.</div>
+      <div class="rule-body">
+        <strong>15-minute chart:</strong> This is where you decide YES or NO on a trade. Breakout confirmed? Strong candle? Level broken?<br><br>
+        <strong>5-minute chart:</strong> ONLY use after 15-min says YES. Use it to get slightly better entry timing. Never make decisions on 5-min alone — too much noise.<br><br>
+        <strong>If 15-min chart is boring → market is boring. Period. No amount of zooming into 5-min will find a trade that doesn't exist.</strong>
+      </div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-num">Rule #17</div>
+      <div class="rule-title">Best Trading Windows (When to Be Alert)</div>
+      <div class="rule-body">
+        Not all hours are equal. Focus your energy on high-probability windows:
+      </div>
+      <div class="visual-box">
+⚡ 9:15 - 9:30   → Opening rush (gap plays, first candle)
+🎯 9:45 - 10:30  → Trend reveals itself (best window of the day)
+😴 11:00 - 1:00  → Lunch zone (AVOID unless A/A+ signal)
+🎯 2:00 - 2:30   → Afternoon breakout (ranges break here)
+⚡ 3:00 - 3:20   → Closing momentum (short covering, squaring)
+🛑 3:20 - 3:30   → Too late. Don't enter new trades.</div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-num">Rule #18</div>
+      <div class="rule-title">Expiry Day (Thursday) — Extra Caution</div>
+      <div class="rule-body">
+        Expiry days have <strong>high volume but NO direction</strong> between 11-1:30 PM. Wild whipsaws designed to hit stop losses on both sides.<br><br>
+        <strong>Rules for Thursday:</strong><br>
+        • Morning (9:15-10:30): Trade normally — momentum is real<br>
+        • 11:00-1:30: DO NOT TRADE (trap zone)<br>
+        • After 1:30: Only if signal is A/A+ AND R:R > 2.5 AND ADX > 30<br>
+        • Position size: 50% of normal (higher risk day)
+      </div>
+    </div>
+  </div>
+
+  <!-- TRADE MANAGEMENT -->
+  <div class="section">
+    <div class="section-title">
+      <div class="section-icon" style="background:var(--goldbg)">📐</div>
+      <h2>Trade Management Rules</h2>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-num">Rule #19</div>
+      <div class="rule-title">Move SL to Breakeven at +0.5× ATR</div>
+      <div class="rule-body">
+        Once price moves <strong>half an ATR in your favor</strong>, move SL to entry price (breakeven). Now you CAN'T lose on this trade.<br><br>
+        Example: NIFTY ATR = 35. You entered at 24,500. Price reaches 24,517 (+17pts = 0.5×35). → Move SL from 24,465 UP to 24,500.<br><br>
+        <strong>Worst case now:</strong> exit at zero, not at a loss.
+      </div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-num">Rule #20</div>
+      <div class="rule-title">Trail Stop at +0.8× ATR — Let Winners Run</div>
+      <div class="rule-body">
+        Once price moves <strong>0.8× ATR in your favor</strong>, start trailing your SL. Trail distance: 0.5× ATR behind the best price reached.<br><br>
+        <strong>This is how you turn 30-point wins into 60-80 point wins</strong> on trending days without guessing when to exit.
+      </div>
+      <div class="visual-box">
+Entry: 24,500 | SL: 24,465 | ATR: 35
+
+Price hits 24,517 (+17 = 0.5×ATR) → SL moves to 24,500 (breakeven)
+Price hits 24,528 (+28 = 0.8×ATR) → START TRAILING (SL = 24,528 - 17 = 24,511)
+Price hits 24,550 (new high)       → SL trails to 24,550 - 17 = 24,533
+Price hits 24,570 (new high)       → SL trails to 24,570 - 17 = 24,553
+Price drops to 24,553              → TRAIL HIT. EXIT. Profit: +53 pts 🎯
+
+Without trail: would have exited at T1 (24,535) = +35 pts
+With trail: locked in +53 pts = 51% MORE profit from same trade</div>
+    </div>
+  </div>
+
+  <!-- FAST MOVE CAPTURE -->
+  <div class="section">
+    <div class="section-title">
+      <div class="section-icon" style="background:var(--bbg)">⚡</div>
+      <h2>Capturing Fast Moves (After Range)</h2>
+    </div>
+
+    <div class="rule-card" style="border-left-color:var(--blue)">
+      <div class="rule-num">Rule #21</div>
+      <div class="rule-title">The Squeeze → Explosion Pattern (Your Money Maker)</div>
+      <div class="rule-body">
+        Fast moves happen 2-4 times EVERY day. You only need to catch 1. Here's how:
+      </div>
+      <div class="visual-box">
+HOW TO SPOT (on 15-min chart):
+
+1. Candles getting SMALLER (4-5 in a row shrinking)     → Squeeze building
+2. Same high/low touched 2+ times                       → Market coiling
+3. Range of last 5 candles < 50% of ATR                 → Abnormally quiet
+4. Then ONE candle appears 2× the size of previous 4    → EXPLOSION!
+
+ENTRY CHECKLIST:
+☐ 15-min candle CLOSED outside the range?
+☐ Body > 60% of candle (strong, not wicky)?
+☐ This candle is bigger than last 4-5 candles?
+☐ All YES → ENTER on this candle's close
+☐ SL: just inside the range (tight)
+☐ Target: range width projected in breakout direction</div>
+      <div class="rule-body" style="margin-top:12px">
+        <strong>Key mindset:</strong> The money is in the WAITING. Those 2 hours of "boring" range = you're building your edge. Everyone else is losing money trading the chop. You're waiting for the explosion with a loaded gun.
+      </div>
+    </div>
+  </div>
+
+  <!-- FOUR QUADRANT RULE -->
+  <div class="section">
+    <div class="section-title">
+      <div class="section-icon" style="background:var(--goldbg)">💎</div>
+      <h2>The Four Quadrant Rule (Core Philosophy)</h2>
+    </div>
+
+    <div class="rule-card" style="border-left-color:var(--gold)">
+      <div class="rule-num">FOUNDATION RULE</div>
+      <div class="rule-title">Small Loss. Small Profit. Big Profit. But NEVER Big Loss.</div>
+      <div class="rule-body">
+        Trading has only 4 possible outcomes. <strong>3 out of 4 are acceptable.</strong> You only need to eliminate ONE — and you're profitable forever.
+      </div>
+      <div class="visual-box">
+                         PROFIT
+                           ↑
+            ┌──────────────┼──────────────┐
+            │              │              │
+            │  SMALL       │  BIG         │
+            │  PROFIT  ✅  │  PROFIT  ✅✅ │
+            │              │              │
+            │  "Normal.    │  "Trailing   │
+            │   SL was     │   stop let   │
+            │   close to   │   winner     │
+            │   entry"     │   run"       │
+            │              │              │
+   SMALL ←────────────────┼──────────────→ BIG
+            │              │              │
+            │  SMALL       │  BIG         │
+            │  LOSS  ✅    │  LOSS  ❌❌   │
+            │              │              │
+            │  "SL hit.    │  "ACCOUNT    │
+            │   Part of    │   KILLER.    │
+            │   the game.  │   NEVER      │
+            │   Move on."  │   ALLOW."    │
+            │              │              │
+            └──────────────┼──────────────┘
+                           ↓
+                          LOSS</div>
+      <div class="rule-body" style="margin-top:16px">
+        <strong>How big losses happen (and how to prevent each):</strong><br><br>
+        <span class="danger">No SL placed</span> → "It'll come back" → it doesn't → -₹15,000<br>
+        <strong>Fix:</strong> SL is placed BEFORE entry. Non-negotiable.<br><br>
+        <span class="danger">Averaging down</span> → Adding to a losing position → doubling the damage<br>
+        <strong>Fix:</strong> NEVER add to a loser. If SL hits, you were wrong. Accept it.<br><br>
+        <span class="danger">Moving SL further away</span> → "Just give it more room" → bleeding slowly<br>
+        <strong>Fix:</strong> SL is set once and only moves IN YOUR FAVOR (breakeven/trail). Never backward.<br><br>
+        <span class="danger">Holding overnight</span> → Gap open against you next morning → massive damage<br>
+        <strong>Fix:</strong> Intraday only. Close everything by 3:20 PM.<br><br>
+        <span class="danger">Oversized position</span> → Normal SL hit but loss is 5% of capital because too many lots<br>
+        <strong>Fix:</strong> Position sizing. Max 1% risk per trade. Always.
+      </div>
+      <div class="quote">"You don't need to win every trade. You just need to make sure no single loss can damage you. Eliminate big losses → profits take care of themselves."</div>
+    </div>
+  </div>
+
+  <!-- FLOW VS FAKE MOVES -->
+  <div class="section">
+    <div class="section-title">
+      <div class="section-icon" style="background:var(--bbg)">🌊</div>
+      <h2>Flow Move vs Fake Move (How to Tell the Difference)</h2>
+    </div>
+
+    <div class="rule-card" style="border-left-color:var(--blue)">
+      <div class="rule-num">MARKET INSIGHT</div>
+      <div class="rule-title">Two Kinds of Moves — One Makes Money, One Takes Money</div>
+      <div class="rule-body">
+        Every day the market makes two types of moves:<br><br>
+        <span class="danger">FAKE MOVE (Stop Loss Hunting)</span> — Quick 40-50 point spike that reverses immediately. Designed by big players to trigger your SL, collect your money, then reverse.<br><br>
+        <span class="safe">FLOW MOVE (Real Institutional Move)</span> — Smooth, continuous movement like water flowing. Candle after candle in one direction. This is where you make money.
+      </div>
+      <div class="visual-box">
+FAKE MOVE (40-50pt trap):        FLOW MOVE (real, 100-200pt):
+
+      ╱╲                               ╱
+     ╱  ╲  ← spike up                 ╱
+    ╱    ╲   (1-2 min)               ╱   ← smooth, steady
+   ╱      ╲                         ╱      (10-30 min)
+──╱        ╲───── back to start    ╱
+              ╲                   ╱
+               ╲                ╱
+                              ╱─── stays at new level
+
+"Hit SL and reversed"        "Kept going, never looked back"</div>
+    </div>
+
+    <div class="rule-card" style="border-left-color:var(--red)">
+      <div class="rule-num">IDENTIFICATION</div>
+      <div class="rule-title">How to Spot a Fake Move (Don't Get Trapped)</div>
+      <div class="rule-body">
+        <strong>5 Signs it's a FAKE move (stop loss hunting):</strong>
+      </div>
+      <div class="visual-box">
+1. SPEED:    Happens in 1-3 minutes (too fast, too sudden)
+2. CANDLE:   On 15-min chart = just a WICK (long shadow, tiny body)
+3. LOCATION: Happens right at PDH, PDL, round numbers (24,500 / 25,000)
+             — these are where stop losses cluster
+4. REVERSAL: Within 5 minutes, price is back where it started
+5. VOLUME:   One burst then DIES immediately (no follow-through)</div>
+      <div class="rule-body" style="margin-top:12px">
+        <strong>What to do:</strong> If you see a sudden 40-50pt spike and you're NOT already in a trade — <strong>DO NOTHING</strong>. Wait 5-10 minutes. If it comes back → it was fake. If it stays → then it's real, wait for pullback to enter.
+      </div>
+    </div>
+
+    <div class="rule-card" style="border-left-color:var(--green)">
+      <div class="rule-num">IDENTIFICATION</div>
+      <div class="rule-title">How to Spot a Flow Move (Get In and Ride)</div>
+      <div class="rule-body">
+        <strong>5 Signs it's a REAL flow move (institutional money):</strong>
+      </div>
+      <div class="visual-box">
+1. SPEED:    Builds over 10-30 minutes (not sudden, steady progression)
+2. CANDLES:  3-4 consecutive candles with BODY in same direction
+             (not one spike candle — multiple confident candles)
+3. STAYS:    After moving, price HOLDS at new level (doesn't snap back)
+4. PULLBACKS: Small pullbacks (20-30%) then continues — "stairs" pattern
+5. VOLUME:   Sustained or INCREASING (more people joining the move)</div>
+      <div class="rule-body" style="margin-top:12px">
+        <strong>How to enter a flow move:</strong><br><br>
+        <strong>Option A (Aggressive):</strong> Enter after 2nd consecutive candle in same direction. SL below the 1st candle's low.<br><br>
+        <strong>Option B (Safe):</strong> Wait for a small pullback (1 red candle in uptrend) then enter when next green candle appears. SL below the pullback low.<br><br>
+        <strong>Key:</strong> Don't wait for perfection. By the time you see 5 candles in one direction, the move is 70% done. Enter by candle 2-3.
+      </div>
+      <div class="visual-box">
+FLOW MOVE ENTRY (Option B — Safe):
+
+    Candle 1: ▐█ (green)  ← move starts
+    Candle 2: ▐██ (green) ← confirms direction
+    Candle 3: ▐▌ (red)    ← small pullback (THIS IS YOUR ENTRY ZONE)
+    Candle 4: ▐██ (green) ← ENTER HERE after red candle "bounce"
+                             SL = below candle 3 low
+    Candle 5: ▐███ (green) ← flow continues, you're in profit
+    Candle 6: trail stop locks profit...</div>
+    </div>
+
+    <div class="rule-card" style="border-left-color:var(--gold)">
+      <div class="rule-num">DECISION FRAMEWORK</div>
+      <div class="rule-title">The 5-Minute Test: Is It Fake or Flow?</div>
+      <div class="rule-body">
+        <strong>When you see a sudden move, ask yourself:</strong>
+      </div>
+      <div class="visual-box">
+STEP 1: Did it happen in < 3 minutes?
+        YES → Likely FAKE. Wait 5 more minutes.
+        NO  → Continue to step 2.
+
+STEP 2: On 15-min chart, is it just a wick or a full body?
+        WICK only → FAKE (it reversed within the candle)
+        FULL BODY close → Likely REAL. Continue to step 3.
+
+STEP 3: Is it happening near PDH/PDL/round number?
+        YES → Could be liquidity grab (fake). Wait for 2nd candle.
+        NO  → Mid-range breakout. More likely REAL.
+
+STEP 4: After 5 minutes, is price STAYING at new level?
+        CAME BACK → 100% FAKE. Don't touch.
+        HOLDING   → REAL flow. Look for entry on pullback.
+
+SUMMARY:
+Sudden + Wick + Near key level + Reverses = FAKE (protect your SL)
+Gradual + Bodies + Mid-move + Stays       = FLOW (enter and ride)</div>
+    </div>
+  </div>
+
+  <!-- ONE-LINE REMINDERS -->
+  <div class="section">
+    <div class="section-title">
+      <div class="section-icon" style="background:var(--goldbg)">📌</div>
+      <h2>Quick Reminders (Stick on Monitor)</h2>
+    </div>
+
+    <div style="display:grid;gap:8px">
+      <div class="rule-card" style="padding:14px;border-left-color:var(--green)">
+        <div class="rule-body" style="font-size:14px;color:var(--t1)">💰 "1 good trade > 5 average trades"</div>
+      </div>
+      <div class="rule-card" style="padding:14px;border-left-color:var(--red)">
+        <div class="rule-body" style="font-size:14px;color:var(--t1)">🛑 "If I can't explain WHY I'm entering — I shouldn't be entering"</div>
+      </div>
+      <div class="rule-card" style="padding:14px;border-left-color:var(--gold)">
+        <div class="rule-body" style="font-size:14px;color:var(--t1)">⏳ "Patience IS a position. Waiting IS a strategy."</div>
+      </div>
+      <div class="rule-card" style="padding:14px;border-left-color:var(--blue)">
+        <div class="rule-body" style="font-size:14px;color:var(--t1)">📊 "15-min boring = Market boring. No zoom will find a trade that doesn't exist."</div>
+      </div>
+      <div class="rule-card" style="padding:14px;border-left-color:var(--purple)">
+        <div class="rule-body" style="font-size:14px;color:var(--t1)">🧠 "The market rewards patience and punishes urgency. Every. Single. Time."</div>
+      </div>
+      <div class="rule-card" style="padding:14px;border-left-color:var(--green)">
+        <div class="rule-body" style="font-size:14px;color:var(--t1)">🎯 "Small body candles = DON'T TOUCH. Big body candle closing outside level = TRADE."</div>
+      </div>
+      <div class="rule-card" style="padding:14px;border-left-color:var(--red)">
+        <div class="rule-body" style="font-size:14px;color:var(--t1)">❌ "Someone's opinion is NOT a setup. My chart is my only truth."</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    TradingCompanion Rulebook — Review weekly. Internalize daily. Break none.<br>
+    Last updated: July 2026
+  </div>
+</div>
+</body>
+</html>

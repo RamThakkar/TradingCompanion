@@ -79,4 +79,16 @@ public class SignalRService : IEventBroadcaster
             _logger.LogError(ex, "Error broadcasting setups");
         }
     }
+
+    public async Task BroadcastPnLUpdateAsync(object pnlData)
+    {
+        try
+        {
+            await _hubContext.Clients.All.SendAsync("ReceivePnLUpdate", pnlData);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error broadcasting P&L update");
+        }
+    }
 }

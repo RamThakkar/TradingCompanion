@@ -77,6 +77,7 @@ public static class CoreServiceCollectionExtensions
         services.AddScoped<SetupBase, Setup21_PDLLiquidityGrab>();
         services.AddScoped<SetupBase, Setup23_InsideBarExplosion>();
         services.AddScoped<SetupBase, Setup24_EngulfingBreakout>();
+        services.AddScoped<SetupBase, Setup27_QuarterlyRebalancing>();
 
         // Trailing Stop Manager
         services.AddScoped<Engine.TrailingStopManager>();

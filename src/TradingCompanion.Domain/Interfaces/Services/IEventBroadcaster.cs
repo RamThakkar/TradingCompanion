@@ -10,4 +10,5 @@ public interface IEventBroadcaster
     Task BroadcastTradeUpdateAsync(object tradeData);
     Task BroadcastMarketContextAsync(object context);
     Task BroadcastSetupsAsync(object setups);
+    Task BroadcastPnLUpdateAsync(object pnlData);
 }

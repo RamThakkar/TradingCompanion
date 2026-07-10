@@ -58,11 +58,11 @@ public class Setup17_ATRSpikeScalp : SetupBase
     private const decimal ScalpT1_Multiplier = 1.2m;
     private const decimal ScalpT2_Multiplier = 2.0m;
 
-    // Squeeze detection params
+    // Squeeze detection params — TIGHTENED (only fire on very clear squeezes)
     private const int MinConsolidationCandles = 4;
-    private const decimal ConsolidationBodyThreshold = 0.50m; // Bodies < 50% of avg = "in range"
-    private const decimal BreakoutBodyMultiplier = 1.8m;      // Spike candle body > 1.8× avg
-    private const decimal MinBreakoutBodyRatio = 0.60m;       // Breakout candle must be strong (not wicky)
+    private const decimal ConsolidationBodyThreshold = 0.40m; // Bodies < 40% of avg (was 50% — tighter)
+    private const decimal BreakoutBodyMultiplier = 2.2m;      // Spike candle body > 2.2× avg (was 1.8×)
+    private const decimal MinBreakoutBodyRatio = 0.65m;       // Breakout candle must be strong (was 0.60)
 
     public Setup17_ATRSpikeScalp(
         ITechnicalIndicatorService indicatorService,

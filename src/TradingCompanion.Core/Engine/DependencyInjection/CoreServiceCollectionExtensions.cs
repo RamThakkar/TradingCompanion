@@ -42,6 +42,9 @@ public static class CoreServiceCollectionExtensions
         services.AddScoped<MarketStructure.MultiTimeframeAnalyzer>();
         services.AddScoped<MarketStructure.SignalQualityGrader>();
 
+        // Register Pre-Move Alert Engine
+        services.AddScoped<PreMoveAlertEngine>();
+
         // Register Performance Service
         services.AddScoped<IPerformanceService, PerformanceService>();
 

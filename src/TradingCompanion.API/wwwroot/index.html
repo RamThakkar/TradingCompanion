@@ -103,6 +103,22 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--t1);min-hei
 
 /* Daily P&L Widget */
 .pnl-grid{text-align:center}
+
+/* Pre-Move Alert */
+#preMoveCard{transition:.3s}
+#preMoveCard.warm{border-color:var(--gold);box-shadow:0 0 12px rgba(255,184,48,.15)}
+#preMoveCard.hot{border-color:var(--gold);animation:alertPulse 1.5s infinite}
+#preMoveCard.imminent{border-color:var(--red);animation:alertPulse 0.8s infinite}
+@keyframes alertPulse{0%,100%{box-shadow:0 0 8px rgba(255,184,48,.2)}50%{box-shadow:0 0 24px rgba(255,184,48,.5)}}
+.premove-score{font-size:32px;font-weight:900;text-align:center;margin-bottom:4px;font-variant-numeric:tabular-nums}
+.premove-score.warm{color:var(--gold)}.premove-score.hot{color:var(--gold)}.premove-score.imminent{color:var(--red)}
+.premove-label{text-align:center;font-size:11px;color:var(--t2);margin-bottom:10px;font-weight:600}
+.premove-signals{font-size:11px;color:var(--t2);line-height:1.8}
+.premove-signals div{padding:3px 0;border-bottom:1px solid var(--brd)}
+.premove-signals div:last-child{border-bottom:none}
+.premove-signals div::before{content:"⚡ ";opacity:.6}
+.premove-direction{margin-top:10px;font-size:12px;font-weight:700;text-align:center;padding:6px;border-radius:8px;background:var(--bg2)}
+.premove-eta{text-align:center;font-size:10px;color:var(--t3);margin-top:6px}
 .pnl-main{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;margin-bottom:2px}
 .pnl-main.profit{color:var(--green)}.pnl-main.loss{color:var(--red)}.pnl-main.flat{color:var(--t2)}
 .pnl-amount{font-size:12px;color:var(--t2);margin-bottom:10px}
@@ -187,6 +203,18 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--t1);min-hei
 
     <!-- Side Column -->
     <div class="side-col">
+      <!-- Pre-Move Alert -->
+      <div class="card" id="preMoveCard" style="display:none">
+        <div class="card-h"><span class="card-t">⚡ Movement Alert</span><span class="badge badge-gold" id="preMoveLevel">--</span></div>
+        <div id="preMoveBody">
+          <div class="premove-score" id="preMoveScore">0</div>
+          <div class="premove-label" id="preMoveLabel">Analyzing...</div>
+          <div class="premove-signals" id="preMoveSignals"></div>
+          <div class="premove-direction" id="preMoveDir"></div>
+          <div class="premove-eta" id="preMoveEta"></div>
+        </div>
+      </div>
+
       <!-- Daily P&L -->
       <div class="card" id="pnlCard">
         <div class="card-h"><span class="card-t">Today's P&L</span><span class="badge badge-green" id="pnlStatus">Active</span></div>
@@ -487,6 +515,36 @@ function renderPnL() {
   else if (p.netPoints < 0) { statusEl.textContent = 'LOSS'; statusEl.className = 'badge badge-red'; }
   else { statusEl.textContent = 'Active'; statusEl.className = 'badge badge-blue'; }
 }
+
+connection.on('ReceivePreMoveAlert', (alert) => {
+  if (!alert || !alert.symbol) return;
+  if (alert.symbol !== state.activeSymbol) return;
+  const card = document.getElementById('preMoveCard');
+  if (!alert.shouldAlert) { card.style.display = 'none'; card.className = 'card'; return; }
+
+  card.style.display = 'block';
+  const lvl = alert.level >= 4 ? 'imminent' : alert.level >= 3 ? 'hot' : 'warm';
+  card.className = 'card ' + lvl;
+
+  document.getElementById('preMoveScore').textContent = alert.score;
+  document.getElementById('preMoveScore').className = 'premove-score ' + lvl;
+
+  const levelEl = document.getElementById('preMoveLevel');
+  levelEl.textContent = lvl === 'imminent' ? '🔴 IMMINENT' : lvl === 'hot' ? '🟠 HOT' : '🟡 WARM';
+  levelEl.className = 'badge ' + (lvl === 'imminent' ? 'badge-red' : 'badge-gold');
+
+  document.getElementById('preMoveLabel').textContent =
+    lvl === 'imminent' ? 'Big move in 1-2 candles!' : lvl === 'hot' ? 'Movement building!' : 'Compression detected';
+
+  const sigsEl = document.getElementById('preMoveSignals');
+  sigsEl.innerHTML = (alert.signals || []).map(s => `<div>${s}</div>`).join('');
+
+  const dirEl = document.getElementById('preMoveDir');
+  dirEl.textContent = alert.directionHint || '';
+  dirEl.style.color = (alert.directionHint || '').includes('BULLISH') ? 'var(--green)' : (alert.directionHint || '').includes('BEARISH') ? 'var(--red)' : 'var(--t2)';
+
+  document.getElementById('preMoveEta').textContent = alert.expectedIn ? '⏱ Expected: ' + alert.expectedIn : '';
+});
 
 function setConnState(on, text) {
   state.connected = on;

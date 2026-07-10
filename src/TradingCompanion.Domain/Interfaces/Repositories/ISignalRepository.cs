@@ -21,4 +21,7 @@ public interface ISignalRepository : IRepository<Signal>
     Task MarkSignalAsTakenAsync(long signalId);
 
     Task MarkSignalAsConfirmedAsync(long signalId);
+
+    /// <summary>Get all signals with their trade results for performance analysis.</summary>
+    Task<IReadOnlyList<Signal>> GetSignalsWithResultsAsync(DateTime startDate, DateTime endDate);
 }

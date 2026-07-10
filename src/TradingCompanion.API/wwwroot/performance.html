@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Engine Performance — TradingCompanion</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+<style>
+:root{--bg:#0a0d12;--bg2:#111820;--card:#161f2c;--brd:#1e2d40;--t1:#eaf0f8;--t2:#8fa4c8;--t3:#5a7298;
+--green:#00e4b8;--gbg:rgba(0,228,184,.08);--red:#ff4d6a;--rbg:rgba(255,77,106,.08);
+--gold:#ffb830;--goldbg:rgba(255,184,48,.08);--blue:#5090ff;--bbg:rgba(80,144,255,.08);
+--purple:#a855f7;--pbg:rgba(168,85,247,.08);--r:14px;--rs:8px}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--t1);min-height:100vh}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-thumb{background:var(--brd);border-radius:4px}
+.container{max-width:1200px;margin:0 auto;padding:20px 16px}
+
+/* Header */
+.hdr{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;background:var(--card);border:1px solid var(--brd);border-radius:var(--r);margin-bottom:16px;flex-wrap:wrap;gap:10px}
+.hdr-l{display:flex;align-items:center;gap:14px}
+.logo{font-size:18px;font-weight:800;background:linear-gradient(135deg,var(--blue),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hdr-r{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.filter-btn{padding:6px 14px;border:1px solid var(--brd);background:var(--bg2);color:var(--t2);border-radius:var(--rs);cursor:pointer;font-size:11px;font-weight:600;font-family:inherit;transition:.2s}
+.filter-btn:hover{color:var(--t1);border-color:var(--t3)}.filter-btn.active{background:var(--bbg);color:var(--blue);border-color:var(--blue)}
+.back-link{font-size:11px;color:var(--t3);text-decoration:none}.back-link:hover{color:var(--blue)}
+
+/* Stats Grid */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:16px}
+.stat-card{background:var(--card);border:1px solid var(--brd);border-radius:var(--r);padding:16px;text-align:center}
+.stat-val{font-size:28px;font-weight:900;margin-bottom:2px;font-variant-numeric:tabular-nums}
+.stat-val.green{color:var(--green)}.stat-val.red{color:var(--red)}.stat-val.blue{color:var(--blue)}.stat-val.gold{color:var(--gold)}
+.stat-lbl{font-size:9px;color:var(--t3);text-transform:uppercase;letter-spacing:.8px;font-weight:700}
+
+/* Setup Breakdown */
+.breakdown{background:var(--card);border:1px solid var(--brd);border-radius:var(--r);padding:16px;margin-bottom:16px}
+.breakdown-title{font-size:11px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.8px;margin-bottom:12px}
+.setup-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--brd)}
+.setup-row:last-child{border-bottom:none}
+.setup-name{font-size:12px;font-weight:600;color:var(--t1);width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.setup-bar-wrap{flex:1;height:8px;background:var(--bg);border-radius:4px;overflow:hidden;position:relative}
+.setup-bar{height:100%;border-radius:4px;transition:width .5s}.setup-bar.good{background:linear-gradient(90deg,var(--green),#00ffc8)}.setup-bar.avg{background:linear-gradient(90deg,var(--gold),#ffe066)}.setup-bar.bad{background:linear-gradient(90deg,var(--red),#ff8a9e)}
+.setup-stats{font-size:11px;color:var(--t2);width:140px;text-align:right;font-variant-numeric:tabular-nums}
+.setup-wr{font-size:11px;font-weight:700;width:50px;text-align:right}
+.setup-wr.good{color:var(--green)}.setup-wr.avg{color:var(--gold)}.setup-wr.bad{color:var(--red)}
+
+/* Signal Table */
+.table-wrap{background:var(--card);border:1px solid var(--brd);border-radius:var(--r);overflow:hidden}
+.table-hdr{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--brd)}
+.table-title{font-size:11px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.8px}
+.table-count{font-size:11px;color:var(--t2)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead{background:var(--bg2)}
+th{padding:10px 12px;text-align:left;font-size:10px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--brd)}
+td{padding:10px 12px;border-bottom:1px solid var(--brd);color:var(--t2);font-variant-numeric:tabular-nums}
+tr:hover td{background:var(--bg2)}
+.dir-badge{font-size:10px;font-weight:700;padding:2px 8px;border-radius:6px}
+.dir-badge.buy{background:var(--gbg);color:var(--green)}.dir-badge.sell{background:var(--rbg);color:var(--red)}
+.result-badge{font-size:10px;font-weight:700;padding:3px 10px;border-radius:6px}
+.result-badge.win{background:var(--gbg);color:var(--green)}.result-badge.loss{background:var(--rbg);color:var(--red)}
+.result-badge.be{background:var(--goldbg);color:var(--gold)}.result-badge.open{background:var(--bbg);color:var(--blue)}
+.pnl-val{font-weight:700}.pnl-val.pos{color:var(--green)}.pnl-val.neg{color:var(--red)}
+.grade-badge{font-size:10px;font-weight:800;padding:2px 6px;border-radius:6px}
+.grade-badge.a-plus{background:linear-gradient(135deg,#ffd700,#ff8c00);color:#000}
+.grade-badge.a{background:var(--gbg);color:var(--green)}.grade-badge.b{background:var(--bbg);color:var(--blue)}
+
+/* Empty State */
+.empty{text-align:center;padding:60px 20px;color:var(--t3)}.empty-icon{font-size:40px;margin-bottom:10px;opacity:.4}.empty-msg{font-size:13px}
+
+/* Loading */
+.loading{text-align:center;padding:40px;color:var(--t3);font-size:12px}
+</style>
+</head>
+<body>
+<div class="container">
+  <!-- Header -->
+  <div class="hdr">
+    <div class="hdr-l">
+      <div class="logo">Engine Performance</div>
+      <a href="/" class="back-link">← Back to Dashboard</a>
+    </div>
+    <div class="hdr-r">
+      <button class="filter-btn active" onclick="setFilter('today')">Today</button>
+      <button class="filter-btn" onclick="setFilter('week')">This Week</button>
+      <button class="filter-btn" onclick="setFilter('month')">This Month</button>
+      <button class="filter-btn" onclick="setFilter('all')">All Time</button>
+      <select id="symbolFilter" onchange="loadData()" style="padding:6px 10px;border:1px solid var(--brd);background:var(--bg2);color:var(--t1);border-radius:var(--rs);font-size:11px;font-family:inherit">
+        <option value="ALL">All Symbols</option>
+        <option value="NIFTY">NIFTY</option>
+        <option value="BANKNIFTY">BANKNIFTY</option>
+        <option value="SENSEX">SENSEX</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Stats Cards -->
+  <div class="stats" id="statsGrid">
+    <div class="stat-card"><div class="stat-val blue" id="statTotal">--</div><div class="stat-lbl">Total Signals</div></div>
+    <div class="stat-card"><div class="stat-val green" id="statWins">--</div><div class="stat-lbl">Wins</div></div>
+    <div class="stat-card"><div class="stat-val red" id="statLosses">--</div><div class="stat-lbl">Losses</div></div>
+    <div class="stat-card"><div class="stat-val gold" id="statWinRate">--</div><div class="stat-lbl">Win Rate</div></div>
+    <div class="stat-card"><div class="stat-val green" id="statNetPnL">--</div><div class="stat-lbl">Net P&L (pts)</div></div>
+    <div class="stat-card"><div class="stat-val blue" id="statPF">--</div><div class="stat-lbl">Profit Factor</div></div>
+    <div class="stat-card"><div class="stat-val gold" id="statAvgWin">--</div><div class="stat-lbl">Avg Win (pts)</div></div>
+    <div class="stat-card"><div class="stat-val red" id="statMaxDD">--</div><div class="stat-lbl">Max Drawdown</div></div>
+  </div>
+
+  <!-- Setup Breakdown -->
+  <div class="breakdown">
+    <div class="breakdown-title">Per-Setup Accuracy</div>
+    <div id="setupBreakdown"><div class="loading">Loading setup data...</div></div>
+  </div>
+
+  <!-- Signal History Table -->
+  <div class="table-wrap">
+    <div class="table-hdr">
+      <span class="table-title">Signal History</span>
+      <span class="table-count" id="tableCount">0 signals</span>
+    </div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Symbol</th>
+            <th>Direction</th>
+            <th>Setup</th>
+            <th>Grade</th>
+            <th>Entry</th>
+            <th>SL</th>
+            <th>Target</th>
+            <th>Exit</th>
+            <th>P&L</th>
+            <th>Result</th>
+          </tr>
+        </thead>
+        <tbody id="signalTable">
+          <tr><td colspan="11"><div class="empty"><div class="empty-icon">📊</div><div class="empty-msg">No signals found for this period</div></div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+let currentFilter = 'today';
+let signals = [];
+
+function setFilter(f) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.toggle('active', b.textContent.toLowerCase().includes(f)));
+  loadData();
+}
+
+async function loadData() {
+  const symbol = document.getElementById('symbolFilter').value;
+  const days = currentFilter === 'today' ? 1 : currentFilter === 'week' ? 7 : currentFilter === 'month' ? 30 : 365;
+
+  try {
+    // Fetch signals from API
+    const res = await fetch(`/api/performance/signals?days=${days}&symbol=${symbol}`);
+    if (!res.ok) throw new Error('API error');
+    const data = await res.json();
+    signals = data.data || data || [];
+    renderStats(signals);
+    renderBreakdown(signals);
+    renderTable(signals);
+  } catch (err) {
+    console.error('Failed to load data:', err);
+    // Show empty state
+    renderStats([]);
+    renderBreakdown([]);
+    renderTable([]);
+  }
+}
+
+function renderStats(sigs) {
+  const total = sigs.length;
+  const wins = sigs.filter(s => s.profitPoints > 0).length;
+  const losses = sigs.filter(s => s.profitPoints < 0).length;
+  const winRate = total > 0 ? (wins / total * 100) : 0;
+  const totalProfit = sigs.filter(s => s.profitPoints > 0).reduce((sum, s) => sum + s.profitPoints, 0);
+  const totalLoss = Math.abs(sigs.filter(s => s.profitPoints < 0).reduce((sum, s) => sum + s.profitPoints, 0));
+  const netPnL = totalProfit - totalLoss;
+  const pf = totalLoss > 0 ? (totalProfit / totalLoss) : 0;
+  const avgWin = wins > 0 ? (totalProfit / wins) : 0;
+
+  // Max drawdown
+  let peak = 0, maxDD = 0, running = 0;
+  sigs.forEach(s => {
+    running += s.profitPoints || 0;
+    if (running > peak) peak = running;
+    const dd = peak - running;
+    if (dd > maxDD) maxDD = dd;
+  });
+
+  document.getElementById('statTotal').textContent = total;
+  document.getElementById('statWins').textContent = wins;
+  document.getElementById('statLosses').textContent = losses;
+  document.getElementById('statWinRate').textContent = winRate.toFixed(1) + '%';
+  document.getElementById('statNetPnL').textContent = (netPnL >= 0 ? '+' : '') + netPnL.toFixed(0);
+  document.getElementById('statNetPnL').className = 'stat-val ' + (netPnL >= 0 ? 'green' : 'red');
+  document.getElementById('statPF').textContent = pf.toFixed(2);
+  document.getElementById('statAvgWin').textContent = '+' + avgWin.toFixed(0);
+  document.getElementById('statMaxDD').textContent = '-' + maxDD.toFixed(0);
+}
+
+function renderBreakdown(sigs) {
+  const panel = document.getElementById('setupBreakdown');
+  if (!sigs.length) { panel.innerHTML = '<div class="empty"><div class="empty-msg">No data yet</div></div>'; return; }
+
+  const groups = {};
+  sigs.forEach(s => {
+    const name = s.setupName || s.setup || 'Unknown';
+    if (!groups[name]) groups[name] = { wins: 0, losses: 0, total: 0, pnl: 0 };
+    groups[name].total++;
+    groups[name].pnl += s.profitPoints || 0;
+    if (s.profitPoints > 0) groups[name].wins++; else groups[name].losses++;
+  });
+
+  const sorted = Object.entries(groups).sort((a, b) => (b[1].wins / b[1].total) - (a[1].wins / a[1].total));
+
+  panel.innerHTML = sorted.map(([name, g]) => {
+    const wr = g.total > 0 ? (g.wins / g.total * 100) : 0;
+    const cls = wr >= 65 ? 'good' : wr >= 50 ? 'avg' : 'bad';
+    return `<div class="setup-row">
+      <span class="setup-name">${name}</span>
+      <div class="setup-bar-wrap"><div class="setup-bar ${cls}" style="width:${wr}%"></div></div>
+      <span class="setup-stats">${g.wins}W / ${g.losses}L (${g.pnl >= 0 ? '+' : ''}${g.pnl.toFixed(0)}pts)</span>
+      <span class="setup-wr ${cls}">${wr.toFixed(0)}%</span>
+    </div>`;
+  }).join('');
+}
+
+function renderTable(sigs) {
+  const tbody = document.getElementById('signalTable');
+  document.getElementById('tableCount').textContent = sigs.length + ' signals';
+
+  if (!sigs.length) {
+    tbody.innerHTML = '<tr><td colspan="11"><div class="empty"><div class="empty-icon">📊</div><div class="empty-msg">No signals found for this period</div></div></td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = sigs.slice(0, 100).map(s => {
+    const dir = (s.signalType === 0 || s.direction === 'BuyCall') ? 'buy' : 'sell';
+    const pnl = s.profitPoints || 0;
+    const result = s.status === 'Open' ? 'open' : pnl > 0 ? 'win' : pnl === 0 ? 'be' : 'loss';
+    const resultLabel = result === 'win' ? 'WIN' : result === 'loss' ? 'LOSS' : result === 'be' ? 'B/E' : 'OPEN';
+    const grade = s.grade || (s.confidenceScore >= 80 ? 'A+' : s.confidenceScore >= 70 ? 'A' : 'B');
+    const gradeClass = grade === 'A+' ? 'a-plus' : grade === 'A' ? 'a' : 'b';
+    const time = s.generatedAt ? new Date(s.generatedAt).toLocaleString('en-IN', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit', timeZone:'Asia/Kolkata' }) : '--';
+
+    return `<tr>
+      <td>${time}</td>
+      <td style="font-weight:600">${s.symbol || s.symbolCode || '--'}</td>
+      <td><span class="dir-badge ${dir}">${dir === 'buy' ? '▲ BUY' : '▼ SELL'}</span></td>
+      <td>${s.setupName || s.setup || '--'}</td>
+      <td><span class="grade-badge ${gradeClass}">${grade}</span></td>
+      <td>${s.entryPrice ? s.entryPrice.toFixed(1) : '--'}</td>
+      <td>${s.stopLoss ? s.stopLoss.toFixed(1) : '--'}</td>
+      <td>${s.target1 ? s.target1.toFixed(1) : '--'}</td>
+      <td>${s.exitPrice ? s.exitPrice.toFixed(1) : '--'}</td>
+      <td><span class="pnl-val ${pnl >= 0 ? 'pos' : 'neg'}">${pnl >= 0 ? '+' : ''}${pnl.toFixed(0)}</span></td>
+      <td><span class="result-badge ${result}">${resultLabel}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// Initial load
+loadData();
+</script>
+</body>
+</html>

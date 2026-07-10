@@ -38,6 +38,12 @@ public class Signal : BaseEntity
     public bool IsConfirmed { get; set; }
     public DateTime? ConfirmedAt { get; set; }
 
+    // ===== TRADE RESULT (filled when trade completes) =====
+    public decimal? ExitPrice { get; set; }
+    public decimal? ProfitPoints { get; set; }
+    public DateTime? ExitTime { get; set; }
+    public string? ExitReason { get; set; } // "T1 Hit", "SL Hit", "Trail Exit", "Manual"
+
     // ===== RANKING =====
     public int Rank { get; set; }
     public bool IsRecommended { get; set; }

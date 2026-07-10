@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using TradingCompanion.Domain.Enums;
+using TradingCompanion.Domain.Interfaces;
 using TradingCompanion.Domain.Interfaces.Services;
 
 namespace TradingCompanion.API.Controllers;
@@ -10,10 +12,14 @@ namespace TradingCompanion.API.Controllers;
 public class PerformanceController : BaseApiController
 {
     private readonly IPerformanceService _performanceService;
+    private readonly IUnitOfWork _unitOfWork;
 
-    public PerformanceController(IPerformanceService performanceService)
+    public PerformanceController(
+        IPerformanceService performanceService,
+        IUnitOfWork unitOfWork)
     {
         _performanceService = performanceService;
+        _unitOfWork = unitOfWork;
     }
 
     /// <summary>Get today's performance for a symbol.</summary>
@@ -64,5 +70,59 @@ public class PerformanceController : BaseApiController
     {
         var accuracy = await _performanceService.GetSetupAccuracyAsync(setupType, windowMonths);
         return Ok(accuracy);
+    }
+
+    /// <summary>
+    /// Get signal history with results (for performance.html page).
+    /// Returns all signals with entry, exit, P&L, grade, setup info.
+    /// 
+    /// GET /api/performance/signals?days=7&symbol=ALL
+    /// </summary>
+    [HttpGet("signals")]
+    public async Task<IActionResult> GetSignalHistory([FromQuery] int days = 1, [FromQuery] string symbol = "ALL")
+    {
+        var startDate = DateTime.UtcNow.AddDays(-days);
+        var endDate = DateTime.UtcNow;
+
+        var signals = await _unitOfWork.SignalRepository.GetSignalsWithResultsAsync(startDate, endDate);
+
+        // Filter by symbol if not "ALL"
+        if (symbol != "ALL" && !string.IsNullOrEmpty(symbol))
+        {
+            signals = signals.Where(s => s.Symbol?.Code == symbol.ToUpper()).ToList();
+        }
+
+        var result = signals.Select(s => new
+        {
+            s.Id,
+            Symbol = s.Symbol?.Code ?? "UNKNOWN",
+            SignalType = s.SignalType.ToString(),
+            Direction = s.SignalType == SignalType.BuyCall ? "BuyCall" : "BuyPut",
+            Setup = s.Setup.ToString(),
+            SetupName = FormatSetupName(s.Setup),
+            Grade = s.ConfidenceScore >= 80 ? "A+" : s.ConfidenceScore >= 70 ? "A" : "B",
+            s.EntryPrice,
+            s.StopLoss,
+            s.Target1,
+            s.Target2,
+            ExitPrice = s.ExitPrice ?? 0m,
+            ProfitPoints = s.ProfitPoints ?? 0m,
+            s.ConfidenceScore,
+            s.ProbabilityScore,
+            s.RiskRewardRatio,
+            s.Reason,
+            Status = s.IsTaken ? (s.ProfitPoints > 0 ? "Win" : s.ProfitPoints < 0 ? "Loss" : "Breakeven") : "Open",
+            GeneratedAt = s.GeneratedAt,
+            s.IsRecommended
+        }).OrderByDescending(s => s.GeneratedAt).ToList();
+
+        return Ok(result);
+    }
+
+    private static string FormatSetupName(SetupType setup)
+    {
+        return setup.ToString()
+            .Replace("Setup", "")
+            .Replace("_", " — ");
     }
 }

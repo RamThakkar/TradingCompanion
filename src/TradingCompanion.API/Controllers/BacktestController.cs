@@ -116,7 +116,7 @@ public class BacktestController : BaseApiController
         if (candles.Count < 100)
             return Ok(new { Error = $"Not enough data. Found: {candles.Count} candles" });
 
-        var analyzer = new Backtesting.ScalpPatternAnalyzer(
+        var analyzer = new TradingCompanion.Core.Backtesting.ScalpPatternAnalyzer(
             HttpContext.RequestServices.GetRequiredService<Domain.Interfaces.Services.ITechnicalIndicatorService>());
 
         var result = analyzer.AnalyzeSqueezeBreakouts(symbol, candles);

@@ -144,8 +144,64 @@ public abstract class SetupBase
     }
 
     /// <summary>
-    /// Create a signal evaluation result.
-    /// Uses standard 40pt SL with dynamic targets (minimum floor).
+    /// Create a signal evaluation result with full enrichment (Direction, CandleStrength, Fibonacci).
+    /// Uses ATR-based SL/Target that scales per symbol.
+    /// </summary>
+    protected SignalEvaluation CreateSignal(
+        SignalType signalType,
+        decimal entryPrice,
+        decimal stopLoss,
+        decimal target1,
+        decimal target2,
+        string reason,
+        decimal confidenceBoost,
+        IReadOnlyList<Candle> candles,
+        DailyData dailyData)
+    {
+        var risk = Math.Abs(entryPrice - stopLoss);
+        var reward1 = Math.Abs(target1 - entryPrice);
+
+        // Calculate enrichment
+        var ema = _indicatorService.CalculateEMA(candles, 20);
+        var currentCandle = candles.Last();
+
+        // Direction: based on price vs EMA20
+        var direction = entryPrice > ema ? "Bullish" : entryPrice < ema ? "Bearish" : "Neutral";
+
+        // Candle strength
+        var candleStrength = currentCandle.Strength.ToString();
+
+        // Fibonacci: calculate from previous day range
+        var fibLevels = _indicatorService.CalculateFibonacciLevels(
+            dailyData.PDH, dailyData.PDL, dailyData.PDC > dailyData.PDO);
+        var fibLevel = _indicatorService.GetNearestFibLevel(entryPrice, fibLevels);
+        var hasFibConfluence = fibLevel != "None";
+
+        // Boost confidence if near Fibonacci golden ratio
+        var fibBoost = fibLevel == "61.8%" ? 8m : fibLevel == "50%" ? 5m : fibLevel == "38.2%" ? 3m : 0m;
+
+        return new SignalEvaluation
+        {
+            Setup = Type,
+            SignalType = signalType,
+            EntryPrice = entryPrice,
+            StopLoss = stopLoss,
+            Target1 = target1,
+            Target2 = target2,
+            RiskReward = risk > 0 ? Math.Round(reward1 / risk, 2) : 0,
+            ConfidenceScore = Math.Min(100, BaseWinRate + confidenceBoost + fibBoost),
+            ProbabilityScore = 0,
+            Reason = reason,
+            IsTriggered = true,
+            Direction = direction,
+            CandleStrength = candleStrength,
+            FibLevel = fibLevel,
+            HasFibConfluence = hasFibConfluence
+        };
+    }
+
+    /// <summary>
+    /// Simple signal creation without enrichment (backward compatibility).
     /// </summary>
     protected SignalEvaluation CreateSignal(
         SignalType signalType,

@@ -39,10 +39,11 @@ public class SignalEngineResult
 }
 
 /// <summary>
-/// Individual signal evaluation
+/// Individual signal evaluation — enriched with market context at signal time.
 /// </summary>
 public class SignalEvaluation
 {
+    // ===== CORE SIGNAL =====
     public SetupType Setup { get; set; }
     public SignalType SignalType { get; set; }
     public decimal EntryPrice { get; set; }
@@ -57,4 +58,18 @@ public class SignalEvaluation
     public bool IsRecommended { get; set; }
     public bool IsTriggered { get; set; }
     public string SetupName => Setup.ToString();
+
+    // ===== ENRICHMENT (added at signal time for analysis) =====
+
+    /// <summary>Market direction: Bullish, Bearish, Neutral (based on price vs EMA20)</summary>
+    public string Direction { get; set; } = "Neutral";
+
+    /// <summary>Strength of the trigger candle: StrongBullish, StrongBearish, Doji, Pinbar, Neutral</summary>
+    public string CandleStrength { get; set; } = "Neutral";
+
+    /// <summary>Nearest Fibonacci level if within 0.3% (e.g., "61.8%", "38.2%", or "None")</summary>
+    public string FibLevel { get; set; } = "None";
+
+    /// <summary>Is the signal aligned with Fibonacci support/resistance?</summary>
+    public bool HasFibConfluence { get; set; }
 }

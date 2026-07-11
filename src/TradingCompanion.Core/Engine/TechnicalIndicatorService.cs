@@ -100,7 +100,11 @@ public class TechnicalIndicatorService : ITechnicalIndicatorService
 
         var plusDI = avgPlusDM / avgTR * 100;
         var minusDI = avgMinusDM / avgTR * 100;
-        var dx = Math.Abs(plusDI - minusDI) / (plusDI + minusDI) * 100;
+
+        var diSum = plusDI + minusDI;
+        if (diSum == 0) return 0; // No directional movement at all
+
+        var dx = Math.Abs(plusDI - minusDI) / diSum * 100;
 
         return Math.Round(dx, 2);
     }
@@ -151,11 +155,10 @@ public class TechnicalIndicatorService : ITechnicalIndicatorService
         var candleList = candles.ToList();
         if (!candleList.Any()) return 0;
 
-        var totalValue = candleList.Sum(c => c.Close * c.Volume);
         var totalVolume = candleList.Sum(c => c.Volume);
-
         if (totalVolume == 0) return candleList.Last().Close;
 
+        var totalValue = candleList.Sum(c => c.Close * c.Volume);
         return Math.Round(totalValue / totalVolume, 2);
     }
 

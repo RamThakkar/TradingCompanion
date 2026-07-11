@@ -133,6 +133,19 @@ public class AngelOneWebSocketService : BackgroundService
         var clientCode = _authService.GetClientCode();
         var apiKey = _authService.GetApiKey();
 
+        // Guard: if auth failed, skip connection attempt
+        if (string.IsNullOrEmpty(feedToken) || string.IsNullOrEmpty(clientCode))
+        {
+            _logger.LogWarning("Cannot connect to WebSocket — missing feed token or client code. Retrying auth...");
+            await _authService.RefreshAuthenticationAsync();
+            feedToken = _authService.GetFeedToken();
+            clientCode = _authService.GetClientCode();
+            if (string.IsNullOrEmpty(feedToken))
+            {
+                throw new InvalidOperationException("Auth refresh failed, cannot get feed token");
+            }
+        }
+
         // Connect with auth params in query string
         var wsUrl = $"{WebSocketUrl}?clientCode={clientCode}&feedToken={feedToken}&apiKey={apiKey}";
 

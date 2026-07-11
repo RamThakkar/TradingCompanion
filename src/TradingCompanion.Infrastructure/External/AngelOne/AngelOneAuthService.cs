@@ -65,6 +65,7 @@ public class AngelOneAuthService
             _logger.LogInformation("Authenticating with Angel One... (TOTP generated)");
 
             using var httpClient = new HttpClient();
+            httpClient.Timeout = TimeSpan.FromSeconds(30); // Prevent indefinite blocking
             httpClient.DefaultRequestHeaders.Clear();
 
             // Required SmartAPI headers
@@ -159,16 +160,22 @@ public class AngelOneAuthService
 
     public string GetFeedToken()
     {
-        if (!IsAuthenticated())
-            throw new InvalidOperationException("Not authenticated. Call AuthenticateAsync() first.");
-        return _feedToken ?? throw new InvalidOperationException("FeedToken not available");
+        if (!IsAuthenticated() || string.IsNullOrEmpty(_feedToken))
+        {
+            _logger.LogWarning("GetFeedToken called but not authenticated or token missing");
+            return string.Empty; // Return empty instead of throwing — callers handle gracefully
+        }
+        return _feedToken;
     }
 
     public string GetJwtToken()
     {
-        if (!IsAuthenticated())
-            throw new InvalidOperationException("Not authenticated. Call AuthenticateAsync() first.");
-        return _jwtToken!;
+        if (!IsAuthenticated() || string.IsNullOrEmpty(_jwtToken))
+        {
+            _logger.LogWarning("GetJwtToken called but not authenticated");
+            return string.Empty;
+        }
+        return _jwtToken;
     }
 
     public string GetClientCode() => _clientCode;
@@ -191,6 +198,7 @@ public class AngelOneAuthService
 
         var client = new HttpClient();
         client.BaseAddress = new Uri(BaseUrl);
+        client.Timeout = TimeSpan.FromSeconds(30); // Prevent indefinite blocking on API calls
         AddSmartApiHeaders(client);
         client.DefaultRequestHeaders.Add("Authorization", $"Bearer {_jwtToken}");
         return client;

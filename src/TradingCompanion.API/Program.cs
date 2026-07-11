@@ -171,30 +171,38 @@ using (var scope = app.Services.CreateScope())
 }
 
 // ===== SCHEDULE HANGFIRE JOBS =====
-RecurringJob.AddOrUpdate<DailyDataFetcherJob>(
-    "daily-data-fetcher",
-    job => job.ExecuteAsync(),
-    "45 3 * * 1-5"); // 9:15 AM IST (3:45 UTC) on weekdays
+try
+{
+    RecurringJob.AddOrUpdate<DailyDataFetcherJob>(
+        "daily-data-fetcher",
+        job => job.ExecuteAsync(),
+        "45 3 * * 1-5"); // 9:15 AM IST (3:45 UTC) on weekdays
 
-RecurringJob.AddOrUpdate<TradeMonitorJob>(
-    "trade-monitor",
-    job => job.ExecuteAsync(),
-    "* 3-10 * * 1-5"); // Every minute during market hours (9:00-15:30 IST = 3:30-10:00 UTC)
+    RecurringJob.AddOrUpdate<TradeMonitorJob>(
+        "trade-monitor",
+        job => job.ExecuteAsync(),
+        "* 3-10 * * 1-5"); // Every minute during market hours (9:00-15:30 IST = 3:30-10:00 UTC)
 
-RecurringJob.AddOrUpdate<RegimeCalculatorJob>(
-    "regime-calculator",
-    job => job.ExecuteAsync(),
-    "0 10 L * *"); // Last day of month at 3:30 PM IST (10:00 UTC)
+    RecurringJob.AddOrUpdate<RegimeCalculatorJob>(
+        "regime-calculator",
+        job => job.ExecuteAsync(),
+        "0 10 L * *"); // Last day of month at 3:30 PM IST (10:00 UTC)
 
-RecurringJob.AddOrUpdate<CandleBackfillJob>(
-    "candle-backfill",
-    job => job.ExecuteAsync(),
-    "0 3 * * 1-5"); // 8:30 AM IST (3:00 UTC) weekdays - before market opens
+    RecurringJob.AddOrUpdate<CandleBackfillJob>(
+        "candle-backfill",
+        job => job.ExecuteAsync(),
+        "0 3 * * 1-5"); // 8:30 AM IST (3:00 UTC) weekdays - before market opens
 
-RecurringJob.AddOrUpdate<TOTPRefreshJob>(
-    "totp-refresh",
-    job => job.ExecuteAsync(),
-    "*/5 3-10 * * 1-5"); // Every 5 minutes during market hours
+    RecurringJob.AddOrUpdate<TOTPRefreshJob>(
+        "totp-refresh",
+        job => job.ExecuteAsync(),
+        "*/5 3-10 * * 1-5"); // Every 5 minutes during market hours
+}
+catch (Exception ex)
+{
+    Log.Error(ex, "Failed to register Hangfire recurring jobs. Jobs will not run until next restart.");
+    // Don't crash the app — it can still serve API requests and dashboard without background jobs
+}
 
 // ===== START =====
 Log.Information("TradingCompanion API starting...");

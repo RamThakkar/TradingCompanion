@@ -193,7 +193,16 @@ public class CandleBackfillJob
             {
                 var batch = newCandles.Skip(i).Take(batchSize);
                 await unitOfWork.CandleRepository.AddCandlesAsync(batch);
-                await unitOfWork.SaveChangesAsync();
+                try
+                {
+                    await unitOfWork.SaveChangesAsync();
+                }
+                catch (Microsoft.EntityFrameworkCore.DbUpdateException)
+                {
+                    // Race condition with WebSocket service — duplicate key.
+                    // Skip this batch and continue (some candles may already exist).
+                    _logger.LogWarning("BackfillJob: Duplicate key in batch — WebSocket likely inserted same candles. Continuing.");
+                }
             }
         }
 

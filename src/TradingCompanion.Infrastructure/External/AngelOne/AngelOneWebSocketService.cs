@@ -312,6 +312,7 @@ public class AngelOneWebSocketService : BackgroundService
 
     /// <summary>
     /// Called when a candle closes. Stores in SQL + Redis and triggers signal engine on 15-min close.
+    /// BUG FIX: Now checks for existing candle before insert (prevents crash on WebSocket reconnect).
     /// </summary>
     private async Task OnCandleCompletedAsync(string symbol, CompletedCandle completed)
     {
@@ -320,6 +321,16 @@ public class AngelOneWebSocketService : BackgroundService
 
         var symbolEntity = await unitOfWork.SymbolRepository.GetByCodeAsync(symbol);
         if (symbolEntity == null) return;
+
+        // BUG FIX: Check if candle already exists (prevents duplicate insert on reconnect/overlap)
+        var exists = await unitOfWork.CandleRepository.HasCandleAsync(symbol, completed.TimeFrame, completed.Timestamp);
+        if (exists)
+        {
+            _logger.LogDebug("{Symbol} {TF} candle already exists at {Time:HH:mm}, skipping insert",
+                symbol, completed.TimeFrame, completed.Timestamp);
+            // Still trigger signal generation even if candle already stored
+            goto TriggerSignals;
+        }
 
         // Store in SQL Server
         var candleEntity = new Candle
@@ -336,11 +347,26 @@ public class AngelOneWebSocketService : BackgroundService
         };
 
         await unitOfWork.CandleRepository.AddAsync(candleEntity);
-        await unitOfWork.SaveChangesAsync();
+
+        try
+        {
+            await unitOfWork.SaveChangesAsync();
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateException ex)
+            when (ex.InnerException?.Message.Contains("duplicate", StringComparison.OrdinalIgnoreCase) == true
+               || ex.InnerException?.Message.Contains("unique", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            // Race condition: another thread/process inserted the same candle between our check and insert.
+            // This is expected during WebSocket reconnection. Safe to ignore.
+            _logger.LogDebug("{Symbol} {TF} duplicate candle at {Time:HH:mm} caught by DB constraint — safe to ignore",
+                symbol, completed.TimeFrame, completed.Timestamp);
+            goto TriggerSignals;
+        }
 
         _logger.LogDebug("{Symbol} {TF} candle stored: O={O:F2} H={H:F2} L={L:F2} C={C:F2}",
             symbol, completed.TimeFrame, completed.Open, completed.High, completed.Low, completed.Close);
 
+        TriggerSignals:
         // Trigger signal generation based on time of day:
         // 9:15-10:30: trigger on 5-min candle close (morning scalp setups)
         // 10:30+: trigger on 15-min candle close (main session setups)

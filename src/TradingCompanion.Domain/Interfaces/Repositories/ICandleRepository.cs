@@ -24,4 +24,16 @@ public interface ICandleRepository : IRepository<Candle>
     Task AddCandlesAsync(IEnumerable<Candle> candles);
 
     Task<bool> HasCandleAsync(string symbolCode, TimeFrame timeframe, DateTime timestamp);
+
+    /// <summary>
+    /// Fast duplicate check using symbolId directly (avoids N+1 symbol lookup).
+    /// Use this when you already have the symbolId (e.g., from WebSocket handler or backfill).
+    /// </summary>
+    Task<bool> HasCandleByIdAsync(long symbolId, TimeFrame timeframe, DateTime timestamp);
+
+    /// <summary>
+    /// Batch duplicate check — returns set of timestamps that already exist.
+    /// Much faster than calling HasCandleAsync per candle during backfill.
+    /// </summary>
+    Task<HashSet<DateTime>> GetExistingTimestampsAsync(long symbolId, TimeFrame timeframe, DateTime from, DateTime to);
 }

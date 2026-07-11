@@ -158,8 +158,8 @@ public class CandleBackfillJob
 
     /// <summary>
     /// Store a chunk of candles with duplicate prevention.
-    /// Uses HasCandleAsync to check each candle before inserting.
-    /// Batches inserts for efficiency.
+    /// BUG 5 FIX: Uses batch GetExistingTimestampsAsync (1 query per chunk)
+    /// instead of per-candle HasCandleAsync (N queries per chunk).
     /// </summary>
     private async Task<(int stored, int skipped)> StoreChunkWithDeduplicationAsync(
         IUnitOfWork unitOfWork,
@@ -167,21 +167,28 @@ public class CandleBackfillJob
         TimeFrame timeFrame,
         List<Candle> chunk)
     {
+        if (!chunk.Any()) return (0, 0);
+
+        // Get symbolId once for the entire chunk
+        var symbolEntity = await unitOfWork.SymbolRepository.GetByCodeAsync(symbolCode);
+        if (symbolEntity == null) return (0, chunk.Count);
+
+        // ONE batch query to get all existing timestamps in this chunk's range
+        var minTimestamp = chunk.Min(c => c.Timestamp);
+        var maxTimestamp = chunk.Max(c => c.Timestamp);
+        var existingTimestamps = await unitOfWork.CandleRepository
+            .GetExistingTimestampsAsync(symbolEntity.Id, timeFrame, minTimestamp, maxTimestamp);
+
         var newCandles = new List<Candle>();
         var skipped = 0;
 
         foreach (var candle in chunk)
         {
-            // Check if this exact candle already exists (by symbol + timeframe + timestamp)
-            var exists = await unitOfWork.CandleRepository.HasCandleAsync(
-                symbolCode, timeFrame, candle.Timestamp);
-
-            if (exists)
+            if (existingTimestamps.Contains(candle.Timestamp))
             {
                 skipped++;
                 continue;
             }
-
             newCandles.Add(candle);
         }
 

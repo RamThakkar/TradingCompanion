@@ -323,7 +323,7 @@ public class AngelOneWebSocketService : BackgroundService
         if (symbolEntity == null) return;
 
         // BUG FIX: Check if candle already exists (prevents duplicate insert on reconnect/overlap)
-        var exists = await unitOfWork.CandleRepository.HasCandleAsync(symbol, completed.TimeFrame, completed.Timestamp);
+        var exists = await unitOfWork.CandleRepository.HasCandleByIdAsync(symbolEntity.Id, completed.TimeFrame, completed.Timestamp);
         if (exists)
         {
             _logger.LogDebug("{Symbol} {TF} candle already exists at {Time:HH:mm}, skipping insert",
@@ -551,6 +551,7 @@ internal class MultiTimeframeCandleBuilder
 {
     private readonly string _symbol;
     private readonly Dictionary<TimeFrame, SingleCandleBuilder> _builders;
+    private readonly DailyCandleBuilder _dailyBuilder;
 
     public MultiTimeframeCandleBuilder(string symbol)
     {
@@ -561,6 +562,7 @@ internal class MultiTimeframeCandleBuilder
             { TimeFrame.FiveMinute, new SingleCandleBuilder(TimeFrame.FiveMinute, 5) },
             { TimeFrame.FifteenMinute, new SingleCandleBuilder(TimeFrame.FifteenMinute, 15) }
         };
+        _dailyBuilder = new DailyCandleBuilder();
     }
 
     public List<CompletedCandle> AddTick(decimal price, decimal volume, DateTime timestamp)
@@ -571,6 +573,11 @@ internal class MultiTimeframeCandleBuilder
             var candle = builder.AddTick(price, volume, timestamp);
             if (candle != null) completed.Add(candle);
         }
+
+        // Daily candle: accumulates all day, completes at 3:30 PM IST (market close)
+        var dailyCandle = _dailyBuilder.AddTick(price, volume, timestamp);
+        if (dailyCandle != null) completed.Add(dailyCandle);
+
         return completed;
     }
 }
@@ -581,6 +588,7 @@ internal class SingleCandleBuilder
     private readonly int _intervalMinutes;
     private DateTime _periodStart;
     private decimal _open, _high, _low, _close, _volume;
+    private decimal _lastCumulativeVolume; // BUG 3 FIX: track cumulative volume for delta calc
     private bool _hasData;
 
     public SingleCandleBuilder(TimeFrame timeFrame, int intervalMinutes)
@@ -589,7 +597,12 @@ internal class SingleCandleBuilder
         _intervalMinutes = intervalMinutes;
     }
 
-    public CompletedCandle? AddTick(decimal price, decimal volume, DateTime timestamp)
+    /// <summary>
+    /// Add a tick to the candle builder.
+    /// BUG 3 FIX: volume parameter is CUMULATIVE (volume_trade_today from Angel One).
+    /// We compute delta = current - last to get per-candle volume.
+    /// </summary>
+    public CompletedCandle? AddTick(decimal price, decimal cumulativeVolume, DateTime timestamp)
     {
         var periodStart = GetPeriodStart(timestamp);
         CompletedCandle? completed = null;
@@ -606,11 +619,24 @@ internal class SingleCandleBuilder
             _hasData = false;
         }
 
+        // Calculate volume delta (cumulative → per-candle)
+        decimal volumeDelta = 0;
+        if (_lastCumulativeVolume > 0 && cumulativeVolume >= _lastCumulativeVolume)
+        {
+            volumeDelta = cumulativeVolume - _lastCumulativeVolume;
+        }
+        else if (cumulativeVolume > 0 && _lastCumulativeVolume == 0)
+        {
+            // First tick of the day — use raw value as initial
+            volumeDelta = 0;
+        }
+        _lastCumulativeVolume = cumulativeVolume;
+
         if (!_hasData)
         {
             _periodStart = periodStart;
             _open = _high = _low = _close = price;
-            _volume = volume;
+            _volume = volumeDelta;
             _hasData = true;
         }
         else
@@ -618,7 +644,7 @@ internal class SingleCandleBuilder
             _high = Math.Max(_high, price);
             _low = Math.Min(_low, price);
             _close = price;
-            _volume += volume;
+            _volume += volumeDelta;
         }
 
         return completed;
@@ -628,5 +654,83 @@ internal class SingleCandleBuilder
     {
         var mins = (ts.Minute / _intervalMinutes) * _intervalMinutes;
         return new DateTime(ts.Year, ts.Month, ts.Day, ts.Hour, mins, 0, ts.Kind);
+    }
+}
+
+/// <summary>
+/// BUG 2 FIX: Builds a DAILY candle from real-time ticks.
+/// Accumulates OHLCV for the entire trading day (9:15 AM - 3:30 PM IST).
+/// Completes and emits the daily candle at 3:30 PM (market close).
+/// </summary>
+internal class DailyCandleBuilder
+{
+    private static readonly TimeSpan MarketOpen = new(9, 15, 0);
+    private static readonly TimeSpan MarketClose = new(15, 30, 0);
+
+    private DateTime _tradingDate;
+    private decimal _open, _high, _low, _close, _volume;
+    private decimal _lastCumulativeVolume;
+    private bool _hasData;
+    private bool _emittedToday;
+
+    public CompletedCandle? AddTick(decimal price, decimal cumulativeVolume, DateTime timestamp)
+    {
+        var timeOfDay = timestamp.TimeOfDay;
+        var today = timestamp.Date;
+
+        // Reset on new trading day
+        if (today != _tradingDate)
+        {
+            _tradingDate = today;
+            _hasData = false;
+            _emittedToday = false;
+            _lastCumulativeVolume = 0;
+        }
+
+        // Only process ticks within market hours
+        if (timeOfDay < MarketOpen || timeOfDay > MarketClose) return null;
+
+        // Already emitted today's daily candle — don't accumulate more
+        if (_emittedToday) return null;
+
+        // Volume delta from cumulative
+        decimal volumeDelta = 0;
+        if (_lastCumulativeVolume > 0 && cumulativeVolume >= _lastCumulativeVolume)
+        {
+            volumeDelta = cumulativeVolume - _lastCumulativeVolume;
+        }
+        _lastCumulativeVolume = cumulativeVolume;
+
+        if (!_hasData)
+        {
+            _open = _high = _low = _close = price;
+            _volume = 0;
+            _hasData = true;
+        }
+        else
+        {
+            _high = Math.Max(_high, price);
+            _low = Math.Min(_low, price);
+            _close = price;
+            _volume += volumeDelta;
+        }
+
+        // Emit daily candle at market close (3:30 PM IST)
+        if (timeOfDay >= MarketClose && _hasData)
+        {
+            _emittedToday = true;
+            return new CompletedCandle
+            {
+                TimeFrame = TimeFrame.Daily,
+                Timestamp = _tradingDate, // Daily candle timestamp = the date
+                Open = _open,
+                High = _high,
+                Low = _low,
+                Close = _close,
+                Volume = _volume
+            };
+        }
+
+        return null;
     }
 }

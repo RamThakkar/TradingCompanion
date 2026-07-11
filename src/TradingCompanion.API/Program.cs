@@ -86,6 +86,9 @@ builder.Services.AddCors(options =>
 // ===== INFRASTRUCTURE SERVICES (DB, Redis, AngelOne, Repositories) =====
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
+// ExpiryService — fetches real expiry dates from Angel One instrument master (singleton, cached)
+builder.Services.AddSingleton<TradingCompanion.Infrastructure.External.AngelOne.ExpiryService>();
+
 // ===== APPLICATION SERVICES (AutoMapper) =====
 builder.Services.AddApplicationServices();
 
@@ -215,6 +218,18 @@ catch (Exception ex)
 {
     Log.Error(ex, "Failed to register Hangfire recurring jobs. Jobs will not run until next restart.");
     // Don't crash the app — it can still serve API requests and dashboard without background jobs
+}
+
+// ===== FETCH EXPIRY DATA ON STARTUP =====
+try
+{
+    var expiryService = app.Services.GetRequiredService<TradingCompanion.Infrastructure.External.AngelOne.ExpiryService>();
+    await expiryService.RefreshExpiryDataAsync();
+    Log.Information("Expiry data loaded from Angel One instrument master");
+}
+catch (Exception ex)
+{
+    Log.Warning(ex, "Failed to fetch expiry data on startup. Will retry via Hangfire job.");
 }
 
 // ===== START =====

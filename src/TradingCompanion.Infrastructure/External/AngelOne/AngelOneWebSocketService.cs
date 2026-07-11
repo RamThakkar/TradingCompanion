@@ -36,6 +36,7 @@ public class AngelOneWebSocketService : BackgroundService
     private readonly IRedisCacheService _cacheService;
     private readonly AngelOneAuthService _authService;
     private readonly IEventBroadcaster _eventBroadcaster;
+    private readonly ExpiryService _expiryService;
 
     private ClientWebSocket? _webSocket;
     private int _reconnectAttempts;
@@ -62,13 +63,15 @@ public class AngelOneWebSocketService : BackgroundService
         IRedisCacheService cacheService,
         AngelOneAuthService authService,
         IConfiguration configuration,
-        IEventBroadcaster eventBroadcaster)
+        IEventBroadcaster eventBroadcaster,
+        ExpiryService expiryService)
     {
         _logger = logger;
         _scopeFactory = scopeFactory;
         _cacheService = cacheService;
         _authService = authService;
         _eventBroadcaster = eventBroadcaster;
+        _expiryService = expiryService;
 
         _tokenToSymbol = _symbolTokens.ToDictionary(kv => kv.Value, kv => kv.Key);
 
@@ -467,8 +470,8 @@ public class AngelOneWebSocketService : BackgroundService
                 Symbol = symbolCode,
                 CurrentDay = today.DayOfWeek,
                 CurrentTime = today.TimeOfDay,
-                IsExpiryDay = IsExpiryDayForSymbol(symbolCode, today),
-                IsMonthlyExpiry = IsMonthlyExpiryForSymbol(symbolCode, today),
+                IsExpiryDay = _expiryService.IsExpiryDay(symbolCode),
+                IsMonthlyExpiry = _expiryService.IsMonthlyExpiry(symbolCode),
                 IsQuarterlyExpiry = IsQuarterlyExpiry(today),
                 VIX = vix,
                 ATR = dailyData.ATR14,

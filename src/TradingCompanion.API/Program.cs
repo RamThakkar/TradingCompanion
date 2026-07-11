@@ -142,8 +142,21 @@ app.UseHangfireDashboard("/hangfire");
 app.MapControllers();
 app.MapHub<SignalHub>("/signalhub");
 
-// 11. Fallback to index.html for SPA-style routing (must be LAST)
-app.MapFallbackToFile("index.html");
+// 11. Fallback — only for routes that don't match any controller or static file
+// Don't catch /analysis.html, /performance.html, etc. — those are real static files
+app.MapFallback(context =>
+{
+    // If the request has an extension (e.g., .html, .js, .css), return 404
+    // Only SPA-style routes (no extension) should fall back to index.html
+    var path = context.Request.Path.Value ?? "";
+    if (path.Contains('.'))
+    {
+        context.Response.StatusCode = 404;
+        return Task.CompletedTask;
+    }
+    context.Response.Redirect("/index.html");
+    return Task.CompletedTask;
+});
 
 // ===== DATABASE MIGRATION & SEEDING =====
 using (var scope = app.Services.CreateScope())

@@ -225,7 +225,7 @@ function renderTrendRow(label, detail) {
 
 function renderIndicators(ind) {
   if (!ind) return '';
-  const items = [ind.emA20, ind.emA50, ind.atR14, ind.adx, ind.rsi, ind.vwap, ind.vix].filter(Boolean);
+  const items = [ind.ema20, ind.ema50, ind.atr14, ind.adx, ind.rsi, ind.vwap, ind.vix].filter(Boolean);
   return `<div class="card">
     <div class="card-t">Indicators (${ind.currentPrice ? ind.currentPrice.toFixed(1) : '--'})</div>
     <div class="ind-grid">

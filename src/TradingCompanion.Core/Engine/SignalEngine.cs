@@ -364,10 +364,10 @@ public class SignalEngine : ISignalEngine
         {
             var lotSize = symbolCode.ToUpper() switch
             {
-                "NIFTY" => 25,
-                "BANKNIFTY" => 15,
-                "SENSEX" => 10,
-                _ => 25
+                "NIFTY" => 65,
+                "BANKNIFTY" => 35,
+                "SENSEX" => 20,
+                _ => 65
             };
 
             var qty = lots * lotSize;

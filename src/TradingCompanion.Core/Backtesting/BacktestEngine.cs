@@ -365,7 +365,7 @@ public class BacktestEngine
             Symbol = symbolCode,
             CurrentDay = currentCandle.Timestamp.DayOfWeek,
             CurrentTime = currentCandle.Timestamp.TimeOfDay,
-            IsExpiryDay = currentCandle.Timestamp.DayOfWeek == DayOfWeek.Thursday,
+            IsExpiryDay = IsExpiryDayForBacktest(currentCandle.Timestamp),
             IsMonthlyExpiry = false,
             VIX = 20,
             ATR = dailyData.ATR14,
@@ -377,6 +377,28 @@ public class BacktestEngine
             TradesToday = tradesToday,
             HasActiveTrade = false
         };
+    }
+
+    /// <summary>
+    /// Check if a date is any symbol's expiry day.
+    /// Used in backtest context where we don't know which specific symbol triggered.
+    /// NIFTY=Tuesday, SENSEX=Thursday, BANKNIFTY=last Wednesday of month.
+    /// </summary>
+    private static bool IsExpiryDayForBacktest(DateTime date)
+    {
+        // Any weekly expiry: Tuesday (NIFTY) or Thursday (SENSEX)
+        if (date.DayOfWeek == DayOfWeek.Tuesday || date.DayOfWeek == DayOfWeek.Thursday)
+            return true;
+
+        // BANKNIFTY monthly: last Wednesday
+        if (date.DayOfWeek == DayOfWeek.Wednesday)
+        {
+            var lastDay = new DateTime(date.Year, date.Month, 1).AddMonths(1).AddDays(-1);
+            while (lastDay.DayOfWeek != DayOfWeek.Wednesday) lastDay = lastDay.AddDays(-1);
+            if (date.Date == lastDay.Date) return true;
+        }
+
+        return false;
     }
 
     private class DailyBacktestState

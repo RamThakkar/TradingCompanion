@@ -648,8 +648,20 @@ public class AnalysisEngine
         if (trend.Alignment == "CONFLICTING") plan.Cautions.Add("Timeframes conflicting — reduce position size");
 
         var now = DateTime.UtcNow.AddHours(5.5); // IST
-        if (now.DayOfWeek == DayOfWeek.Thursday) plan.Cautions.Add("EXPIRY DAY — reduce size after 1:30 PM");
+        if (now.DayOfWeek == DayOfWeek.Tuesday) plan.Cautions.Add("NIFTY EXPIRY DAY — reduce size after 1:30 PM");
+        if (now.DayOfWeek == DayOfWeek.Thursday) plan.Cautions.Add("SENSEX EXPIRY DAY — reduce size after 1:30 PM");
+        if (IsLastWednesdayOfMonth(now)) plan.Cautions.Add("BANKNIFTY MONTHLY EXPIRY — high volatility expected");
 
         return plan;
+    }
+}
+
+
+    private static bool IsLastWednesdayOfMonth(DateTime date)
+    {
+        if (date.DayOfWeek != DayOfWeek.Wednesday) return false;
+        var lastDay = new DateTime(date.Year, date.Month, 1).AddMonths(1).AddDays(-1);
+        while (lastDay.DayOfWeek != DayOfWeek.Wednesday) lastDay = lastDay.AddDays(-1);
+        return date.Date == lastDay.Date;
     }
 }

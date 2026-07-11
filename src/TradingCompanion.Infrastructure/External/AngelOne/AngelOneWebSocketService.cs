@@ -467,8 +467,8 @@ public class AngelOneWebSocketService : BackgroundService
                 Symbol = symbolCode,
                 CurrentDay = today.DayOfWeek,
                 CurrentTime = today.TimeOfDay,
-                IsExpiryDay = today.DayOfWeek == DayOfWeek.Thursday,
-                IsMonthlyExpiry = IsLastThursday(today),
+                IsExpiryDay = IsExpiryDayForSymbol(symbolCode, today),
+                IsMonthlyExpiry = IsMonthlyExpiryForSymbol(symbolCode, today),
                 IsQuarterlyExpiry = IsQuarterlyExpiry(today),
                 VIX = vix,
                 ATR = dailyData.ATR14,
@@ -535,12 +535,63 @@ public class AngelOneWebSocketService : BackgroundService
         }
     }
 
+    /// <summary>
+    /// Determine if today is an expiry day for a specific symbol.
+    /// 
+    /// Weekly expiry schedule (as of 2026):
+    /// - NIFTY: Tuesday (weekly)
+    /// - SENSEX: Thursday (weekly) — was Friday, moved to Thursday
+    /// - BANKNIFTY: Monthly only (last Wednesday of the month)
+    /// 
+    /// Note: If the scheduled expiry day is a holiday, expiry moves to previous trading day.
+    /// TODO: Integrate with Angel One API or NSE holiday calendar for dynamic detection.
+    /// </summary>
+    private static bool IsExpiryDayForSymbol(string symbolCode, DateTime date)
+    {
+        return symbolCode.ToUpper() switch
+        {
+            "NIFTY" => date.DayOfWeek == DayOfWeek.Tuesday,        // Weekly Tuesday expiry
+            "SENSEX" => date.DayOfWeek == DayOfWeek.Thursday,      // Weekly Thursday expiry
+            "BANKNIFTY" => IsLastWednesday(date),                   // Monthly last Wednesday
+            _ => false
+        };
+    }
+
+    /// <summary>
+    /// Monthly expiry: last trading day of the month for each symbol.
+    /// - NIFTY monthly: last Tuesday of the month
+    /// - SENSEX monthly: last Thursday of the month
+    /// - BANKNIFTY monthly: last Wednesday of the month
+    /// </summary>
+    private static bool IsMonthlyExpiryForSymbol(string symbolCode, DateTime date)
+    {
+        return symbolCode.ToUpper() switch
+        {
+            "NIFTY" => IsLastDayOfWeekInMonth(date, DayOfWeek.Tuesday),
+            "SENSEX" => IsLastDayOfWeekInMonth(date, DayOfWeek.Thursday),
+            "BANKNIFTY" => IsLastWednesday(date),
+            _ => false
+        };
+    }
+
+    private static bool IsLastWednesday(DateTime date)
+    {
+        if (date.DayOfWeek != DayOfWeek.Wednesday) return false;
+        return IsLastDayOfWeekInMonth(date, DayOfWeek.Wednesday);
+    }
+
+    private static bool IsLastDayOfWeekInMonth(DateTime date, DayOfWeek targetDay)
+    {
+        if (date.DayOfWeek != targetDay) return false;
+        var lastDay = new DateTime(date.Year, date.Month, 1).AddMonths(1).AddDays(-1);
+        while (lastDay.DayOfWeek != targetDay) lastDay = lastDay.AddDays(-1);
+        return date.Date == lastDay.Date;
+    }
+
     private static bool IsLastThursday(DateTime date)
     {
         if (date.DayOfWeek != DayOfWeek.Thursday) return false;
-        var lastDay = new DateTime(date.Year, date.Month, 1).AddMonths(1).AddDays(-1);
-        while (lastDay.DayOfWeek != DayOfWeek.Thursday) lastDay = lastDay.AddDays(-1);
-        return date.Date == lastDay.Date;
+        return IsLastDayOfWeekInMonth(date, DayOfWeek.Thursday);
     }
 
     private static bool IsQuarterlyExpiry(DateTime date) =>

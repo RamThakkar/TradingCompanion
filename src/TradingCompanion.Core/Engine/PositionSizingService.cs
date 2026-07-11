@@ -29,12 +29,15 @@ public class PositionSizingService : IPositionSizingService
     private decimal _maxRiskPercentPerDay = 3.0m;    // Max 3% daily risk
     private decimal _reducedRiskPercent = 0.5m;      // After 2 losses, reduce to 0.5%
 
-    // Lot sizes for Indian indices
+    // Lot sizes for Indian indices (as of 2026)
+    // NIFTY: 75 qty per lot → updated to 65
+    // BANKNIFTY: 30 qty per lot → updated to 35
+    // SENSEX: 20 qty per lot
     private static readonly Dictionary<string, int> LotSizes = new()
     {
-        { "NIFTY", 25 },
-        { "BANKNIFTY", 15 },
-        { "SENSEX", 10 }
+        { "NIFTY", 65 },
+        { "BANKNIFTY", 35 },
+        { "SENSEX", 20 }
     };
 
     /// <summary>
@@ -127,10 +130,10 @@ public class PositionSizingService : IPositionSizingService
     {
         return symbolCode.ToUpper() switch
         {
-            "NIFTY" => 36,       // 900 qty max
-            "BANKNIFTY" => 40,   // 600 qty max
-            "SENSEX" => 50,      // 500 qty max
-            _ => 20
+            "NIFTY" => 15,       // 975 qty max (65 × 15)
+            "BANKNIFTY" => 17,   // 595 qty max (35 × 17)
+            "SENSEX" => 25,      // 500 qty max (20 × 25)
+            _ => 10
         };
     }
 

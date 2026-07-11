@@ -87,6 +87,9 @@ public static class CoreServiceCollectionExtensions
         services.AddScoped<SetupBase, Setup24_EngulfingBreakout>();
         services.AddScoped<SetupBase, Setup27_QuarterlyRebalancing>();
 
+        // Analysis Engine
+        services.AddScoped<AnalysisEngine>();
+
         // Trailing Stop Manager
         services.AddScoped<Engine.TrailingStopManager>();
 

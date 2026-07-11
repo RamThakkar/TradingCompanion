@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>TradingCompanion — Market Analysis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+:root{--bg:#0a0d12;--bg2:#111820;--card:#161f2c;--brd:#1e2d40;--t1:#eaf0f8;--t2:#8fa4c8;--t3:#5a7298;
+--green:#00e4b8;--gbg:rgba(0,228,184,.1);--red:#ff4d6a;--rbg:rgba(255,77,106,.1);
+--gold:#ffb830;--goldbg:rgba(255,184,48,.1);--blue:#5090ff;--bbg:rgba(80,144,255,.1);
+--purple:#a855f7;--pbg:rgba(168,85,247,.1);--r:14px;--rs:8px}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--t1);min-height:100vh;overflow-x:hidden}
+.dash{max-width:1200px;margin:0 auto;padding:14px 16px}
+</style>
+<style>
+/* Header */
+.hdr{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;background:var(--card);border:1px solid var(--brd);border-radius:var(--r);margin-bottom:12px;flex-wrap:wrap;gap:10px}
+.hdr-l{display:flex;align-items:center;gap:14px}
+.logo{font-size:20px;font-weight:800;background:linear-gradient(135deg,var(--blue),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.nav-link{font-size:11px;color:var(--t2);text-decoration:none;padding:4px 10px;border:1px solid var(--brd);border-radius:var(--rs);transition:.2s}
+.nav-link:hover{color:var(--t1);border-color:var(--t1)}
+/* Tabs */
+.tabs{display:flex;gap:4px;background:var(--bg2);padding:4px;border-radius:var(--rs);margin-bottom:12px;border:1px solid var(--brd)}
+.tab{padding:8px 22px;border:none;background:none;color:var(--t3);font-weight:600;font-size:12px;border-radius:var(--rs);cursor:pointer;font-family:inherit;transition:.2s}
+.tab:hover{color:var(--t1)}.tab.active{background:var(--card);color:var(--t1);box-shadow:0 2px 8px rgba(0,0,0,.2)}
+/* Symbol Tabs */
+.sym-tabs{display:flex;gap:4px;margin-bottom:12px}
+.sym-tab{padding:6px 16px;border:1px solid var(--brd);background:none;color:var(--t3);font-weight:600;font-size:11px;border-radius:var(--rs);cursor:pointer;font-family:inherit;transition:.2s}
+.sym-tab:hover{color:var(--t1)}.sym-tab.active{background:var(--card);color:var(--t1);border-color:var(--blue)}
+/* Cards */
+.card{background:var(--card);border:1px solid var(--brd);border-radius:var(--r);padding:16px;margin-bottom:12px;transition:.2s}
+.card:hover{border-color:var(--t3)}
+.card-t{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--t3);margin-bottom:10px}
+/* Verdict */
+.verdict{text-align:center;padding:24px 16px;border-left:4px solid var(--brd)}
+.verdict.bullish{border-left-color:var(--green);background:linear-gradient(135deg,rgba(0,228,184,.03),transparent)}
+.verdict.bearish{border-left-color:var(--red);background:linear-gradient(135deg,rgba(255,77,106,.03),transparent)}
+.verdict.neutral{border-left-color:var(--gold);background:linear-gradient(135deg,rgba(255,184,48,.03),transparent)}
+.verdict-bias{font-size:28px;font-weight:800;margin-bottom:4px}
+.verdict-bias.bullish{color:var(--green)}.verdict-bias.bearish{color:var(--red)}.verdict-bias.neutral{color:var(--gold)}
+.verdict-summary{font-size:14px;color:var(--t1);margin-bottom:8px;font-weight:600}
+.verdict-action{font-size:12px;color:var(--t2);margin-bottom:6px}
+.verdict-invalidation{font-size:10px;color:var(--t3);padding:4px 10px;background:var(--bg2);border-radius:var(--rs);display:inline-block}
+/* Confidence bar */
+.conf-bar{margin:10px auto;max-width:300px;height:6px;background:var(--bg);border-radius:3px;overflow:hidden}
+.conf-fill{height:100%;border-radius:3px;transition:width .5s}
+.conf-fill.high{background:var(--green)}.conf-fill.med{background:var(--gold)}.conf-fill.low{background:var(--red)}
+.conf-label{font-size:10px;color:var(--t3);text-align:center;margin-top:4px}
+/* Indicators grid */
+.ind-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}
+.ind-item{padding:10px 12px;background:var(--bg2);border-radius:var(--rs);border-left:3px solid var(--brd)}
+.ind-item.bullish{border-left-color:var(--green)}.ind-item.bearish{border-left-color:var(--red)}.ind-item.neutral{border-left-color:var(--gold)}
+.ind-name{font-size:10px;color:var(--t3);text-transform:uppercase;letter-spacing:.5px}
+.ind-val{font-size:16px;font-weight:700;margin:2px 0}
+.ind-interp{font-size:11px;color:var(--t2);line-height:1.4}
+/* Trend structure */
+.trend-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--brd)}
+.trend-row:last-child{border-bottom:none}
+.trend-tf{font-size:11px;font-weight:700;color:var(--t3);width:60px;text-transform:uppercase}
+.trend-dir{font-size:12px;font-weight:700;width:80px}
+.trend-dir.bullish{color:var(--green)}.trend-dir.bearish{color:var(--red)}.trend-dir.neutral{color:var(--gold)}
+.trend-reason{font-size:11px;color:var(--t2);flex:1}
+.alignment-badge{display:inline-block;font-size:10px;font-weight:700;padding:3px 10px;border-radius:10px;margin-top:8px}
+.alignment-badge.aligned{background:var(--gbg);color:var(--green)}
+.alignment-badge.partial{background:var(--goldbg);color:var(--gold)}
+.alignment-badge.mixed{background:var(--rbg);color:var(--red)}
+.alignment-badge.conflicting{background:var(--rbg);color:var(--red)}
+/* Levels */
+.level-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--brd)}
+.level-row:last-child{border-bottom:none}
+.level-type{font-size:9px;font-weight:700;padding:2px 6px;border-radius:6px;width:20px;text-align:center}
+.level-type.R{background:var(--rbg);color:var(--red)}.level-type.S{background:var(--gbg);color:var(--green)}
+.level-price{font-size:13px;font-weight:700;width:70px;font-variant-numeric:tabular-nums}
+.level-label{font-size:11px;color:var(--t2);flex:1}
+.level-strength{font-size:9px;font-weight:600;padding:2px 6px;border-radius:6px;background:var(--bg)}
+/* Fib & Pivots */
+.fib-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
+.fib-item{text-align:center;padding:8px 4px;background:var(--bg2);border-radius:var(--rs)}
+.fib-level{font-size:9px;color:var(--t3)}
+.fib-price{font-size:12px;font-weight:700;color:var(--gold)}
+.pivot-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
+.pivot-item{text-align:center;padding:8px 4px;background:var(--bg2);border-radius:var(--rs)}
+.pivot-label{font-size:9px;color:var(--t3)}
+.pivot-price{font-size:12px;font-weight:700}
+.pivot-price.support{color:var(--green)}.pivot-price.resistance{color:var(--red)}.pivot-price.pivot{color:var(--blue)}
+/* Game Plan */
+.plan-section{padding:10px 12px;background:var(--bg2);border-radius:var(--rs);margin-bottom:8px}
+.plan-label{font-size:9px;color:var(--t3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.plan-value{font-size:13px;font-weight:600;color:var(--t1)}
+.plan-value.buy{color:var(--green)}.plan-value.sell{color:var(--red)}.plan-value.target{color:var(--blue)}
+.plan-list{list-style:none;padding:0}
+.plan-list li{font-size:11px;color:var(--t2);padding:3px 0;border-bottom:1px solid var(--brd)}
+.plan-list li:last-child{border-bottom:none}
+.plan-list li::before{content:"• ";color:var(--t3)}
+.plan-list.avoid li::before{content:"❌ ";color:var(--red)}
+.plan-list.watch li::before{content:"👁 ";color:var(--blue)}
+.plan-list.caution li::before{content:"⚠️ ";color:var(--gold)}
+/* Loading */
+.loading{text-align:center;padding:40px;color:var(--t3);font-size:12px}
+.loading::after{content:'';display:block;width:24px;height:24px;margin:10px auto;border:2px solid var(--brd);border-top-color:var(--blue);border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* Two column layout for levels */
+.levels-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:768px){.levels-grid{grid-template-columns:1fr}.ind-grid{grid-template-columns:1fr}.fib-grid{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<div class="dash">
+  <!-- Header -->
+  <div class="hdr">
+    <div class="hdr-l">
+      <div class="logo">Market Analysis</div>
+    </div>
+    <a href="/index.html" class="nav-link">← Back to Dashboard</a>
+  </div>
+
+  <!-- Period Tabs -->
+  <div class="tabs">
+    <button class="tab active" data-period="daily" onclick="switchPeriod('daily')">Daily</button>
+    <button class="tab" data-period="weekly" onclick="switchPeriod('weekly')">Weekly</button>
+    <button class="tab" data-period="monthly" onclick="switchPeriod('monthly')">Monthly</button>
+  </div>
+
+  <!-- Symbol Tabs -->
+  <div class="sym-tabs">
+    <button class="sym-tab active" data-sym="NIFTY" onclick="switchSymbol('NIFTY')">NIFTY 50</button>
+    <button class="sym-tab" data-sym="BANKNIFTY" onclick="switchSymbol('BANKNIFTY')">BANK NIFTY</button>
+    <button class="sym-tab" data-sym="SENSEX" onclick="switchSymbol('SENSEX')">SENSEX</button>
+  </div>
+
+  <!-- Content -->
+  <div id="content"><div class="loading">Loading analysis...</div></div>
+</div>
+
+<script>
+let activeSymbol = 'NIFTY';
+let activePeriod = 'daily';
+let cache = {};
+
+function switchPeriod(period) {
+  activePeriod = period;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.period === period));
+  loadAnalysis();
+}
+
+function switchSymbol(sym) {
+  activeSymbol = sym;
+  document.querySelectorAll('.sym-tab').forEach(t => t.classList.toggle('active', t.dataset.sym === sym));
+  loadAnalysis();
+}
+</script>
+</body>
+</html>
+
+
+<script>
+async function loadAnalysis() {
+  const key = `${activePeriod}_${activeSymbol}`;
+  const el = document.getElementById('content');
+  el.innerHTML = '<div class="loading">Loading analysis...</div>';
+
+  try {
+    const res = await fetch(`/api/analysis/${activePeriod}/${activeSymbol}`);
+    const json = await res.json();
+    const report = json.data || json;
+    cache[key] = report;
+    renderReport(report);
+  } catch (err) {
+    el.innerHTML = `<div class="card"><p style="color:var(--red)">Error loading analysis: ${err.message}</p></div>`;
+  }
+}
+
+function renderReport(r) {
+  const el = document.getElementById('content');
+  if (!r || !r.verdict) { el.innerHTML = '<div class="card"><p>No analysis data available</p></div>'; return; }
+
+  el.innerHTML = `
+    ${renderVerdict(r.verdict)}
+    ${renderTrend(r.trend)}
+    ${renderIndicators(r.indicators)}
+    ${renderLevels(r.levels)}
+    ${renderGamePlan(r.plan)}
+  `;
+}
+
+function renderVerdict(v) {
+  if (!v) return '';
+  const bias = (v.bias || 'NEUTRAL').toLowerCase();
+  const conf = v.confidence || 50;
+  const confClass = conf >= 70 ? 'high' : conf >= 50 ? 'med' : 'low';
+  return `<div class="card verdict ${bias}">
+    <div class="verdict-bias ${bias}">${v.bias || 'NEUTRAL'}</div>
+    <div class="verdict-summary">${v.summary || ''}</div>
+    <div class="conf-bar"><div class="conf-fill ${confClass}" style="width:${conf}%"></div></div>
+    <div class="conf-label">Confidence: ${conf}%</div>
+    <div class="verdict-action">${v.actionLine || ''}</div>
+    ${v.invalidationLevel ? `<div class="verdict-invalidation">⚠️ ${v.invalidationLevel}</div>` : ''}
+  </div>`;
+}
+
+function renderTrend(t) {
+  if (!t) return '';
+  const alClass = (t.alignment || 'mixed').toLowerCase();
+  return `<div class="card">
+    <div class="card-t">Trend Structure</div>
+    ${renderTrendRow('Daily', t.daily)}
+    ${renderTrendRow('1 Hour', t.hourly)}
+    ${renderTrendRow('15 Min', t.fifteenMin)}
+    ${t.marketStructure ? `<div style="font-size:11px;color:var(--t2);margin-top:8px;padding-top:8px;border-top:1px solid var(--brd)">Structure: ${t.marketStructure}</div>` : ''}
+    <span class="alignment-badge ${alClass}">${t.alignment || 'MIXED'}</span>
+  </div>`;
+}
+
+function renderTrendRow(label, detail) {
+  if (!detail) return '';
+  const dir = (detail.direction || 'NEUTRAL').toLowerCase();
+  return `<div class="trend-row">
+    <span class="trend-tf">${label}</span>
+    <span class="trend-dir ${dir === 'bullish' ? 'bullish' : dir === 'bearish' ? 'bearish' : 'neutral'}">${detail.direction || '--'}</span>
+    <span class="trend-reason">${detail.reason || ''}</span>
+  </div>`;
+}
+
+function renderIndicators(ind) {
+  if (!ind) return '';
+  const items = [ind.emA20, ind.emA50, ind.atR14, ind.adx, ind.rsi, ind.vwap, ind.vix].filter(Boolean);
+  return `<div class="card">
+    <div class="card-t">Indicators (${ind.currentPrice ? ind.currentPrice.toFixed(1) : '--'})</div>
+    <div class="ind-grid">
+      ${items.map(i => {
+        const sig = (i.signal || 'neutral').toLowerCase();
+        const cls = sig.includes('bull') || sig === 'strong_trend' || sig === 'trending' ? 'bullish'
+          : sig.includes('bear') || sig === 'overbought' ? 'bearish' : 'neutral';
+        return `<div class="ind-item ${cls}">
+          <div class="ind-name">${i.name || ''}</div>
+          <div class="ind-val">${i.value ? i.value.toFixed(1) : '--'}</div>
+          <div class="ind-interp">${i.interpretation || ''}</div>
+        </div>`;
+      }).join('')}
+      <div class="ind-item neutral">
+        <div class="ind-name">Market Regime</div>
+        <div class="ind-val" style="font-size:13px">${ind.regime || '--'}</div>
+        <div class="ind-interp">${ind.regimeDuration || ''}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderLevels(levels) {
+  if (!levels) return '';
+  return `<div class="card">
+    <div class="card-t">Key Levels</div>
+    <div class="levels-grid">
+      <div>
+        <div style="font-size:10px;color:var(--red);font-weight:700;margin-bottom:6px">▲ RESISTANCE</div>
+        ${(levels.resistance || []).map(l => `<div class="level-row">
+          <span class="level-type R">R</span>
+          <span class="level-price">${l.price ? l.price.toFixed(0) : '--'}</span>
+          <span class="level-label">${l.label || ''}</span>
+          <span class="level-strength">${l.strength || ''}</span>
+        </div>`).join('') || '<div style="font-size:11px;color:var(--t3)">No levels</div>'}
+      </div>
+      <div>
+        <div style="font-size:10px;color:var(--green);font-weight:700;margin-bottom:6px">▼ SUPPORT</div>
+        ${(levels.support || []).map(l => `<div class="level-row">
+          <span class="level-type S">S</span>
+          <span class="level-price">${l.price ? l.price.toFixed(0) : '--'}</span>
+          <span class="level-label">${l.label || ''}</span>
+          <span class="level-strength">${l.strength || ''}</span>
+        </div>`).join('') || '<div style="font-size:11px;color:var(--t3)">No levels</div>'}
+      </div>
+    </div>
+    ${renderPivots(levels.pivots)}
+    ${renderFib(levels.fibonacci)}
+  </div>`;
+}
+
+function renderPivots(p) {
+  if (!p) return '';
+  return `<div style="margin-top:12px">
+    <div style="font-size:10px;color:var(--t3);font-weight:700;margin-bottom:4px">PIVOT POINTS</div>
+    <div class="pivot-grid">
+      <div class="pivot-item"><div class="pivot-label">S2</div><div class="pivot-price support">${p.s2 ? p.s2.toFixed(0) : '--'}</div></div>
+      <div class="pivot-item"><div class="pivot-label">S1</div><div class="pivot-price support">${p.s1 ? p.s1.toFixed(0) : '--'}</div></div>
+      <div class="pivot-item"><div class="pivot-label">PIVOT</div><div class="pivot-price pivot">${p.pivot ? p.pivot.toFixed(0) : '--'}</div></div>
+      <div class="pivot-item"><div class="pivot-label">R1</div><div class="pivot-price resistance">${p.r1 ? p.r1.toFixed(0) : '--'}</div></div>
+      <div class="pivot-item"><div class="pivot-label">R2</div><div class="pivot-price resistance">${p.r2 ? p.r2.toFixed(0) : '--'}</div></div>
+    </div>
+  </div>`;
+}
+
+function renderFib(f) {
+  if (!f) return '';
+  return `<div style="margin-top:12px">
+    <div style="font-size:10px;color:var(--t3);font-weight:700;margin-bottom:4px">FIBONACCI — ${f.direction || ''} (${f.low ? f.low.toFixed(0) : '--'} → ${f.high ? f.high.toFixed(0) : '--'})</div>
+    <div class="fib-grid">
+      <div class="fib-item"><div class="fib-level">23.6%</div><div class="fib-price">${f.level236 ? f.level236.toFixed(0) : '--'}</div></div>
+      <div class="fib-item"><div class="fib-level">38.2%</div><div class="fib-price">${f.level382 ? f.level382.toFixed(0) : '--'}</div></div>
+      <div class="fib-item"><div class="fib-level">50%</div><div class="fib-price">${f.level500 ? f.level500.toFixed(0) : '--'}</div></div>
+      <div class="fib-item"><div class="fib-level">61.8%</div><div class="fib-price">${f.level618 ? f.level618.toFixed(0) : '--'}</div></div>
+      <div class="fib-item"><div class="fib-level">78.6%</div><div class="fib-price">${f.level786 ? f.level786.toFixed(0) : '--'}</div></div>
+    </div>
+  </div>`;
+}
+
+function renderGamePlan(plan) {
+  if (!plan) return '';
+  return `<div class="card">
+    <div class="card-t">Game Plan</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px">
+      <div class="plan-section">
+        <div class="plan-label">Buy Zone</div>
+        <div class="plan-value buy">${plan.buyZone || '--'}</div>
+      </div>
+      <div class="plan-section">
+        <div class="plan-label">Target 1</div>
+        <div class="plan-value target">${plan.target1 ? plan.target1.toFixed(0) : '--'}</div>
+      </div>
+      <div class="plan-section">
+        <div class="plan-label">Stop Loss</div>
+        <div class="plan-value sell">${plan.stopLoss ? plan.stopLoss.toFixed(0) : '--'}</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px">
+      <div class="plan-section">
+        <div class="plan-label">Sell Zone</div>
+        <div class="plan-value sell">${plan.sellZone || '--'}</div>
+      </div>
+      <div class="plan-section">
+        <div class="plan-label">Target 2</div>
+        <div class="plan-value target">${plan.target2 ? plan.target2.toFixed(0) : '--'}</div>
+      </div>
+      <div class="plan-section">
+        <div class="plan-label">Risk:Reward</div>
+        <div class="plan-value">${plan.riskReward || '--'}</div>
+      </div>
+    </div>
+    ${plan.watchList && plan.watchList.length ? `<div class="plan-section"><div class="plan-label">Watch</div><ul class="plan-list watch">${plan.watchList.map(w => `<li>${w}</li>`).join('')}</ul></div>` : ''}
+    ${plan.avoidList && plan.avoidList.length ? `<div class="plan-section"><div class="plan-label">Avoid</div><ul class="plan-list avoid">${plan.avoidList.map(a => `<li>${a}</li>`).join('')}</ul></div>` : ''}
+    ${plan.cautions && plan.cautions.length ? `<div class="plan-section"><div class="plan-label">Cautions</div><ul class="plan-list caution">${plan.cautions.map(c => `<li>${c}</li>`).join('')}</ul></div>` : ''}
+  </div>`;
+}
+
+// Init
+loadAnalysis();
+</script>

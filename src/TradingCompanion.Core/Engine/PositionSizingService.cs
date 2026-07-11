@@ -24,6 +24,7 @@ namespace TradingCompanion.Core.Engine;
 public class PositionSizingService : IPositionSizingService
 {
     // Default configuration (can be overridden via appsettings)
+    private readonly object _configLock = new();
     private decimal _capitalAmount = 500_000m;       // ₹5 Lakhs default
     private decimal _riskPercentPerTrade = 1.0m;     // 1% risk per trade
     private decimal _maxRiskPercentPerDay = 3.0m;    // Max 3% daily risk
@@ -46,9 +47,12 @@ public class PositionSizingService : IPositionSizingService
     /// </summary>
     public void Configure(decimal capital, decimal riskPercent, decimal maxDailyRiskPercent)
     {
-        _capitalAmount = capital > 0 ? capital : 500_000m;
-        _riskPercentPerTrade = riskPercent > 0 ? Math.Min(riskPercent, 5m) : 1.0m;
-        _maxRiskPercentPerDay = maxDailyRiskPercent > 0 ? Math.Min(maxDailyRiskPercent, 10m) : 3.0m;
+        lock (_configLock)
+        {
+            _capitalAmount = capital > 0 ? capital : 500_000m;
+            _riskPercentPerTrade = riskPercent > 0 ? Math.Min(riskPercent, 5m) : 1.0m;
+            _maxRiskPercentPerDay = maxDailyRiskPercent > 0 ? Math.Min(maxDailyRiskPercent, 10m) : 3.0m;
+        }
     }
 
     /// <summary>

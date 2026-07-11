@@ -118,9 +118,8 @@ public class AngelOneAuthService
 
             _tokenExpiry = DateTime.UtcNow.AddHours(24);
 
-            _logger.LogInformation("Angel One authenticated. JWT: {Jwt}..., FeedToken: {Feed}",
-                _jwtToken.Substring(0, Math.Min(20, _jwtToken.Length)),
-                _feedToken?.Substring(0, Math.Min(10, _feedToken?.Length ?? 0)) ?? "N/A");
+            _logger.LogInformation("Angel One authenticated successfully. Token expiry: {Expiry}",
+                _tokenExpiry.ToString("yyyy-MM-dd HH:mm"));
 
             return true;
         }

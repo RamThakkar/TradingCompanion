@@ -152,6 +152,7 @@ public class AngelOneWebSocketService : BackgroundService
         // Connect with auth params in query string
         var wsUrl = $"{WebSocketUrl}?clientCode={clientCode}&feedToken={feedToken}&apiKey={apiKey}";
 
+        _webSocket?.Dispose(); // Dispose previous socket before creating new one
         _webSocket = new ClientWebSocket();
         await _webSocket.ConnectAsync(new Uri(wsUrl), ct);
         _reconnectAttempts = 0;

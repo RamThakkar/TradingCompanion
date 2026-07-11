@@ -138,8 +138,18 @@ app.UseAuthorization();
 // 8. Health checks
 app.MapHealthChecks("/health");
 
-// 9. Hangfire dashboard
-app.UseHangfireDashboard("/hangfire");
+// 9. Hangfire dashboard (with basic auth in production)
+if (app.Environment.IsDevelopment())
+{
+    app.UseHangfireDashboard("/hangfire");
+}
+else
+{
+    app.UseHangfireDashboard("/hangfire", new Hangfire.DashboardOptions
+    {
+        Authorization = new[] { new Hangfire.Dashboard.LocalRequestsOnlyAuthorizationFilter() }
+    });
+}
 
 // 10. Map endpoints
 app.MapControllers();

@@ -22,7 +22,7 @@ public static class DatabaseSeeder
                     Type = SymbolType.Nifty50,
                     AngelOneToken = "99926000",
                     Exchange = "NSE",
-                    LotSize = 50,
+                    LotSize = 25,
                     TickSize = 0.05m,
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow
@@ -34,7 +34,7 @@ public static class DatabaseSeeder
                     Type = SymbolType.BankNifty,
                     AngelOneToken = "99926009",
                     Exchange = "NSE",
-                    LotSize = 25,
+                    LotSize = 15,
                     TickSize = 0.05m,
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow

@@ -166,24 +166,34 @@ public class AngelOneWebSocketService : BackgroundService
     /// Subscribe to market data feeds.
     /// Action: 1=Subscribe, 2=Unsubscribe
     /// Mode: 1=LTP, 2=Quote, 3=SnapQuote (full data)
+    /// 
+    /// IMPORTANT: NIFTY & BANKNIFTY are on NSE (exchangeType=1),
+    /// SENSEX is on BSE (exchangeType=3). Must send separate subscriptions.
     /// </summary>
     private async Task SubscribeAsync(CancellationToken ct)
     {
-        // Subscribe in Quote mode (mode=2) for OHLCV data
-        // Note: "params" is the Angel One API field name but it's a C# keyword,
-        // so we use a Dictionary to serialize with the correct key name.
+        // NSE tokens (NIFTY, BANKNIFTY)
+        var nseTokens = new[] { "99926000", "99926009" };
+        // BSE tokens (SENSEX)
+        var bseTokens = new[] { "99919000" };
+
         var subscribeMsg = new Dictionary<string, object>
         {
             ["action"] = 1,
             ["params"] = new Dictionary<string, object>
             {
                 ["mode"] = 2,
-                ["tokenList"] = new[]
+                ["tokenList"] = new object[]
                 {
                     new Dictionary<string, object>
                     {
-                        ["exchangeType"] = 1,
-                        ["tokens"] = _symbolTokens.Values.ToArray()
+                        ["exchangeType"] = 1, // NSE
+                        ["tokens"] = nseTokens
+                    },
+                    new Dictionary<string, object>
+                    {
+                        ["exchangeType"] = 3, // BSE
+                        ["tokens"] = bseTokens
                     }
                 }
             }
@@ -193,8 +203,9 @@ public class AngelOneWebSocketService : BackgroundService
         var bytes = Encoding.UTF8.GetBytes(json);
         await _webSocket!.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, ct);
 
-        _logger.LogInformation("Subscribed to {Count} symbols: {Symbols}",
-            _symbolTokens.Count, string.Join(", ", _symbolTokens.Keys));
+        _logger.LogInformation("Subscribed to {Count} symbols: {Symbols} (NSE: {NSE}, BSE: {BSE})",
+            _symbolTokens.Count, string.Join(", ", _symbolTokens.Keys),
+            string.Join(",", nseTokens), string.Join(",", bseTokens));
     }
 
     /// <summary>

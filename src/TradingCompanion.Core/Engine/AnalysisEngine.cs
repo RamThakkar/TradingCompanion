@@ -654,8 +654,6 @@ public class AnalysisEngine
 
         return plan;
     }
-}
-
 
     private static bool IsLastWednesdayOfMonth(DateTime date)
     {

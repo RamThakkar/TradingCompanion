@@ -136,10 +136,7 @@ app.UseAuthorization();
 app.MapHealthChecks("/health");
 
 // 9. Hangfire dashboard (open for testing phase — add auth before commercial use)
-app.UseHangfireDashboard("/hangfire", new Hangfire.DashboardOptions
-{
-    Authorization = new[] { new HangfireAllowAllFilter() }
-});
+app.UseHangfireDashboard("/hangfire");
 
 // 10. Map endpoints
 app.MapControllers();

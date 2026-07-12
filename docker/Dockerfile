@@ -34,26 +34,20 @@ RUN dotnet publish src/TradingCompanion.API/TradingCompanion.API.csproj \
 # --- Stage 3: Runtime ---
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 
-# Security: run as non-root user
-RUN addgroup --system appgroup && adduser --system --ingroup appgroup appuser
-
 WORKDIR /app
 
 # Copy published output
 COPY --from=publish /app/publish .
 
-# Create logs directory with proper permissions
-RUN mkdir -p /app/logs && chown -R appuser:appgroup /app/logs
-
-# Switch to non-root user
-USER appuser
+# Create logs directory
+RUN mkdir -p /app/logs
 
 # Expose ports
 EXPOSE 8080
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
-    CMD curl -f http://localhost:8080/health || exit 1
+# Health check (use wget since curl may not be available in minimal image)
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
+    CMD wget -q --spider http://localhost:8080/health || exit 1
 
 # Entry point
 ENTRYPOINT ["dotnet", "TradingCompanion.API.dll"]

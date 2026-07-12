@@ -36,7 +36,7 @@ public class AnalysisReport
 }
 
 /// <summary>
-/// The one-line verdict: direction + confidence + key level
+/// The one-line verdict: direction + confidence + key level + candle pattern
 /// </summary>
 public class AnalysisVerdict
 {
@@ -45,6 +45,8 @@ public class AnalysisVerdict
     public string Summary { get; set; } = string.Empty;      // "BULLISH above 24,280"
     public string ActionLine { get; set; } = string.Empty;   // "Buy dips near 24,280-24,300. Avoid shorts."
     public string InvalidationLevel { get; set; } = string.Empty; // "Bias flips BEARISH below 24,200"
+    public string CandlePattern { get; set; } = string.Empty;    // "Bullish Hammer" / "Bearish Engulfing" / etc.
+    public string CandleType { get; set; } = string.Empty;       // "BULLISH" / "BEARISH" / "NEUTRAL"
 }
 
 /// <summary>

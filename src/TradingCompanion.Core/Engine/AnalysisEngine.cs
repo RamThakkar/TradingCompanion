@@ -68,11 +68,9 @@ public class AnalysisEngine
             // Calculate indicators
             report.Indicators = BuildIndicatorSnapshot(dailyData, dailyCandles, candles15m, currentPrice);
 
-            // Populate VIX from cache (live) or database (historical)
+            // Populate VIX from database
             try
             {
-                var cacheService = _unitOfWork as object; // Can't inject IRedisCacheService here directly
-                // Try DB first (always available)
                 var latestVix = await _unitOfWork.VIXRepository.GetLatestAsync();
                 if (latestVix != null)
                 {

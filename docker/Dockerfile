@@ -21,10 +21,6 @@ COPY Directory.Build.props .
 # Copy solution file if exists (for full restore)
 COPY TradingCompanion.slnx .
 
-# Restore ALL projects (not just API — BuildingBlocks also needs restore)
-RUN dotnet restore src/TradingCompanion.API/TradingCompanion.API.csproj && \
-    dotnet restore src/TradingCompanion.BuildingBlocks/TradingCompanion.BuildingBlocks.csproj
-
 # Restore ALL projects
 RUN dotnet restore src/TradingCompanion.API/TradingCompanion.API.csproj && \
     dotnet restore src/TradingCompanion.BuildingBlocks/TradingCompanion.BuildingBlocks.csproj

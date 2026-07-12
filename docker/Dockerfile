@@ -14,11 +14,16 @@ COPY src/TradingCompanion.Application/TradingCompanion.Application.csproj src/Tr
 COPY src/TradingCompanion.Infrastructure/TradingCompanion.Infrastructure.csproj src/TradingCompanion.Infrastructure/
 COPY src/TradingCompanion.Core/TradingCompanion.Core.csproj src/TradingCompanion.Core/
 COPY src/TradingCompanion.Domain/TradingCompanion.Domain.csproj src/TradingCompanion.Domain/
+COPY src/TradingCompanion.BuildingBlocks/TradingCompanion.BuildingBlocks.csproj src/TradingCompanion.BuildingBlocks/
 COPY src/TradingCompanion.Shared/TradingCompanion.Shared.csproj src/TradingCompanion.Shared/
 COPY Directory.Build.props .
 
-# Restore dependencies (cached unless .csproj files change)
-RUN dotnet restore src/TradingCompanion.API/TradingCompanion.API.csproj
+# Copy solution file if exists (for full restore)
+COPY TradingCompanion.slnx .
+
+# Restore ALL projects (not just API — BuildingBlocks also needs restore)
+RUN dotnet restore src/TradingCompanion.API/TradingCompanion.API.csproj && \
+    dotnet restore src/TradingCompanion.BuildingBlocks/TradingCompanion.BuildingBlocks.csproj
 
 # Copy source code and build
 COPY src/ src/

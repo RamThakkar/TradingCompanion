@@ -6,13 +6,24 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
 <style>
-:root{--bg:#1b2131;--bg2:#232d3f;--card:#2a3545;--brd:#374151;--t1:#e8edf5;--t2:#94a3b8;--t3:#64748b;
+:root{
+/* Light Theme (Default) */
+--bg:#f5f7fa;--bg2:#ffffff;--card:#ffffff;--brd:#e2e8f0;--t1:#1a202c;--t2:#4a5568;--t3:#718096;
+--green:#0d9488;--gbg:rgba(13,148,136,.06);--red:#dc2626;--rbg:rgba(220,38,38,.06);
+--gold:#d97706;--goldbg:rgba(217,119,6,.06);--blue:#2563eb;--bbg:rgba(37,99,235,.06);
+--purple:#7c3aed;--pbg:rgba(124,58,237,.06);--r:8px;--rs:4px;
+--shadow:0 1px 3px rgba(0,0,0,.08)}
+
+[data-theme="dark"]{
+--bg:#1b2131;--bg2:#232d3f;--card:#2a3545;--brd:#374151;--t1:#e8edf5;--t2:#94a3b8;--t3:#64748b;
 --green:#26a69a;--gbg:rgba(38,166,154,.08);--red:#ef5350;--rbg:rgba(239,83,80,.08);
 --gold:#f59e0b;--goldbg:rgba(245,158,11,.08);--blue:#3b82f6;--bbg:rgba(59,130,246,.08);
---purple:#8b5cf6;--pbg:rgba(139,92,246,.08);--r:6px;--rs:4px}
+--purple:#8b5cf6;--pbg:rgba(139,92,246,.08);--r:8px;--rs:4px;
+--shadow:0 1px 3px rgba(0,0,0,.3)}
+
 *{margin:0;padding:0;box-sizing:border-box}
-body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--t1);min-height:100vh;overflow-x:hidden}
-.dash{max-width:1100px;margin:0 auto;padding:10px 12px}
+body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--t1);min-height:100vh;overflow-x:hidden;font-size:13px;line-height:1.5}
+.dash{max-width:1100px;margin:0 auto;padding:12px 16px}
 </style>
 <style>
 /* Header */
@@ -49,12 +60,12 @@ body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg)
 .conf-fill.high{background:var(--green)}.conf-fill.med{background:var(--gold)}.conf-fill.low{background:var(--red)}
 .conf-label{font-size:10px;color:var(--t3);text-align:center;margin-top:4px}
 /* Indicators grid */
-.ind-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}
-.ind-item{padding:10px 12px;background:var(--bg2);border-radius:var(--rs);border-left:3px solid var(--brd)}
+.ind-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.ind-item{padding:12px 14px;background:var(--bg);border-radius:var(--rs);border-left:3px solid var(--brd);box-shadow:var(--shadow)}
 .ind-item.bullish{border-left-color:var(--green)}.ind-item.bearish{border-left-color:var(--red)}.ind-item.neutral{border-left-color:var(--gold)}
-.ind-name{font-size:10px;color:var(--t3);text-transform:uppercase;letter-spacing:.5px}
-.ind-val{font-size:16px;font-weight:700;margin:2px 0}
-.ind-interp{font-size:11px;color:var(--t2);line-height:1.4}
+.ind-name{font-size:10px;color:var(--t3);text-transform:uppercase;letter-spacing:.4px;font-weight:600}
+.ind-val{font-size:18px;font-weight:700;margin:3px 0}
+.ind-interp{font-size:12px;color:var(--t2);line-height:1.5}
 /* Trend structure */
 .trend-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--brd)}
 .trend-row:last-child{border-bottom:none}
@@ -113,7 +124,10 @@ body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg)
     <div class="hdr-l">
       <div class="logo">Market Analysis</div>
     </div>
-    <a href="/index.html" class="nav-link">← Back to Dashboard</a>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button class="theme-btn" onclick="toggleTheme()" id="themeBtn">🌙 Dark</button>
+      <a href="/index.html" class="nav-link">← Dashboard</a>
+    </div>
   </div>
 
   <!-- Period Tabs -->
@@ -342,6 +356,29 @@ function renderGamePlan(plan) {
     ${plan.cautions && plan.cautions.length ? `<div class="plan-section"><div class="plan-label">Cautions</div><ul class="plan-list caution">${plan.cautions.map(c => `<li>${c}</li>`).join('')}</ul></div>` : ''}
   </div>`;
 }
+
+// Theme toggle
+function toggleTheme() {
+  const html = document.documentElement;
+  const btn = document.getElementById('themeBtn');
+  if (html.getAttribute('data-theme') === 'dark') {
+    html.removeAttribute('data-theme');
+    btn.textContent = '🌙 Dark';
+    localStorage.setItem('tc-theme', 'light');
+  } else {
+    html.setAttribute('data-theme', 'dark');
+    btn.textContent = '☀️ Light';
+    localStorage.setItem('tc-theme', 'dark');
+  }
+}
+(function() {
+  var saved = localStorage.getItem('tc-theme');
+  if (saved === 'dark') {
+    document.documentElement.setAttribute('data-theme', 'dark');
+    var btn = document.getElementById('themeBtn');
+    if (btn) btn.textContent = '☀️ Light';
+  }
+})();
 
 // Init
 loadAnalysis();

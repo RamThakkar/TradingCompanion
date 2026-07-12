@@ -155,10 +155,35 @@ public class AnalysisEngine
             var weekClose = weekCandles.Any() ? weekCandles.Last().Close : dailyData.Close;
 
             report.Indicators = BuildIndicatorSnapshot(dailyData, dailyCandles, candles15m, currentPrice);
-            report.Trend = BuildTrendStructure(dailyCandles, candles15m, currentPrice);
+
+            // Weekly trend: based on DAILY candles (each daily candle = 1 bar in weekly view)
+            report.Trend = BuildWeeklyTrendStructure(dailyCandles, weekCandles, currentPrice);
+
             report.Levels = BuildWeeklyLevels(dailyData, dailyCandles, weekHigh, weekLow, currentPrice);
             report.Verdict = BuildWeeklyVerdict(report.Indicators, report.Trend, weekOpen, weekClose, weekHigh, weekLow);
             report.Plan = BuildGamePlan(report.Verdict, report.Indicators, report.Levels, report.Trend, currentPrice);
+
+            // VIX for weekly
+            try
+            {
+                var latestVix = await _unitOfWork.VIXRepository.GetLatestAsync();
+                if (latestVix != null)
+                {
+                    var vixValue = latestVix.Close;
+                    report.Indicators.VIX = new IndicatorValue
+                    {
+                        Name = "India VIX",
+                        Value = vixValue,
+                        Signal = vixValue > 20 ? "high_fear" : vixValue > 15 ? "moderate" : "low_complacent",
+                        Interpretation = vixValue > 20
+                            ? $"{vixValue:F1} — HIGH FEAR (expect big moves, widen SL, reduce size)"
+                            : vixValue > 15
+                            ? $"{vixValue:F1} — MODERATE (normal volatility, standard rules apply)"
+                            : $"{vixValue:F1} — LOW/COMPLACENT (expect range-bound, tight SL works)"
+                    };
+                }
+            }
+            catch { }
         }
         catch (Exception ex)
         {
@@ -210,10 +235,35 @@ public class AnalysisEngine
             var monthClose = monthCandles.Any() ? monthCandles.Last().Close : dailyData.Close;
 
             report.Indicators = BuildIndicatorSnapshot(dailyData, dailyCandles, candles15m, currentPrice);
-            report.Trend = BuildTrendStructure(dailyCandles, candles15m, currentPrice);
+
+            // Monthly trend: based on DAILY candles over 2-3 months
+            report.Trend = BuildMonthlyTrendStructure(dailyCandles, monthCandles, currentPrice);
+
             report.Levels = BuildMonthlyLevels(dailyData, dailyCandles, monthHigh, monthLow, currentPrice);
             report.Verdict = BuildMonthlyVerdict(report.Indicators, report.Trend, monthOpen, monthClose, monthHigh, monthLow);
             report.Plan = BuildGamePlan(report.Verdict, report.Indicators, report.Levels, report.Trend, currentPrice);
+
+            // VIX for monthly
+            try
+            {
+                var latestVix = await _unitOfWork.VIXRepository.GetLatestAsync();
+                if (latestVix != null)
+                {
+                    var vixValue = latestVix.Close;
+                    report.Indicators.VIX = new IndicatorValue
+                    {
+                        Name = "India VIX",
+                        Value = vixValue,
+                        Signal = vixValue > 20 ? "high_fear" : vixValue > 15 ? "moderate" : "low_complacent",
+                        Interpretation = vixValue > 20
+                            ? $"{vixValue:F1} — HIGH FEAR (expect big moves, widen SL, reduce size)"
+                            : vixValue > 15
+                            ? $"{vixValue:F1} — MODERATE (normal volatility, standard rules apply)"
+                            : $"{vixValue:F1} — LOW/COMPLACENT (expect range-bound, tight SL works)"
+                    };
+                }
+            }
+            catch { }
         }
         catch (Exception ex)
         {
@@ -403,6 +453,145 @@ public class AnalysisEngine
         return structure;
     }
 
+    /// <summary>
+    /// Weekly Trend Structure — uses DAILY candles as bars.
+    /// Daily = Weekly EMA20 (20-day = ~4 weeks)
+    /// 1 Hour = Daily candle pattern (last 5 daily candles = this week)
+    /// 15 Min = Not applicable (shows as intraday trend from 15m)
+    /// </summary>
+    private TrendStructure BuildWeeklyTrendStructure(
+        IReadOnlyList<Candle> dailyCandles,
+        IReadOnlyList<Candle> weekCandles,
+        decimal currentPrice)
+    {
+        var structure = new TrendStructure();
+
+        // Weekly bias: Price vs 20-day EMA (represents ~4 weeks of trend)
+        if (dailyCandles.Count >= 20)
+        {
+            var ema20 = _indicatorService.CalculateEMA(dailyCandles, 20);
+            var pct = ema20 > 0 ? (currentPrice - ema20) / ema20 * 100 : 0;
+            structure.Daily = new TrendDetail
+            {
+                Direction = pct > 0.8m ? "BULLISH" : pct < -0.8m ? "BEARISH" : "NEUTRAL",
+                Reason = $"Price vs 20-Day EMA: {pct:+0.0;-0.0}% (weekly trend gauge)",
+                EmaValue = ema20,
+                PriceVsEma = pct
+            };
+        }
+
+        // Week's internal structure: HH/HL or LH/LL from this week's daily candles
+        if (weekCandles.Count >= 3)
+        {
+            var last = weekCandles.TakeLast(Math.Min(4, weekCandles.Count)).ToList();
+            var isHH = last.Count >= 3 && last[^1].High > last[^2].High && last[^2].High > last[^3].High;
+            var isHL = last.Count >= 3 && last[^1].Low > last[^2].Low && last[^2].Low > last[^3].Low;
+            var isLH = last.Count >= 3 && last[^1].High < last[^2].High && last[^2].High < last[^3].High;
+            var isLL = last.Count >= 3 && last[^1].Low < last[^2].Low && last[^2].Low < last[^3].Low;
+
+            string dir = "RANGE";
+            string reason = "No clear weekly HH/HL or LH/LL";
+            if (isHH && isHL) { dir = "BULLISH"; reason = $"Weekly HH: {last[^1].High:F0} + HL: {last[^1].Low:F0}"; }
+            else if (isLH && isLL) { dir = "BEARISH"; reason = $"Weekly LH: {last[^1].High:F0} + LL: {last[^1].Low:F0}"; }
+
+            structure.Hourly = new TrendDetail { Direction = dir, Reason = reason };
+            structure.MarketStructure = reason;
+        }
+
+        // 50-day EMA trend (longer-term context for weekly view)
+        if (dailyCandles.Count >= 50)
+        {
+            var ema50 = _indicatorService.CalculateEMA(dailyCandles, 50);
+            var pct50 = ema50 > 0 ? (currentPrice - ema50) / ema50 * 100 : 0;
+            structure.FifteenMin = new TrendDetail
+            {
+                Direction = pct50 > 1.0m ? "BULLISH" : pct50 < -1.0m ? "BEARISH" : "NEUTRAL",
+                Reason = $"Price vs 50-Day EMA: {pct50:+0.0;-0.0}% (medium-term)",
+                EmaValue = ema50,
+                PriceVsEma = pct50
+            };
+        }
+
+        var dirs = new[] { structure.Daily.Direction, structure.Hourly.Direction, structure.FifteenMin.Direction };
+        var bullCount = dirs.Count(d => d == "BULLISH");
+        var bearCount = dirs.Count(d => d == "BEARISH");
+        structure.Alignment = bullCount == 3 || bearCount == 3 ? "ALIGNED"
+            : bullCount >= 2 || bearCount >= 2 ? "PARTIAL"
+            : (bullCount > 0 && bearCount > 0) ? "CONFLICTING" : "MIXED";
+
+        return structure;
+    }
+
+    /// <summary>
+    /// Monthly Trend Structure — uses DAILY candles over 2-3 months.
+    /// Daily = 50-day EMA (represents ~2.5 months of trend)
+    /// 1 Hour = Monthly candle internal structure (HH/HL from daily bars within month)
+    /// 15 Min = 200-day EMA relationship (long-term context)
+    /// </summary>
+    private TrendStructure BuildMonthlyTrendStructure(
+        IReadOnlyList<Candle> dailyCandles,
+        IReadOnlyList<Candle> monthCandles,
+        decimal currentPrice)
+    {
+        var structure = new TrendStructure();
+
+        // Monthly bias: Price vs 50-day EMA
+        if (dailyCandles.Count >= 50)
+        {
+            var ema50 = _indicatorService.CalculateEMA(dailyCandles, 50);
+            var pct = ema50 > 0 ? (currentPrice - ema50) / ema50 * 100 : 0;
+            structure.Daily = new TrendDetail
+            {
+                Direction = pct > 1.5m ? "BULLISH" : pct < -1.5m ? "BEARISH" : "NEUTRAL",
+                Reason = $"Price vs 50-Day EMA: {pct:+0.0;-0.0}% (monthly trend gauge)",
+                EmaValue = ema50,
+                PriceVsEma = pct
+            };
+        }
+
+        // Month's internal structure from daily candles
+        if (monthCandles.Count >= 5)
+        {
+            var first5 = monthCandles.Take(5).ToList();
+            var last5 = monthCandles.TakeLast(5).ToList();
+            var earlyHigh = first5.Max(c => c.High);
+            var earlyLow = first5.Min(c => c.Low);
+            var lateHigh = last5.Max(c => c.High);
+            var lateLow = last5.Min(c => c.Low);
+
+            string dir = "RANGE";
+            string reason = "Month in consolidation range";
+            if (lateHigh > earlyHigh && lateLow > earlyLow) { dir = "BULLISH"; reason = $"Monthly making higher highs ({earlyHigh:F0} → {lateHigh:F0})"; }
+            else if (lateHigh < earlyHigh && lateLow < earlyLow) { dir = "BEARISH"; reason = $"Monthly making lower lows ({earlyLow:F0} → {lateLow:F0})"; }
+
+            structure.Hourly = new TrendDetail { Direction = dir, Reason = reason };
+            structure.MarketStructure = reason;
+        }
+
+        // 20-day EMA for recent momentum within the month
+        if (dailyCandles.Count >= 20)
+        {
+            var ema20 = _indicatorService.CalculateEMA(dailyCandles, 20);
+            var pct20 = ema20 > 0 ? (currentPrice - ema20) / ema20 * 100 : 0;
+            structure.FifteenMin = new TrendDetail
+            {
+                Direction = pct20 > 0.5m ? "BULLISH" : pct20 < -0.5m ? "BEARISH" : "NEUTRAL",
+                Reason = $"Price vs 20-Day EMA: {pct20:+0.0;-0.0}% (recent momentum)",
+                EmaValue = ema20,
+                PriceVsEma = pct20
+            };
+        }
+
+        var dirs = new[] { structure.Daily.Direction, structure.Hourly.Direction, structure.FifteenMin.Direction };
+        var bullCount = dirs.Count(d => d == "BULLISH");
+        var bearCount = dirs.Count(d => d == "BEARISH");
+        structure.Alignment = bullCount == 3 || bearCount == 3 ? "ALIGNED"
+            : bullCount >= 2 || bearCount >= 2 ? "PARTIAL"
+            : (bullCount > 0 && bearCount > 0) ? "CONFLICTING" : "MIXED";
+
+        return structure;
+    }
+
 
     private KeyLevels BuildKeyLevels(
         DailyData dailyData,
@@ -477,9 +666,43 @@ public class AnalysisEngine
 
     private KeyLevels BuildWeeklyLevels(DailyData dailyData, IReadOnlyList<Candle> dailyCandles, decimal weekHigh, decimal weekLow, decimal currentPrice)
     {
-        var levels = BuildKeyLevels(dailyData, dailyCandles, dailyCandles, currentPrice);
+        var levels = new KeyLevels();
 
-        // Override Fibonacci with weekly range
+        // S/R from daily candles (higher timeframe S/R for weekly view)
+        var srLevels = _srEngine.CalculateLevels(dailyCandles);
+        foreach (var sr in srLevels)
+        {
+            var priceLevel = new PriceLevel
+            {
+                Price = Math.Round(sr.Price, 0),
+                Touches = sr.TouchCount,
+                Strength = sr.TouchCount >= 4 ? "STRONG" : sr.TouchCount >= 3 ? "MODERATE" : "WEAK",
+                Type = sr.Price > currentPrice ? "R" : "S",
+                Label = $"{(sr.Price > currentPrice ? "Resistance" : "Support")} — {sr.TouchCount} touches (daily S/R)"
+            };
+            if (sr.Price > currentPrice) levels.Resistance.Add(priceLevel);
+            else levels.Support.Add(priceLevel);
+        }
+
+        // Add week high/low as key levels
+        levels.Resistance.Insert(0, new PriceLevel { Price = weekHigh, Label = "This Week's High", Type = "R", Strength = "STRONG", Touches = 1 });
+        levels.Support.Insert(0, new PriceLevel { Price = weekLow, Label = "This Week's Low", Type = "S", Strength = "STRONG", Touches = 1 });
+
+        levels.Resistance = levels.Resistance.OrderBy(l => l.Price).Take(5).ToList();
+        levels.Support = levels.Support.OrderByDescending(l => l.Price).Take(5).ToList();
+
+        // WEEKLY Pivot Points (from this week's range)
+        var pivot = (weekHigh + weekLow + currentPrice) / 3;
+        levels.Pivots = new PivotLevels
+        {
+            Pivot = Math.Round(pivot, 0),
+            S1 = Math.Round(2 * pivot - weekHigh, 0),
+            S2 = Math.Round(pivot - (weekHigh - weekLow), 0),
+            R1 = Math.Round(2 * pivot - weekLow, 0),
+            R2 = Math.Round(pivot + (weekHigh - weekLow), 0)
+        };
+
+        // WEEKLY Fibonacci (from this week's range)
         var fibRange = weekHigh - weekLow;
         var isBullish = currentPrice > (weekHigh + weekLow) / 2;
         levels.Fibonacci = new FibLevels
@@ -494,17 +717,48 @@ public class AnalysisEngine
             Level786 = Math.Round(isBullish ? weekHigh - fibRange * 0.786m : weekLow + fibRange * 0.786m, 0)
         };
 
-        // Add week high/low as key levels
-        levels.Resistance.Insert(0, new PriceLevel { Price = weekHigh, Label = "This Week's High", Type = "R", Strength = "STRONG", Touches = 1 });
-        levels.Support.Insert(0, new PriceLevel { Price = weekLow, Label = "This Week's Low", Type = "S", Strength = "STRONG", Touches = 1 });
-
         return levels;
     }
 
     private KeyLevels BuildMonthlyLevels(DailyData dailyData, IReadOnlyList<Candle> dailyCandles, decimal monthHigh, decimal monthLow, decimal currentPrice)
     {
-        var levels = BuildKeyLevels(dailyData, dailyCandles, dailyCandles, currentPrice);
+        var levels = new KeyLevels();
 
+        // S/R from daily candles (monthly perspective — wider view)
+        var srLevels = _srEngine.CalculateLevels(dailyCandles);
+        foreach (var sr in srLevels)
+        {
+            var priceLevel = new PriceLevel
+            {
+                Price = Math.Round(sr.Price, 0),
+                Touches = sr.TouchCount,
+                Strength = sr.TouchCount >= 4 ? "STRONG" : sr.TouchCount >= 3 ? "MODERATE" : "WEAK",
+                Type = sr.Price > currentPrice ? "R" : "S",
+                Label = $"{(sr.Price > currentPrice ? "Resistance" : "Support")} — {sr.TouchCount} touches (monthly S/R)"
+            };
+            if (sr.Price > currentPrice) levels.Resistance.Add(priceLevel);
+            else levels.Support.Add(priceLevel);
+        }
+
+        // Add month high/low as key levels
+        levels.Resistance.Insert(0, new PriceLevel { Price = monthHigh, Label = "Monthly High", Type = "R", Strength = "STRONG", Touches = 1 });
+        levels.Support.Insert(0, new PriceLevel { Price = monthLow, Label = "Monthly Low", Type = "S", Strength = "STRONG", Touches = 1 });
+
+        levels.Resistance = levels.Resistance.OrderBy(l => l.Price).Take(5).ToList();
+        levels.Support = levels.Support.OrderByDescending(l => l.Price).Take(5).ToList();
+
+        // MONTHLY Pivot Points (from this month's range)
+        var pivot = (monthHigh + monthLow + currentPrice) / 3;
+        levels.Pivots = new PivotLevels
+        {
+            Pivot = Math.Round(pivot, 0),
+            S1 = Math.Round(2 * pivot - monthHigh, 0),
+            S2 = Math.Round(pivot - (monthHigh - monthLow), 0),
+            R1 = Math.Round(2 * pivot - monthLow, 0),
+            R2 = Math.Round(pivot + (monthHigh - monthLow), 0)
+        };
+
+        // MONTHLY Fibonacci (from this month's range)
         var fibRange = monthHigh - monthLow;
         var isBullish = currentPrice > (monthHigh + monthLow) / 2;
         levels.Fibonacci = new FibLevels
@@ -518,9 +772,6 @@ public class AnalysisEngine
             Level618 = Math.Round(isBullish ? monthHigh - fibRange * 0.618m : monthLow + fibRange * 0.618m, 0),
             Level786 = Math.Round(isBullish ? monthHigh - fibRange * 0.786m : monthLow + fibRange * 0.786m, 0)
         };
-
-        levels.Resistance.Insert(0, new PriceLevel { Price = monthHigh, Label = "Monthly High", Type = "R", Strength = "STRONG", Touches = 1 });
-        levels.Support.Insert(0, new PriceLevel { Price = monthLow, Label = "Monthly Low", Type = "S", Strength = "STRONG", Touches = 1 });
 
         return levels;
     }

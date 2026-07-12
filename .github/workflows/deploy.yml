@@ -1,0 +1,50 @@
+name: Deploy to AWS EC2
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # Manual trigger
+
+env:
+  DOCKER_IMAGE: tradingcompanion-api
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Deploy to EC2 via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ubuntu
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            cd /home/ubuntu/TradingCompanion
+
+            # Pull latest code
+            git pull origin main
+
+            # Create .env file from secrets (passed via GitHub secrets)
+            cat > docker/.env << 'EOF'
+            SA_PASSWORD=${{ secrets.SA_PASSWORD }}
+            ANGELONE_CLIENT_CODE=${{ secrets.ANGELONE_CLIENT_CODE }}
+            ANGELONE_CLIENT_PIN=${{ secrets.ANGELONE_CLIENT_PIN }}
+            ANGELONE_TOTP_SECRET=${{ secrets.ANGELONE_TOTP_SECRET }}
+            ANGELONE_API_KEY=${{ secrets.ANGELONE_API_KEY }}
+            EOF
+
+            # Build and deploy
+            cd docker
+            docker compose down
+            docker compose up -d --build
+
+            # Wait for health check
+            echo "Waiting for app to start..."
+            sleep 30
+
+            # Verify
+            curl -f http://localhost:8080/health || echo "Health check failed!"
+            echo "Deployment complete!"

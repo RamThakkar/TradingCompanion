@@ -39,7 +39,7 @@ public class VIXBackfillJob
         _logger = logger;
     }
 
-    [Hangfire.AutomaticRetry(Attempts = 3)]
+    [AutomaticRetry(Attempts = 3)]
     public async Task ExecuteAsync()
     {
         _logger.LogInformation("VIX Backfill Job started");

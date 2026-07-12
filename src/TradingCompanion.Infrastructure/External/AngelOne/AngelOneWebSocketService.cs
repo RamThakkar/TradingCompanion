@@ -44,12 +44,16 @@ public class AngelOneWebSocketService : BackgroundService
 
     // Symbol configuration: Code → AngelOne Token
     // NIFTY=99926000 (NSE), BANKNIFTY=99926009 (NSE), SENSEX=99919000 (BSE)
+    // INDIA VIX=99926004 (NSE) — volatility index
     private readonly Dictionary<string, string> _symbolTokens = new()
     {
         { "NIFTY", "99926000" },
         { "BANKNIFTY", "99926009" },
         { "SENSEX", "99919000" }
     };
+
+    // VIX token (subscribed for data but not a trading symbol)
+    private const string VIX_TOKEN = "99926004";
 
     // Reverse lookup: token → symbol code
     private readonly Dictionary<string, string> _tokenToSymbol;
@@ -176,8 +180,8 @@ public class AngelOneWebSocketService : BackgroundService
     /// </summary>
     private async Task SubscribeAsync(CancellationToken ct)
     {
-        // NSE tokens (NIFTY, BANKNIFTY)
-        var nseTokens = new[] { "99926000", "99926009" };
+        // NSE tokens (NIFTY, BANKNIFTY + VIX)
+        var nseTokens = new[] { "99926000", "99926009", "99926004" };
         // BSE tokens (SENSEX)
         var bseTokens = new[] { "99919000" };
 
@@ -280,7 +284,20 @@ public class AngelOneWebSocketService : BackgroundService
             var token = ParseToken(data, 2, 25);
 
             if (string.IsNullOrEmpty(token) || !_tokenToSymbol.TryGetValue(token, out var symbol))
+            {
+                // Check if this is VIX tick
+                if (token == VIX_TOKEN)
+                {
+                    var vixPaise = BinaryPrimitives.ReadInt64LittleEndian(data.AsSpan(43, 8));
+                    var vixValue = vixPaise / 100m;
+                    if (vixValue > 0 && vixValue < 100) // Sanity check (VIX is typically 8-50)
+                    {
+                        await _cacheService.SetVIXAsync(vixValue);
+                        _logger.LogDebug("VIX tick: {VIX:F2}", vixValue);
+                    }
+                }
                 return;
+            }
 
             // Parse last traded price (bytes 43-50, int64 in paise)
             var ltpPaise = BinaryPrimitives.ReadInt64LittleEndian(data.AsSpan(43, 8));

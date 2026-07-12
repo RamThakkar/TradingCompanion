@@ -148,6 +148,35 @@ public class DailyDataFetcherJob
             // Cache for fast access during live trading
             await _cacheService.SetDailyDataAsync(symbol.Code, dailyData);
 
+            // Also store VIX value for this symbol's daily data (from cache)
+            try
+            {
+                var vixValue = await _cacheService.GetVIXAsync();
+                if (vixValue != null && vixValue > 0)
+                {
+                    var existingVix = await _unitOfWork.VIXRepository.GetByDateAsync(today);
+                    if (existingVix == null)
+                    {
+                        var vixEntry = new Domain.Entities.IndiaVIX
+                        {
+                            Date = today,
+                            Open = vixValue.Value,
+                            High = vixValue.Value,
+                            Low = vixValue.Value,
+                            Close = vixValue.Value,
+                            CreatedAt = DateTime.UtcNow
+                        };
+                        await _unitOfWork.Repository<Domain.Entities.IndiaVIX>().AddAsync(vixEntry);
+                        await _unitOfWork.SaveChangesAsync();
+                        _logger.LogInformation("VIX stored for {Date}: {VIX:F2}", today, vixValue.Value);
+                    }
+                }
+            }
+            catch (Exception vixEx)
+            {
+                _logger.LogDebug(vixEx, "Could not store VIX for today — may already exist or no VIX data");
+            }
+
             _logger.LogInformation(
                 "DailyData created for {Symbol}: EMA20={EMA:F2}, ATR={ATR:F2}, ADX={ADX:F2}, RSI={RSI:F2}",
                 symbol.Code, ema20, atr14, adx14, rsi14);

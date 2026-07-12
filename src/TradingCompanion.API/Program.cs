@@ -136,7 +136,10 @@ app.UseAuthorization();
 app.MapHealthChecks("/health");
 
 // 9. Hangfire dashboard (open for testing phase — add auth before commercial use)
-app.UseHangfireDashboard("/hangfire");
+app.UseHangfireDashboard("/hangfire", new Hangfire.DashboardOptions
+{
+    Authorization = new[] { new HangfireAllowAllFilter() }
+});
 
 // 10. Map endpoints
 app.MapControllers();
@@ -237,3 +240,12 @@ Log.Information("Dashboard: /index.html | Swagger: /swagger | Hangfire: /hangfir
 await app.RunAsync();
 
 public partial class Program { }
+
+/// <summary>
+/// Hangfire dashboard authorization filter that allows all requests.
+/// For testing/personal use only. Add proper auth before commercial deployment.
+/// </summary>
+public class HangfireAllowAllFilter : Hangfire.Dashboard.IDashboardAuthorizationFilter
+{
+    public bool Authorize(Hangfire.Dashboard.DashboardContext context) => true;
+}

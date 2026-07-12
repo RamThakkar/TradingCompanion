@@ -581,13 +581,25 @@ public class AnalysisEngine
     {
         var weekChange = weekOpen > 0 ? (weekClose - weekOpen) / weekOpen * 100 : 0;
         var weekRange = weekHigh - weekLow;
-        var bodyRatio = weekRange > 0 ? Math.Abs(weekClose - weekOpen) / weekRange : 0;
+        var weekBody = Math.Abs(weekClose - weekOpen);
+        var bodyRatio = weekRange > 0 ? weekBody / weekRange : 0;
 
-        var candleType = bodyRatio > 0.7m
-            ? (weekClose > weekOpen ? "BULLISH MARUBOZU (strong conviction)" : "BEARISH MARUBOZU (strong selling)")
-            : bodyRatio > 0.4m
-            ? (weekClose > weekOpen ? "Bullish candle" : "Bearish candle")
-            : "Doji/Indecision (no clear winner)";
+        // Candle pattern classification (strict — real marubozu has almost no wicks)
+        string candleType;
+        if (bodyRatio > 0.9m && Math.Abs(weekChange) > 1.5m)
+            candleType = weekClose > weekOpen ? "BULLISH MARUBOZU (strong conviction)" : "BEARISH MARUBOZU (strong selling)";
+        else if (bodyRatio > 0.7m && Math.Abs(weekChange) > 1.0m)
+            candleType = weekClose > weekOpen ? "Strong Bullish candle" : "Strong Bearish candle";
+        else if (bodyRatio > 0.4m)
+            candleType = weekClose > weekOpen ? "Bullish candle" : "Bearish candle";
+        else if (bodyRatio < 0.15m)
+            candleType = "Doji (indecision — no clear winner)";
+        else if (bodyRatio < 0.3m && (weekHigh - Math.Max(weekOpen, weekClose)) > weekBody * 2)
+            candleType = "Shooting Star / Hanging Man (reversal warning)";
+        else if (bodyRatio < 0.3m && (Math.Min(weekOpen, weekClose) - weekLow) > weekBody * 2)
+            candleType = weekClose > weekOpen ? "Hammer (bullish reversal)" : "Inverted Hammer";
+        else
+            candleType = Math.Abs(weekChange) < 0.3m ? "Spinning Top (indecision)" : (weekClose > weekOpen ? "Bullish candle" : "Bearish candle");
 
         var verdict = BuildVerdict(indicators, trend, new KeyLevels(), weekClose);
         verdict.Summary = $"{verdict.Bias} | {weekChange:+0.0;-0.0}% ({weekClose - weekOpen:+0;-0} pts) | {candleType}";

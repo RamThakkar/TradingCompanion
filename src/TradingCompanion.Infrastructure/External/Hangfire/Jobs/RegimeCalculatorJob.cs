@@ -39,50 +39,58 @@ public class RegimeCalculatorJob
 
             foreach (var symbol in symbols)
             {
-                // Get last 30 days of daily data for regime calculation
-                var startDate = DateTime.UtcNow.AddDays(-30);
-                var dailyDataList = await _unitOfWork.DailyDataRepository.GetRangeAsync(
-                    symbol.Code, startDate, DateTime.UtcNow);
-
-                // Get VIX data for the same period
-                var vixData = await _unitOfWork.VIXRepository.GetRangeAsync(startDate, DateTime.UtcNow);
-
-                if (dailyDataList.Count < 5)
+                try
                 {
-                    _logger.LogWarning("Not enough daily data for {Symbol} ({Count} days). Skipping regime calculation.",
-                        symbol.Code, dailyDataList.Count);
-                    continue;
+                    // Get last 30 days of daily data for regime calculation
+                    var startDate = DateTime.UtcNow.AddDays(-30);
+                    var dailyDataList = await _unitOfWork.DailyDataRepository.GetRangeAsync(
+                        symbol.Code, startDate, DateTime.UtcNow);
+
+                    // Get VIX data for the same period
+                    var vixData = await _unitOfWork.VIXRepository.GetRangeAsync(startDate, DateTime.UtcNow);
+
+                    if (dailyDataList.Count < 5)
+                    {
+                        _logger.LogWarning("Not enough daily data for {Symbol} ({Count} days). Skipping regime calculation.",
+                            symbol.Code, dailyDataList.Count);
+                        continue;
+                    }
+
+                    // Calculate regime from real data
+                    var regime = await _regimeCalculator.CalculateRegimeAsync(
+                        symbol.Code, dailyDataList, vixData);
+
+                    // Save to database
+                    var regimeLog = new RegimeLog
+                    {
+                        SymbolId = symbol.Id,
+                        RegimeDate = DateTime.UtcNow.Date,
+                        Regime = regime,
+                        Score = 0,
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow
+                    };
+
+                    await _unitOfWork.Repository<RegimeLog>().AddAsync(regimeLog);
+                    await _unitOfWork.SaveChangesAsync();
+
+                    // Cache in Redis
+                    await _cacheService.SetRegimeAsync(symbol.Code, regime);
+
+                    _logger.LogInformation("Regime calculated for {Symbol}: {Regime}", symbol.Code, regime);
                 }
-
-                // Calculate regime from real data
-                var regime = await _regimeCalculator.CalculateRegimeAsync(
-                    symbol.Code, dailyDataList, vixData);
-
-                // Save to database
-                var regimeLog = new RegimeLog
+                catch (Exception ex)
                 {
-                    SymbolId = symbol.Id,
-                    RegimeDate = DateTime.UtcNow.Date,
-                    Regime = regime,
-                    Score = 0,
-                    IsActive = true,
-                    CreatedAt = DateTime.UtcNow
-                };
-
-                await _unitOfWork.Repository<RegimeLog>().AddAsync(regimeLog);
-                await _unitOfWork.SaveChangesAsync();
-
-                // Cache in Redis
-                await _cacheService.SetRegimeAsync(symbol.Code, regime);
-
-                _logger.LogInformation("Regime calculated for {Symbol}: {Regime}", symbol.Code, regime);
+                    _logger.LogError(ex, "Regime calculation failed for {Symbol}. Continuing with next symbol.", symbol.Code);
+                    // Don't rethrow — continue processing remaining symbols
+                }
             }
 
             _logger.LogInformation("Regime Calculator Job completed at {Time}", DateTime.Now);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Regime Calculator Job failed");
+            _logger.LogError(ex, "Regime Calculator Job failed (could not fetch symbols)");
             throw;
         }
     }

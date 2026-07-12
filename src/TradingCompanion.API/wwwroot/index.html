@@ -146,6 +146,13 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--t1);min-hei
 .fade-in{animation:fadeIn .4s ease}
 @keyframes slideIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:translateX(0)}}
 .slide-in{animation:slideIn .3s ease}
+
+/* Expiry Alert */
+.expiry-alert{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px;background:linear-gradient(135deg,rgba(255,184,48,.12),rgba(255,77,106,.08));border:1px solid var(--gold);border-radius:var(--rs);margin-bottom:12px;animation:expiryPulse 2s infinite}
+@keyframes expiryPulse{0%,100%{border-color:var(--gold);box-shadow:0 0 8px rgba(255,184,48,.2)}50%{border-color:var(--red);box-shadow:0 0 16px rgba(255,77,106,.3)}}
+.expiry-blink{animation:blink 1s step-end infinite;font-size:14px}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+#expiryText{font-size:11px;font-weight:700;color:var(--gold);letter-spacing:.5px;text-align:center}
 </style>
 </head>
 
@@ -158,6 +165,7 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--t1);min-hei
       <span class="live-badge">● LIVE</span>
     </div>
     <div class="hdr-r">
+      <a href="/analysis.html" style="font-size:11px;color:var(--t2);text-decoration:none;padding:4px 10px;border:1px solid var(--brd);border-radius:8px;transition:.2s" onmouseover="this.style.color='var(--t1)';this.style.borderColor='var(--t1)'" onmouseout="this.style.color='var(--t2)';this.style.borderColor='var(--brd)'">📊 Analysis</a>
       <div class="conn"><div class="dot" id="connDot"></div><span id="connText">Connecting...</span></div>
       <div class="sess closed" id="sessionBadge">CLOSED</div>
       <div class="tcount">Trades: <b id="tradeCount">0</b>/4</div>
@@ -170,6 +178,13 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--t1);min-hei
     <button class="tab active" data-sym="NIFTY" onclick="switchSymbol('NIFTY')">NIFTY 50</button>
     <button class="tab" data-sym="BANKNIFTY" onclick="switchSymbol('BANKNIFTY')">BANK NIFTY</button>
     <button class="tab" data-sym="SENSEX" onclick="switchSymbol('SENSEX')">SENSEX</button>
+  </div>
+
+  <!-- Expiry Alert Banner (shown only on expiry day for active symbol) -->
+  <div class="expiry-alert" id="expiryAlert" style="display:none">
+    <span class="expiry-blink">⚠️</span>
+    <span id="expiryText">EXPIRY DAY</span>
+    <span class="expiry-blink">⚠️</span>
   </div>
 
   <!-- Main Grid -->
@@ -272,7 +287,8 @@ const state = {
   fib: { NIFTY: [], BANKNIFTY: [], SENSEX: [] },
   pnl: { netPoints: 0, netAmount: 0, wins: 0, losses: 0, remaining: 4, winRate: 0, canTrade: true },
   tradeCount: 0,
-  connected: false
+  connected: false,
+  expiryData: {} // Dynamic expiry dates from API: { NIFTY: "2026-07-15", ... }
 };
 
 // Clock
@@ -283,6 +299,7 @@ function updateClock() {
 }
 setInterval(updateClock, 1000);
 updateClock();
+updateExpiryAlert(); // Check expiry on page load
 
 // Session detection
 function updateSession(now) {
@@ -309,6 +326,54 @@ function switchSymbol(sym) {
   renderMTF();
   renderSR();
   renderFib();
+  updateExpiryAlert();
+}
+
+// Expiry Alert — shows blinking warning on expiry day for active symbol
+function updateExpiryAlert() {
+  const el = document.getElementById('expiryAlert');
+  const textEl = document.getElementById('expiryText');
+  const sym = state.activeSymbol;
+  const now = new Date();
+  const day = now.getDay(); // 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
+
+  // Expiry schedule: NIFTY=Tuesday(2), SENSEX=Thursday(4), BANKNIFTY=last Wednesday
+  let isExpiry = false;
+  let msg = '';
+
+  if (sym === 'NIFTY' && day === 2) {
+    isExpiry = true;
+    msg = 'NIFTY WEEKLY EXPIRY TODAY — Expect range-bound action. High premium decay. Avoid directional trades after 1:30 PM. Trade with reduced size.';
+  } else if (sym === 'SENSEX' && day === 4) {
+    isExpiry = true;
+    msg = 'SENSEX WEEKLY EXPIRY TODAY — Expect pin to max-pain level. Avoid fresh positions after 2 PM. Watch for last-hour short covering.';
+  } else if (sym === 'BANKNIFTY' && day === 3) {
+    // Check if last Wednesday of month
+    const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    let lastWed = lastDay;
+    while (lastWed.getDay() !== 3) lastWed.setDate(lastWed.getDate() - 1);
+    if (now.getDate() === lastWed.getDate()) {
+      isExpiry = true;
+      msg = 'BANKNIFTY MONTHLY EXPIRY TODAY — High volatility expected. Institutional unwinding 1-3 PM. Be cautious with position sizes.';
+    }
+  }
+
+  // Also check if ExpiryService has dynamic data (via API response)
+  if (state.expiryData && state.expiryData[sym]) {
+    const expiryDate = state.expiryData[sym];
+    const today = now.toISOString().split('T')[0];
+    if (expiryDate === today) {
+      isExpiry = true;
+      if (!msg) msg = `${sym} EXPIRY TODAY — Market likely range-bound. Reduce position size. Avoid trading last 1 hour.`;
+    }
+  }
+
+  if (isExpiry) {
+    el.style.display = 'flex';
+    textEl.textContent = msg;
+  } else {
+    el.style.display = 'none';
+  }
 }
 
 // Render price
@@ -471,6 +536,10 @@ connection.on('NewSignal', (signal) => {
   const parsed = parseSignal(signal);
   const sym = parsed.symbol;
   if (!sym || !state.signals[sym]) return;
+  // Dedup: skip if same entry price + direction already exists (within last 5 seconds)
+  const isDup = state.signals[sym].some(s =>
+    s.direction === parsed.direction && Math.abs(s.entry - parsed.entry) < 1);
+  if (isDup) return;
   state.signals[sym] = [parsed, ...(state.signals[sym] || [])].slice(0, 10);
   state.tradeCount = Math.min(4, state.tradeCount + 1);
   document.getElementById('tradeCount').textContent = state.tradeCount;

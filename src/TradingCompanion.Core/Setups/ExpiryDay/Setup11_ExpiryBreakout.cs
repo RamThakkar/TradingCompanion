@@ -26,7 +26,7 @@ public class Setup11_ExpiryBreakout : SetupBase
         { MarketRegime.HighVolatility };
 
     public override List<DayOfWeek> BestDays => new()
-        { DayOfWeek.Thursday };
+        { DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday }; // All expiry days (Tue=NIFTY, Wed=BANKNIFTY, Thu=SENSEX)
 
     public override (TimeSpan Start, TimeSpan End) TimeWindow =>
         (new TimeSpan(10, 15, 0), new TimeSpan(10, 30, 0));

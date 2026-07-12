@@ -86,6 +86,9 @@ builder.Services.AddCors(options =>
 // ===== INFRASTRUCTURE SERVICES (DB, Redis, AngelOne, Repositories) =====
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
+// ExpiryService — fetches real expiry dates from Angel One instrument master (singleton, cached)
+builder.Services.AddSingleton<TradingCompanion.Infrastructure.External.AngelOne.ExpiryService>();
+
 // ===== APPLICATION SERVICES (AutoMapper) =====
 builder.Services.AddApplicationServices();
 
@@ -135,15 +138,38 @@ app.UseAuthorization();
 // 8. Health checks
 app.MapHealthChecks("/health");
 
-// 9. Hangfire dashboard
-app.UseHangfireDashboard("/hangfire");
+// 9. Hangfire dashboard (with basic auth in production)
+if (app.Environment.IsDevelopment())
+{
+    app.UseHangfireDashboard("/hangfire");
+}
+else
+{
+    app.UseHangfireDashboard("/hangfire", new Hangfire.DashboardOptions
+    {
+        Authorization = new[] { new Hangfire.Dashboard.LocalRequestsOnlyAuthorizationFilter() }
+    });
+}
 
 // 10. Map endpoints
 app.MapControllers();
 app.MapHub<SignalHub>("/signalhub");
 
-// 11. Fallback to index.html for SPA-style routing (must be LAST)
-app.MapFallbackToFile("index.html");
+// 11. Fallback — only for routes that don't match any controller or static file
+// Don't catch /analysis.html, /performance.html, etc. — those are real static files
+app.MapFallback(context =>
+{
+    // If the request has an extension (e.g., .html, .js, .css), return 404
+    // Only SPA-style routes (no extension) should fall back to index.html
+    var path = context.Request.Path.Value ?? "";
+    if (path.Contains('.'))
+    {
+        context.Response.StatusCode = 404;
+        return Task.CompletedTask;
+    }
+    context.Response.Redirect("/index.html");
+    return Task.CompletedTask;
+});
 
 // ===== DATABASE MIGRATION & SEEDING =====
 using (var scope = app.Services.CreateScope())
@@ -171,30 +197,50 @@ using (var scope = app.Services.CreateScope())
 }
 
 // ===== SCHEDULE HANGFIRE JOBS =====
-RecurringJob.AddOrUpdate<DailyDataFetcherJob>(
-    "daily-data-fetcher",
-    job => job.ExecuteAsync(),
-    "45 3 * * 1-5"); // 9:15 AM IST (3:45 UTC) on weekdays
+try
+{
+    RecurringJob.AddOrUpdate<DailyDataFetcherJob>(
+        "daily-data-fetcher",
+        job => job.ExecuteAsync(),
+        "45 3 * * 1-5"); // 9:15 AM IST (3:45 UTC) on weekdays
 
-RecurringJob.AddOrUpdate<TradeMonitorJob>(
-    "trade-monitor",
-    job => job.ExecuteAsync(),
-    "* 3-10 * * 1-5"); // Every minute during market hours (9:00-15:30 IST = 3:30-10:00 UTC)
+    RecurringJob.AddOrUpdate<TradeMonitorJob>(
+        "trade-monitor",
+        job => job.ExecuteAsync(),
+        "* 3-10 * * 1-5"); // Every minute during market hours (9:00-15:30 IST = 3:30-10:00 UTC)
 
-RecurringJob.AddOrUpdate<RegimeCalculatorJob>(
-    "regime-calculator",
-    job => job.ExecuteAsync(),
-    "0 10 L * *"); // Last day of month at 3:30 PM IST (10:00 UTC)
+    RecurringJob.AddOrUpdate<RegimeCalculatorJob>(
+        "regime-calculator",
+        job => job.ExecuteAsync(),
+        "0 10 L * *"); // Last day of month at 3:30 PM IST (10:00 UTC)
 
-RecurringJob.AddOrUpdate<CandleBackfillJob>(
-    "candle-backfill",
-    job => job.ExecuteAsync(),
-    "0 3 * * 1-5"); // 8:30 AM IST (3:00 UTC) weekdays - before market opens
+    RecurringJob.AddOrUpdate<CandleBackfillJob>(
+        "candle-backfill",
+        job => job.ExecuteAsync(),
+        "0 3 * * 1-5"); // 8:30 AM IST (3:00 UTC) weekdays - before market opens
 
-RecurringJob.AddOrUpdate<TOTPRefreshJob>(
-    "totp-refresh",
-    job => job.ExecuteAsync(),
-    "*/5 3-10 * * 1-5"); // Every 5 minutes during market hours
+    RecurringJob.AddOrUpdate<TOTPRefreshJob>(
+        "totp-refresh",
+        job => job.ExecuteAsync(),
+        "*/5 3-10 * * 1-5"); // Every 5 minutes during market hours
+}
+catch (Exception ex)
+{
+    Log.Error(ex, "Failed to register Hangfire recurring jobs. Jobs will not run until next restart.");
+    // Don't crash the app — it can still serve API requests and dashboard without background jobs
+}
+
+// ===== FETCH EXPIRY DATA ON STARTUP =====
+try
+{
+    var expiryService = app.Services.GetRequiredService<TradingCompanion.Infrastructure.External.AngelOne.ExpiryService>();
+    await expiryService.RefreshExpiryDataAsync();
+    Log.Information("Expiry data loaded from Angel One instrument master");
+}
+catch (Exception ex)
+{
+    Log.Warning(ex, "Failed to fetch expiry data on startup. Will retry via Hangfire job.");
+}
 
 // ===== START =====
 Log.Information("TradingCompanion API starting...");

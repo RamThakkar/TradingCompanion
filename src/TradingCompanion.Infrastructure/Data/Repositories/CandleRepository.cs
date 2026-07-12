@@ -64,12 +64,40 @@ public class CandleRepository : GenericRepository<Candle>, ICandleRepository
 
     public async Task<bool> HasCandleAsync(string symbolCode, TimeFrame timeframe, DateTime timestamp)
     {
-        var symbol = await _context.Symbols.FirstOrDefaultAsync(s => s.Code == symbolCode);
-        if (symbol == null) return false;
-
+        // Single query with join (no separate symbol lookup)
         return await _context.Candles
-            .AnyAsync(c => c.SymbolId == symbol.Id
+            .AnyAsync(c => c.Symbol.Code == symbolCode
                           && c.TimeFrame == timeframe
                           && c.Timestamp == timestamp);
+    }
+
+    /// <summary>
+    /// Fast duplicate check using symbolId directly — no symbol table lookup needed.
+    /// Use from WebSocket handler and backfill job where symbolId is already known.
+    /// </summary>
+    public async Task<bool> HasCandleByIdAsync(long symbolId, TimeFrame timeframe, DateTime timestamp)
+    {
+        return await _context.Candles
+            .AnyAsync(c => c.SymbolId == symbolId
+                          && c.TimeFrame == timeframe
+                          && c.Timestamp == timestamp);
+    }
+
+    /// <summary>
+    /// Batch check — returns all timestamps that already exist in a date range.
+    /// Replaces N individual HasCandleAsync calls with ONE query during backfill.
+    /// </summary>
+    public async Task<HashSet<DateTime>> GetExistingTimestampsAsync(
+        long symbolId, TimeFrame timeframe, DateTime from, DateTime to)
+    {
+        var timestamps = await _context.Candles
+            .Where(c => c.SymbolId == symbolId
+                       && c.TimeFrame == timeframe
+                       && c.Timestamp >= from
+                       && c.Timestamp <= to)
+            .Select(c => c.Timestamp)
+            .ToListAsync();
+
+        return new HashSet<DateTime>(timestamps);
     }
 }

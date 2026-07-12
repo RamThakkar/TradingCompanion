@@ -194,8 +194,12 @@ public class ProbabilityEngine : IProbabilityEngine
                 if (wasSuccessful)
                     accuracy.SuccessfulTrades++;
 
-                accuracy.WinRate = (decimal)accuracy.SuccessfulTrades / accuracy.TotalSignals * 100;
-                accuracy.AvgRiskReward = ((accuracy.AvgRiskReward * (accuracy.TotalSignals - 1)) + riskReward) / accuracy.TotalSignals;
+                accuracy.WinRate = accuracy.TotalSignals > 0
+                    ? (decimal)accuracy.SuccessfulTrades / accuracy.TotalSignals * 100
+                    : 0;
+                accuracy.AvgRiskReward = accuracy.TotalSignals > 1
+                    ? ((accuracy.AvgRiskReward * (accuracy.TotalSignals - 1)) + riskReward) / accuracy.TotalSignals
+                    : riskReward;
                 accuracy.CalculatedAt = DateTime.UtcNow;
             }
             else

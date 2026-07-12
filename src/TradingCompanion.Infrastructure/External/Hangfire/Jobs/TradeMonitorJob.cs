@@ -61,8 +61,10 @@ public class TradeMonitorJob
 
     private async Task MonitorTradeAsync(TradeJournal trade)
     {
-        var currentPrice = await GetCurrentPriceAsync(trade.Symbol?.Code ?? string.Empty);
-        if (currentPrice == null || currentPrice == 0) return;
+        try
+        {
+            var currentPrice = await GetCurrentPriceAsync(trade.Symbol?.Code ?? string.Empty);
+            if (currentPrice == null || currentPrice == 0) return;
 
         // Check SL hit
         if (trade.Direction == "Long" && currentPrice <= trade.StopLoss)
@@ -91,6 +93,11 @@ public class TradeMonitorJob
         {
             await CloseTradeAsync(trade, TradeStatus.T2Hit, currentPrice.Value);
         }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error monitoring trade {TradeId} for {Symbol}", trade.Id, trade.Symbol?.Code);
+        }
     }
 
     private async Task<decimal?> GetCurrentPriceAsync(string symbolCode)
@@ -114,6 +121,10 @@ public class TradeMonitorJob
         if (risk > 0)
         {
             trade.RiskRewardAchieved = Math.Abs(trade.ProfitPoints ?? 0) / risk;
+        }
+        else
+        {
+            trade.RiskRewardAchieved = 0; // Guard: SL == Entry (shouldn't happen but prevent crash)
         }
 
         _unitOfWork.TradeJournalRepository.Update(trade);

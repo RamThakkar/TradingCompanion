@@ -158,6 +158,11 @@ public class SignalEngine : ISignalEngine
             if (result.BestSignal != null && result.BestSignal.IsRecommended)
             {
                 await SaveSignalToDatabaseAsync(symbolCode, result.BestSignal);
+
+                // ===== STEP 5b: AUTO-CREATE TRADE from signal (for TradeMonitorJob to track) =====
+                // This closes the self-learning loop:
+                // Signal → Trade → TradeMonitor (SL/T1/T2 hit) → UpdateAccuracy → Better future signals
+                await AutoCreateTradeFromSignalAsync(symbolCode, result.BestSignal);
             }
 
             // ===== STEP 6: Broadcast best signal via SignalR (with position sizing) =====
@@ -279,6 +284,67 @@ public class SignalEngine : ISignalEngine
     }
 
     /// <summary>
+    /// Auto-create a trade entry from a recommended signal.
+    /// This is the BRIDGE that closes the self-learning loop:
+    /// 
+    /// Signal Generated → Trade Created (Open) → TradeMonitorJob checks every minute →
+    /// SL/T1/T2 Hit → Trade Closed with P&L → UpdateSetupAccuracy → Better future signals
+    /// 
+    /// Without this, signals are just logged but never tracked for win/loss.
+    /// </summary>
+    private async Task AutoCreateTradeFromSignalAsync(string symbolCode, SignalEvaluation signal)
+    {
+        try
+        {
+            // Check if there's already an open trade for this symbol (max 1 at a time)
+            var existingTrade = await _unitOfWork.TradeJournalRepository.GetActiveTradeAsync(symbolCode);
+            if (existingTrade != null)
+            {
+                _logger.LogDebug("Skipping auto-trade for {Symbol} — already has active trade #{Id}",
+                    symbolCode, existingTrade.Id);
+                return;
+            }
+
+            var symbol = await _unitOfWork.SymbolRepository.GetByCodeAsync(symbolCode);
+            if (symbol == null) return;
+
+            var direction = signal.SignalType == SignalType.BuyCall ? "Long" : "Short";
+            var posSize = _positionSizing.Calculate(
+                symbolCode, signal.EntryPrice, signal.StopLoss,
+                _pnlTracker.GetConsecutiveLosses(), _pnlTracker.GetNetPnLPoints());
+
+            var trade = new Domain.Entities.TradeJournal
+            {
+                SymbolId = symbol.Id,
+                Direction = direction,
+                EntryPrice = signal.EntryPrice,
+                StopLoss = signal.StopLoss,
+                Target1 = signal.Target1,
+                Target2 = signal.Target2,
+                Quantity = posSize.Quantity,
+                Status = TradeStatus.Open,
+                SetupUsed = signal.Setup.ToString(),
+                Notes = $"Auto-created from signal. Setup: {signal.Setup}, Score: {signal.ConfidenceScore:F0}%",
+                EntryTime = DateTime.UtcNow,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            await _unitOfWork.TradeJournalRepository.AddAsync(trade);
+            await _unitOfWork.SaveChangesAsync();
+
+            _logger.LogInformation(
+                "AUTO-TRADE created: {Symbol} {Direction} @ {Entry} | SL: {SL} | T1: {T1} | Setup: {Setup} | Qty: {Qty}",
+                symbolCode, direction, signal.EntryPrice, signal.StopLoss, signal.Target1,
+                signal.Setup, posSize.Quantity);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to auto-create trade for {Symbol}. Signal still valid.", symbolCode);
+            // Don't throw — signal was already broadcast, trade creation failure is recoverable
+        }
+    }
+
+    /// <summary>
     /// Record a completed trade result into the P&L tracker and broadcast update.
     /// Call this when a trade exits (SL hit, target hit, or manual close).
     /// 
@@ -298,10 +364,10 @@ public class SignalEngine : ISignalEngine
         {
             var lotSize = symbolCode.ToUpper() switch
             {
-                "NIFTY" => 25,
-                "BANKNIFTY" => 15,
-                "SENSEX" => 10,
-                _ => 25
+                "NIFTY" => 65,
+                "BANKNIFTY" => 35,
+                "SENSEX" => 20,
+                _ => 65
             };
 
             var qty = lots * lotSize;

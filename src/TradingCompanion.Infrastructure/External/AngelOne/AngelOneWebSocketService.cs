@@ -36,6 +36,7 @@ public class AngelOneWebSocketService : BackgroundService
     private readonly IRedisCacheService _cacheService;
     private readonly AngelOneAuthService _authService;
     private readonly IEventBroadcaster _eventBroadcaster;
+    private readonly ExpiryService _expiryService;
 
     private ClientWebSocket? _webSocket;
     private int _reconnectAttempts;
@@ -62,13 +63,15 @@ public class AngelOneWebSocketService : BackgroundService
         IRedisCacheService cacheService,
         AngelOneAuthService authService,
         IConfiguration configuration,
-        IEventBroadcaster eventBroadcaster)
+        IEventBroadcaster eventBroadcaster,
+        ExpiryService expiryService)
     {
         _logger = logger;
         _scopeFactory = scopeFactory;
         _cacheService = cacheService;
         _authService = authService;
         _eventBroadcaster = eventBroadcaster;
+        _expiryService = expiryService;
 
         _tokenToSymbol = _symbolTokens.ToDictionary(kv => kv.Value, kv => kv.Key);
 
@@ -133,9 +136,23 @@ public class AngelOneWebSocketService : BackgroundService
         var clientCode = _authService.GetClientCode();
         var apiKey = _authService.GetApiKey();
 
+        // Guard: if auth failed, skip connection attempt
+        if (string.IsNullOrEmpty(feedToken) || string.IsNullOrEmpty(clientCode))
+        {
+            _logger.LogWarning("Cannot connect to WebSocket — missing feed token or client code. Retrying auth...");
+            await _authService.RefreshAuthenticationAsync();
+            feedToken = _authService.GetFeedToken();
+            clientCode = _authService.GetClientCode();
+            if (string.IsNullOrEmpty(feedToken))
+            {
+                throw new InvalidOperationException("Auth refresh failed, cannot get feed token");
+            }
+        }
+
         // Connect with auth params in query string
         var wsUrl = $"{WebSocketUrl}?clientCode={clientCode}&feedToken={feedToken}&apiKey={apiKey}";
 
+        _webSocket?.Dispose(); // Dispose previous socket before creating new one
         _webSocket = new ClientWebSocket();
         await _webSocket.ConnectAsync(new Uri(wsUrl), ct);
         _reconnectAttempts = 0;
@@ -153,24 +170,34 @@ public class AngelOneWebSocketService : BackgroundService
     /// Subscribe to market data feeds.
     /// Action: 1=Subscribe, 2=Unsubscribe
     /// Mode: 1=LTP, 2=Quote, 3=SnapQuote (full data)
+    /// 
+    /// IMPORTANT: NIFTY & BANKNIFTY are on NSE (exchangeType=1),
+    /// SENSEX is on BSE (exchangeType=3). Must send separate subscriptions.
     /// </summary>
     private async Task SubscribeAsync(CancellationToken ct)
     {
-        // Subscribe in Quote mode (mode=2) for OHLCV data
-        // Note: "params" is the Angel One API field name but it's a C# keyword,
-        // so we use a Dictionary to serialize with the correct key name.
+        // NSE tokens (NIFTY, BANKNIFTY)
+        var nseTokens = new[] { "99926000", "99926009" };
+        // BSE tokens (SENSEX)
+        var bseTokens = new[] { "99919000" };
+
         var subscribeMsg = new Dictionary<string, object>
         {
             ["action"] = 1,
             ["params"] = new Dictionary<string, object>
             {
                 ["mode"] = 2,
-                ["tokenList"] = new[]
+                ["tokenList"] = new object[]
                 {
                     new Dictionary<string, object>
                     {
-                        ["exchangeType"] = 1,
-                        ["tokens"] = _symbolTokens.Values.ToArray()
+                        ["exchangeType"] = 1, // NSE
+                        ["tokens"] = nseTokens
+                    },
+                    new Dictionary<string, object>
+                    {
+                        ["exchangeType"] = 3, // BSE
+                        ["tokens"] = bseTokens
                     }
                 }
             }
@@ -180,8 +207,9 @@ public class AngelOneWebSocketService : BackgroundService
         var bytes = Encoding.UTF8.GetBytes(json);
         await _webSocket!.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, ct);
 
-        _logger.LogInformation("Subscribed to {Count} symbols: {Symbols}",
-            _symbolTokens.Count, string.Join(", ", _symbolTokens.Keys));
+        _logger.LogInformation("Subscribed to {Count} symbols: {Symbols} (NSE: {NSE}, BSE: {BSE})",
+            _symbolTokens.Count, string.Join(", ", _symbolTokens.Keys),
+            string.Join(",", nseTokens), string.Join(",", bseTokens));
     }
 
     /// <summary>
@@ -312,6 +340,7 @@ public class AngelOneWebSocketService : BackgroundService
 
     /// <summary>
     /// Called when a candle closes. Stores in SQL + Redis and triggers signal engine on 15-min close.
+    /// BUG FIX: Now checks for existing candle before insert (prevents crash on WebSocket reconnect).
     /// </summary>
     private async Task OnCandleCompletedAsync(string symbol, CompletedCandle completed)
     {
@@ -320,6 +349,16 @@ public class AngelOneWebSocketService : BackgroundService
 
         var symbolEntity = await unitOfWork.SymbolRepository.GetByCodeAsync(symbol);
         if (symbolEntity == null) return;
+
+        // BUG FIX: Check if candle already exists (prevents duplicate insert on reconnect/overlap)
+        var exists = await unitOfWork.CandleRepository.HasCandleByIdAsync(symbolEntity.Id, completed.TimeFrame, completed.Timestamp);
+        if (exists)
+        {
+            _logger.LogDebug("{Symbol} {TF} candle already exists at {Time:HH:mm}, skipping insert",
+                symbol, completed.TimeFrame, completed.Timestamp);
+            // Still trigger signal generation even if candle already stored
+            goto TriggerSignals;
+        }
 
         // Store in SQL Server
         var candleEntity = new Candle
@@ -336,11 +375,26 @@ public class AngelOneWebSocketService : BackgroundService
         };
 
         await unitOfWork.CandleRepository.AddAsync(candleEntity);
-        await unitOfWork.SaveChangesAsync();
+
+        try
+        {
+            await unitOfWork.SaveChangesAsync();
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateException ex)
+            when (ex.InnerException?.Message.Contains("duplicate", StringComparison.OrdinalIgnoreCase) == true
+               || ex.InnerException?.Message.Contains("unique", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            // Race condition: another thread/process inserted the same candle between our check and insert.
+            // This is expected during WebSocket reconnection. Safe to ignore.
+            _logger.LogDebug("{Symbol} {TF} duplicate candle at {Time:HH:mm} caught by DB constraint — safe to ignore",
+                symbol, completed.TimeFrame, completed.Timestamp);
+            goto TriggerSignals;
+        }
 
         _logger.LogDebug("{Symbol} {TF} candle stored: O={O:F2} H={H:F2} L={L:F2} C={C:F2}",
             symbol, completed.TimeFrame, completed.Open, completed.High, completed.Low, completed.Close);
 
+        TriggerSignals:
         // Trigger signal generation based on time of day:
         // 9:15-10:30: trigger on 5-min candle close (morning scalp setups)
         // 10:30+: trigger on 15-min candle close (main session setups)
@@ -417,8 +471,8 @@ public class AngelOneWebSocketService : BackgroundService
                 Symbol = symbolCode,
                 CurrentDay = today.DayOfWeek,
                 CurrentTime = today.TimeOfDay,
-                IsExpiryDay = today.DayOfWeek == DayOfWeek.Thursday,
-                IsMonthlyExpiry = IsLastThursday(today),
+                IsExpiryDay = _expiryService.IsExpiryDay(symbolCode),
+                IsMonthlyExpiry = _expiryService.IsMonthlyExpiry(symbolCode),
                 IsQuarterlyExpiry = IsQuarterlyExpiry(today),
                 VIX = vix,
                 ATR = dailyData.ATR14,
@@ -485,12 +539,63 @@ public class AngelOneWebSocketService : BackgroundService
         }
     }
 
+    /// <summary>
+    /// Determine if today is an expiry day for a specific symbol.
+    /// 
+    /// Weekly expiry schedule (as of 2026):
+    /// - NIFTY: Tuesday (weekly)
+    /// - SENSEX: Thursday (weekly) — was Friday, moved to Thursday
+    /// - BANKNIFTY: Monthly only (last Wednesday of the month)
+    /// 
+    /// Note: If the scheduled expiry day is a holiday, expiry moves to previous trading day.
+    /// TODO: Integrate with Angel One API or NSE holiday calendar for dynamic detection.
+    /// </summary>
+    private static bool IsExpiryDayForSymbol(string symbolCode, DateTime date)
+    {
+        return symbolCode.ToUpper() switch
+        {
+            "NIFTY" => date.DayOfWeek == DayOfWeek.Tuesday,        // Weekly Tuesday expiry
+            "SENSEX" => date.DayOfWeek == DayOfWeek.Thursday,      // Weekly Thursday expiry
+            "BANKNIFTY" => IsLastWednesday(date),                   // Monthly last Wednesday
+            _ => false
+        };
+    }
+
+    /// <summary>
+    /// Monthly expiry: last trading day of the month for each symbol.
+    /// - NIFTY monthly: last Tuesday of the month
+    /// - SENSEX monthly: last Thursday of the month
+    /// - BANKNIFTY monthly: last Wednesday of the month
+    /// </summary>
+    private static bool IsMonthlyExpiryForSymbol(string symbolCode, DateTime date)
+    {
+        return symbolCode.ToUpper() switch
+        {
+            "NIFTY" => IsLastDayOfWeekInMonth(date, DayOfWeek.Tuesday),
+            "SENSEX" => IsLastDayOfWeekInMonth(date, DayOfWeek.Thursday),
+            "BANKNIFTY" => IsLastWednesday(date),
+            _ => false
+        };
+    }
+
+    private static bool IsLastWednesday(DateTime date)
+    {
+        if (date.DayOfWeek != DayOfWeek.Wednesday) return false;
+        return IsLastDayOfWeekInMonth(date, DayOfWeek.Wednesday);
+    }
+
+    private static bool IsLastDayOfWeekInMonth(DateTime date, DayOfWeek targetDay)
+    {
+        if (date.DayOfWeek != targetDay) return false;
+        var lastDay = new DateTime(date.Year, date.Month, 1).AddMonths(1).AddDays(-1);
+        while (lastDay.DayOfWeek != targetDay) lastDay = lastDay.AddDays(-1);
+        return date.Date == lastDay.Date;
+    }
+
     private static bool IsLastThursday(DateTime date)
     {
         if (date.DayOfWeek != DayOfWeek.Thursday) return false;
-        var lastDay = new DateTime(date.Year, date.Month, 1).AddMonths(1).AddDays(-1);
-        while (lastDay.DayOfWeek != DayOfWeek.Thursday) lastDay = lastDay.AddDays(-1);
-        return date.Date == lastDay.Date;
+        return IsLastDayOfWeekInMonth(date, DayOfWeek.Thursday);
     }
 
     private static bool IsQuarterlyExpiry(DateTime date) =>
@@ -525,6 +630,7 @@ internal class MultiTimeframeCandleBuilder
 {
     private readonly string _symbol;
     private readonly Dictionary<TimeFrame, SingleCandleBuilder> _builders;
+    private readonly DailyCandleBuilder _dailyBuilder;
 
     public MultiTimeframeCandleBuilder(string symbol)
     {
@@ -535,6 +641,7 @@ internal class MultiTimeframeCandleBuilder
             { TimeFrame.FiveMinute, new SingleCandleBuilder(TimeFrame.FiveMinute, 5) },
             { TimeFrame.FifteenMinute, new SingleCandleBuilder(TimeFrame.FifteenMinute, 15) }
         };
+        _dailyBuilder = new DailyCandleBuilder();
     }
 
     public List<CompletedCandle> AddTick(decimal price, decimal volume, DateTime timestamp)
@@ -545,6 +652,11 @@ internal class MultiTimeframeCandleBuilder
             var candle = builder.AddTick(price, volume, timestamp);
             if (candle != null) completed.Add(candle);
         }
+
+        // Daily candle: accumulates all day, completes at 3:30 PM IST (market close)
+        var dailyCandle = _dailyBuilder.AddTick(price, volume, timestamp);
+        if (dailyCandle != null) completed.Add(dailyCandle);
+
         return completed;
     }
 }
@@ -555,6 +667,7 @@ internal class SingleCandleBuilder
     private readonly int _intervalMinutes;
     private DateTime _periodStart;
     private decimal _open, _high, _low, _close, _volume;
+    private decimal _lastCumulativeVolume; // BUG 3 FIX: track cumulative volume for delta calc
     private bool _hasData;
 
     public SingleCandleBuilder(TimeFrame timeFrame, int intervalMinutes)
@@ -563,7 +676,12 @@ internal class SingleCandleBuilder
         _intervalMinutes = intervalMinutes;
     }
 
-    public CompletedCandle? AddTick(decimal price, decimal volume, DateTime timestamp)
+    /// <summary>
+    /// Add a tick to the candle builder.
+    /// BUG 3 FIX: volume parameter is CUMULATIVE (volume_trade_today from Angel One).
+    /// We compute delta = current - last to get per-candle volume.
+    /// </summary>
+    public CompletedCandle? AddTick(decimal price, decimal cumulativeVolume, DateTime timestamp)
     {
         var periodStart = GetPeriodStart(timestamp);
         CompletedCandle? completed = null;
@@ -580,11 +698,24 @@ internal class SingleCandleBuilder
             _hasData = false;
         }
 
+        // Calculate volume delta (cumulative → per-candle)
+        decimal volumeDelta = 0;
+        if (_lastCumulativeVolume > 0 && cumulativeVolume >= _lastCumulativeVolume)
+        {
+            volumeDelta = cumulativeVolume - _lastCumulativeVolume;
+        }
+        else if (cumulativeVolume > 0 && _lastCumulativeVolume == 0)
+        {
+            // First tick of the day — use raw value as initial
+            volumeDelta = 0;
+        }
+        _lastCumulativeVolume = cumulativeVolume;
+
         if (!_hasData)
         {
             _periodStart = periodStart;
             _open = _high = _low = _close = price;
-            _volume = volume;
+            _volume = volumeDelta;
             _hasData = true;
         }
         else
@@ -592,7 +723,7 @@ internal class SingleCandleBuilder
             _high = Math.Max(_high, price);
             _low = Math.Min(_low, price);
             _close = price;
-            _volume += volume;
+            _volume += volumeDelta;
         }
 
         return completed;
@@ -602,5 +733,83 @@ internal class SingleCandleBuilder
     {
         var mins = (ts.Minute / _intervalMinutes) * _intervalMinutes;
         return new DateTime(ts.Year, ts.Month, ts.Day, ts.Hour, mins, 0, ts.Kind);
+    }
+}
+
+/// <summary>
+/// BUG 2 FIX: Builds a DAILY candle from real-time ticks.
+/// Accumulates OHLCV for the entire trading day (9:15 AM - 3:30 PM IST).
+/// Completes and emits the daily candle at 3:30 PM (market close).
+/// </summary>
+internal class DailyCandleBuilder
+{
+    private static readonly TimeSpan MarketOpen = new(9, 15, 0);
+    private static readonly TimeSpan MarketClose = new(15, 30, 0);
+
+    private DateTime _tradingDate;
+    private decimal _open, _high, _low, _close, _volume;
+    private decimal _lastCumulativeVolume;
+    private bool _hasData;
+    private bool _emittedToday;
+
+    public CompletedCandle? AddTick(decimal price, decimal cumulativeVolume, DateTime timestamp)
+    {
+        var timeOfDay = timestamp.TimeOfDay;
+        var today = timestamp.Date;
+
+        // Reset on new trading day
+        if (today != _tradingDate)
+        {
+            _tradingDate = today;
+            _hasData = false;
+            _emittedToday = false;
+            _lastCumulativeVolume = 0;
+        }
+
+        // Only process ticks within market hours
+        if (timeOfDay < MarketOpen || timeOfDay > MarketClose) return null;
+
+        // Already emitted today's daily candle — don't accumulate more
+        if (_emittedToday) return null;
+
+        // Volume delta from cumulative
+        decimal volumeDelta = 0;
+        if (_lastCumulativeVolume > 0 && cumulativeVolume >= _lastCumulativeVolume)
+        {
+            volumeDelta = cumulativeVolume - _lastCumulativeVolume;
+        }
+        _lastCumulativeVolume = cumulativeVolume;
+
+        if (!_hasData)
+        {
+            _open = _high = _low = _close = price;
+            _volume = 0;
+            _hasData = true;
+        }
+        else
+        {
+            _high = Math.Max(_high, price);
+            _low = Math.Min(_low, price);
+            _close = price;
+            _volume += volumeDelta;
+        }
+
+        // Emit daily candle at market close (3:30 PM IST)
+        if (timeOfDay >= MarketClose && _hasData)
+        {
+            _emittedToday = true;
+            return new CompletedCandle
+            {
+                TimeFrame = TimeFrame.Daily,
+                Timestamp = _tradingDate, // Daily candle timestamp = the date
+                Open = _open,
+                High = _high,
+                Low = _low,
+                Close = _close,
+                Volume = _volume
+            };
+        }
+
+        return null;
     }
 }

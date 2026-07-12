@@ -24,17 +24,21 @@ namespace TradingCompanion.Core.Engine;
 public class PositionSizingService : IPositionSizingService
 {
     // Default configuration (can be overridden via appsettings)
+    private readonly object _configLock = new();
     private decimal _capitalAmount = 500_000m;       // ₹5 Lakhs default
     private decimal _riskPercentPerTrade = 1.0m;     // 1% risk per trade
     private decimal _maxRiskPercentPerDay = 3.0m;    // Max 3% daily risk
     private decimal _reducedRiskPercent = 0.5m;      // After 2 losses, reduce to 0.5%
 
-    // Lot sizes for Indian indices
+    // Lot sizes for Indian indices (as of 2026)
+    // NIFTY: 75 qty per lot → updated to 65
+    // BANKNIFTY: 30 qty per lot → updated to 35
+    // SENSEX: 20 qty per lot
     private static readonly Dictionary<string, int> LotSizes = new()
     {
-        { "NIFTY", 25 },
-        { "BANKNIFTY", 15 },
-        { "SENSEX", 10 }
+        { "NIFTY", 65 },
+        { "BANKNIFTY", 35 },
+        { "SENSEX", 20 }
     };
 
     /// <summary>
@@ -43,9 +47,12 @@ public class PositionSizingService : IPositionSizingService
     /// </summary>
     public void Configure(decimal capital, decimal riskPercent, decimal maxDailyRiskPercent)
     {
-        _capitalAmount = capital > 0 ? capital : 500_000m;
-        _riskPercentPerTrade = riskPercent > 0 ? Math.Min(riskPercent, 5m) : 1.0m;
-        _maxRiskPercentPerDay = maxDailyRiskPercent > 0 ? Math.Min(maxDailyRiskPercent, 10m) : 3.0m;
+        lock (_configLock)
+        {
+            _capitalAmount = capital > 0 ? capital : 500_000m;
+            _riskPercentPerTrade = riskPercent > 0 ? Math.Min(riskPercent, 5m) : 1.0m;
+            _maxRiskPercentPerDay = maxDailyRiskPercent > 0 ? Math.Min(maxDailyRiskPercent, 10m) : 3.0m;
+        }
     }
 
     /// <summary>
@@ -127,10 +134,10 @@ public class PositionSizingService : IPositionSizingService
     {
         return symbolCode.ToUpper() switch
         {
-            "NIFTY" => 36,       // 900 qty max
-            "BANKNIFTY" => 40,   // 600 qty max
-            "SENSEX" => 50,      // 500 qty max
-            _ => 20
+            "NIFTY" => 15,       // 975 qty max (65 × 15)
+            "BANKNIFTY" => 17,   // 595 qty max (35 × 17)
+            "SENSEX" => 25,      // 500 qty max (20 × 25)
+            _ => 10
         };
     }
 

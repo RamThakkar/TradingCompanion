@@ -14,22 +14,25 @@ COPY src/TradingCompanion.Application/TradingCompanion.Application.csproj src/Tr
 COPY src/TradingCompanion.Infrastructure/TradingCompanion.Infrastructure.csproj src/TradingCompanion.Infrastructure/
 COPY src/TradingCompanion.Core/TradingCompanion.Core.csproj src/TradingCompanion.Core/
 COPY src/TradingCompanion.Domain/TradingCompanion.Domain.csproj src/TradingCompanion.Domain/
+COPY src/TradingCompanion.BuildingBlocks/TradingCompanion.BuildingBlocks.csproj src/TradingCompanion.BuildingBlocks/
 COPY src/TradingCompanion.Shared/TradingCompanion.Shared.csproj src/TradingCompanion.Shared/
 COPY Directory.Build.props .
 
-# Restore dependencies (cached unless .csproj files change)
-RUN dotnet restore src/TradingCompanion.API/TradingCompanion.API.csproj
+# Copy solution file if exists (for full restore)
+COPY TradingCompanion.slnx .
 
-# Copy source code and build
+# Restore ALL projects
+RUN dotnet restore src/TradingCompanion.API/TradingCompanion.API.csproj && \
+    dotnet restore src/TradingCompanion.BuildingBlocks/TradingCompanion.BuildingBlocks.csproj
+
+# Copy source code
 COPY src/ src/
-RUN dotnet build src/TradingCompanion.API/TradingCompanion.API.csproj \
-    -c $BUILD_CONFIGURATION --no-restore -o /app/build
 
-# --- Stage 2: Publish ---
+# --- Stage 2: Publish (build + publish in one step) ---
 FROM build AS publish
 ARG BUILD_CONFIGURATION=Release
 RUN dotnet publish src/TradingCompanion.API/TradingCompanion.API.csproj \
-    -c $BUILD_CONFIGURATION --no-build -o /app/publish /p:UseAppHost=false
+    -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
 
 # --- Stage 3: Runtime ---
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final

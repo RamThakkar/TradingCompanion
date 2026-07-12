@@ -22,6 +22,121 @@ namespace TradingCompanion.Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("TradingCompanion.Domain.Entities.AuditLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Details")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Severity")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Info");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("SymbolCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Category")
+                        .HasDatabaseName("IX_AuditLog_Category");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("IX_AuditLog_CreatedAt");
+
+                    b.HasIndex("Category", "SymbolCode", "CreatedAt")
+                        .HasDatabaseName("IX_AuditLog_Category_Symbol_Date");
+
+                    b.ToTable("AuditLogs", (string)null);
+                });
+
+            modelBuilder.Entity("TradingCompanion.Domain.Entities.BackfillProgress", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("EarliestDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsFullBackfillComplete")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("LastFetchedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("LatestDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long>("SymbolId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("TimeFrame")
+                        .HasColumnType("int");
+
+                    b.Property<long>("TotalCandles")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SymbolId", "TimeFrame")
+                        .IsUnique()
+                        .HasDatabaseName("IX_BackfillProgress_Symbol_TimeFrame");
+
+                    b.ToTable("BackfillProgress", (string)null);
+                });
+
             modelBuilder.Entity("TradingCompanion.Domain.Entities.Candle", b =>
                 {
                     b.Property<long>("Id")
@@ -72,9 +187,9 @@ namespace TradingCompanion.Infrastructure.Migrations
 
                     b.HasIndex("SymbolId", "TimeFrame", "Timestamp")
                         .IsUnique()
-                        .HasDatabaseName("IX_Candle_Symbol_TimeFrame_Timestamp");
+                        .HasDatabaseName("IX_Candle_Query");
 
-                    b.ToTable("Candles");
+                    b.ToTable("Candles", (string)null);
                 });
 
             modelBuilder.Entity("TradingCompanion.Domain.Entities.DailyData", b =>
@@ -108,7 +223,8 @@ namespace TradingCompanion.Infrastructure.Migrations
                         .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal>("EMA50")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal>("High")
                         .HasPrecision(18, 4)
@@ -173,7 +289,7 @@ namespace TradingCompanion.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("IX_DailyData_Symbol_Date");
 
-                    b.ToTable("DailyData");
+                    b.ToTable("DailyData", (string)null);
                 });
 
             modelBuilder.Entity("TradingCompanion.Domain.Entities.IndiaVIX", b =>
@@ -215,9 +331,10 @@ namespace TradingCompanion.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Date")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasDatabaseName("IX_IndiaVIX_Date");
 
-                    b.ToTable("IndiaVIX");
+                    b.ToTable("IndiaVIX", (string)null);
                 });
 
             modelBuilder.Entity("TradingCompanion.Domain.Entities.PerformanceDaily", b =>
@@ -242,16 +359,19 @@ namespace TradingCompanion.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("NetProfitPoints")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<long>("SymbolId")
                         .HasColumnType("bigint");
 
                     b.Property<decimal>("TotalLossPoints")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal>("TotalProfitPoints")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<int>("TotalTrades")
                         .HasColumnType("int");
@@ -275,7 +395,90 @@ namespace TradingCompanion.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("IX_PerformanceDaily_Symbol_Date");
 
-                    b.ToTable("PerformanceDaily");
+                    b.ToTable("PerformanceDaily", (string)null);
+                });
+
+            modelBuilder.Entity("TradingCompanion.Domain.Entities.PreMoveAlertRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("ATRAtAlert")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("ActualMovePoints")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("AlertTime")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CandlesUntilMove")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("HadADXRising")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("HadATRCompression")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("HadEMAConvergence")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("HadInsideBar")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("HadVolumeDryUp")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool?>("IsWin")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Level")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PredictedDirection")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("PriceAfter")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("PriceAtAlert")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SignalsDetected")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Symbol")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("VerificationNotes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("VerifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PreMoveAlertRecords");
                 });
 
             modelBuilder.Entity("TradingCompanion.Domain.Entities.RegimeLog", b =>
@@ -294,7 +497,8 @@ namespace TradingCompanion.Infrastructure.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<decimal?>("EMAPercentage")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -319,15 +523,19 @@ namespace TradingCompanion.Infrastructure.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<decimal?>("VIXAverage")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("SymbolId", "IsActive")
+                        .HasDatabaseName("IX_RegimeLog_Symbol_Active");
 
                     b.HasIndex("SymbolId", "RegimeDate")
                         .IsUnique()
                         .HasDatabaseName("IX_RegimeLog_Symbol_Date");
 
-                    b.ToTable("RegimeLogs");
+                    b.ToTable("RegimeLogs", (string)null);
                 });
 
             modelBuilder.Entity("TradingCompanion.Domain.Entities.SetupAccuracy", b =>
@@ -378,7 +586,7 @@ namespace TradingCompanion.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("IX_SetupAccuracy_Setup_Window");
 
-                    b.ToTable("SetupAccuracies");
+                    b.ToTable("SetupAccuracies", (string)null);
                 });
 
             modelBuilder.Entity("TradingCompanion.Domain.Entities.Signal", b =>
@@ -390,7 +598,8 @@ namespace TradingCompanion.Infrastructure.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
                     b.Property<string>("CandlePattern")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<decimal>("ConfidenceScore")
                         .HasPrecision(10, 2)
@@ -405,6 +614,15 @@ namespace TradingCompanion.Infrastructure.Migrations
                     b.Property<decimal>("EntryPrice")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal?>("ExitPrice")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("ExitReason")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ExitTime")
+                        .HasColumnType("datetime2");
 
                     b.Property<DateTime?>("ExpiresAt")
                         .HasColumnType("datetime2");
@@ -427,6 +645,9 @@ namespace TradingCompanion.Infrastructure.Migrations
                     b.Property<decimal>("ProbabilityScore")
                         .HasPrecision(10, 2)
                         .HasColumnType("decimal(10,2)");
+
+                    b.Property<decimal?>("ProfitPoints")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("Rank")
                         .HasColumnType("int");
@@ -465,9 +686,13 @@ namespace TradingCompanion.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("SymbolId", "GeneratedAt");
+                    b.HasIndex("SymbolId", "GeneratedAt")
+                        .HasDatabaseName("IX_Signal_Symbol_GeneratedAt");
 
-                    b.ToTable("Signals");
+                    b.HasIndex("SymbolId", "IsTaken", "ExpiresAt")
+                        .HasDatabaseName("IX_Signal_Active");
+
+                    b.ToTable("Signals", (string)null);
                 });
 
             modelBuilder.Entity("TradingCompanion.Domain.Entities.Symbol", b =>
@@ -480,7 +705,8 @@ namespace TradingCompanion.Infrastructure.Migrations
 
                     b.Property<string>("AngelOneToken")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<string>("Code")
                         .IsRequired()
@@ -489,6 +715,13 @@ namespace TradingCompanion.Infrastructure.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("Exchange")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasDefaultValue("NSE");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -514,10 +747,15 @@ namespace TradingCompanion.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Code")
-                        .IsUnique();
+                    b.HasIndex("AngelOneToken")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Symbol_AngelOneToken");
 
-                    b.ToTable("Symbols");
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Symbol_Code");
+
+                    b.ToTable("Symbols", (string)null);
                 });
 
             modelBuilder.Entity("TradingCompanion.Domain.Entities.TradeJournal", b =>
@@ -554,11 +792,12 @@ namespace TradingCompanion.Infrastructure.Migrations
                         .HasColumnType("bit");
 
                     b.Property<string>("Notes")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<decimal?>("ProfitAmount")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal?>("ProfitPoints")
                         .HasPrecision(18, 4)
@@ -568,7 +807,8 @@ namespace TradingCompanion.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal?>("RiskRewardAchieved")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
 
                     b.Property<string>("SetupUsed")
                         .HasMaxLength(50)
@@ -599,7 +839,8 @@ namespace TradingCompanion.Infrastructure.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<string>("UserId")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.HasKey("Id");
 
@@ -607,11 +848,27 @@ namespace TradingCompanion.Infrastructure.Migrations
                         .IsUnique()
                         .HasFilter("[SignalId] IS NOT NULL");
 
-                    b.HasIndex("Status");
+                    b.HasIndex("Status")
+                        .HasDatabaseName("IX_Trade_Status");
 
-                    b.HasIndex("SymbolId", "EntryTime");
+                    b.HasIndex("SymbolId", "EntryTime")
+                        .HasDatabaseName("IX_Trade_Symbol_EntryTime");
 
-                    b.ToTable("TradeJournals");
+                    b.HasIndex("SymbolId", "Status")
+                        .HasDatabaseName("IX_Trade_Symbol_Status");
+
+                    b.ToTable("TradeJournals", (string)null);
+                });
+
+            modelBuilder.Entity("TradingCompanion.Domain.Entities.BackfillProgress", b =>
+                {
+                    b.HasOne("TradingCompanion.Domain.Entities.Symbol", "Symbol")
+                        .WithMany()
+                        .HasForeignKey("SymbolId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Symbol");
                 });
 
             modelBuilder.Entity("TradingCompanion.Domain.Entities.Candle", b =>
@@ -673,7 +930,8 @@ namespace TradingCompanion.Infrastructure.Migrations
                 {
                     b.HasOne("TradingCompanion.Domain.Entities.Signal", "Signal")
                         .WithOne("Trade")
-                        .HasForeignKey("TradingCompanion.Domain.Entities.TradeJournal", "SignalId");
+                        .HasForeignKey("TradingCompanion.Domain.Entities.TradeJournal", "SignalId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("TradingCompanion.Domain.Entities.Symbol", "Symbol")
                         .WithMany("Trades")

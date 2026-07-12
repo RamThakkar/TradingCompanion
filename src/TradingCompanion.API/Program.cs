@@ -213,6 +213,11 @@ try
         "totp-refresh",
         job => job.ExecuteAsync(),
         "*/5 3-10 * * 1-5"); // Every 5 minutes during market hours
+
+    RecurringJob.AddOrUpdate<VIXBackfillJob>(
+        "vix-backfill",
+        job => job.ExecuteAsync(),
+        "50 3 * * 1-5"); // 9:20 AM IST (3:50 UTC) — after market opens, VIX starts updating
 }
 catch (Exception ex)
 {

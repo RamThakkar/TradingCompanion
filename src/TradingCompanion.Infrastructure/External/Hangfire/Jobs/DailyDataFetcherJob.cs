@@ -164,6 +164,7 @@ public class DailyDataFetcherJob
                             High = vixValue.Value,
                             Low = vixValue.Value,
                             Close = vixValue.Value,
+                            IsActive = true,
                             CreatedAt = DateTime.UtcNow
                         };
                         await _unitOfWork.Repository<Domain.Entities.IndiaVIX>().AddAsync(vixEntry);

@@ -112,16 +112,13 @@ app.UseMiddleware<ExceptionHandlingMiddleware>();
 // 2. Request logging
 app.UseMiddleware<RequestLoggingMiddleware>();
 
-// 3. Swagger (development only)
-if (app.Environment.IsDevelopment())
+// 3. Swagger (enabled for testing phase — disable in production later)
+app.UseSwagger();
+app.UseSwaggerUI(c =>
 {
-    app.UseSwagger();
-    app.UseSwaggerUI(c =>
-    {
-        c.SwaggerEndpoint("/swagger/v1/swagger.json", "TradingCompanion API v1");
-        c.RoutePrefix = "swagger";
-    });
-}
+    c.SwaggerEndpoint("/swagger/v1/swagger.json", "TradingCompanion API v1");
+    c.RoutePrefix = "swagger";
+});
 
 // 4. Static files (for index.html dashboard)
 app.UseStaticFiles();
@@ -138,18 +135,8 @@ app.UseAuthorization();
 // 8. Health checks
 app.MapHealthChecks("/health");
 
-// 9. Hangfire dashboard (with basic auth in production)
-if (app.Environment.IsDevelopment())
-{
-    app.UseHangfireDashboard("/hangfire");
-}
-else
-{
-    app.UseHangfireDashboard("/hangfire", new Hangfire.DashboardOptions
-    {
-        Authorization = new[] { new Hangfire.Dashboard.LocalRequestsOnlyAuthorizationFilter() }
-    });
-}
+// 9. Hangfire dashboard (open for testing phase — add auth before commercial use)
+app.UseHangfireDashboard("/hangfire");
 
 // 10. Map endpoints
 app.MapControllers();

@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.DependencyInjection;
+using TradingCompanion.Domain.Interfaces;
 using TradingCompanion.Domain.Interfaces.Services;
 
 namespace TradingCompanion.API.Hubs;
@@ -12,15 +14,18 @@ public class SignalHub : Hub
 {
     private readonly ILogger<SignalHub> _logger;
     private readonly IRedisCacheService _cacheService;
+    private readonly IServiceScopeFactory _scopeFactory;
 
     private static readonly string[] AllSymbols = { "NIFTY", "BANKNIFTY", "SENSEX" };
 
     public SignalHub(
         ILogger<SignalHub> logger,
-        IRedisCacheService cacheService)
+        IRedisCacheService cacheService,
+        IServiceScopeFactory scopeFactory)
     {
         _logger = logger;
         _cacheService = cacheService;
+        _scopeFactory = scopeFactory;
     }
 
     /// <summary>
@@ -79,8 +84,28 @@ public class SignalHub : Hub
                     }));
                 }
 
-                // Send cached price
+                // Send cached price (or last known price from DB if cache expired)
                 var price = await _cacheService.GetAsync<decimal?>($"price:{symbol}");
+                if (price == null || price <= 0)
+                {
+                    // Fallback: get last candle close from database
+                    try
+                    {
+                        using var scope = _scopeFactory.CreateScope();
+                        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+                        var lastCandle = await unitOfWork.CandleRepository.GetLatestCandleAsync(symbol, Domain.Enums.TimeFrame.FifteenMinute);
+                        if (lastCandle != null)
+                        {
+                            price = lastCandle.Close;
+                            // Also cache it so next request is fast
+                            await _cacheService.SetAsync($"price:{symbol}", price, TimeSpan.FromHours(12));
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogDebug(ex, "Could not fetch last price from DB for {Symbol}", symbol);
+                    }
+                }
                 if (price != null && price > 0)
                 {
                     await Clients.Caller.SendAsync("TickUpdate", new

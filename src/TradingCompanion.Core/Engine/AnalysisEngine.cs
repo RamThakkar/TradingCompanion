@@ -68,6 +68,28 @@ public class AnalysisEngine
             // Calculate indicators
             report.Indicators = BuildIndicatorSnapshot(dailyData, dailyCandles, candles15m, currentPrice);
 
+            // Populate VIX from database
+            try
+            {
+                var latestVix = await _unitOfWork.VIXRepository.GetLatestAsync();
+                if (latestVix != null)
+                {
+                    var vixValue = latestVix.Close;
+                    report.Indicators.VIX = new IndicatorValue
+                    {
+                        Name = "India VIX",
+                        Value = vixValue,
+                        Signal = vixValue > 20 ? "high_fear" : vixValue > 15 ? "moderate" : "low_complacent",
+                        Interpretation = vixValue > 20
+                            ? $"{vixValue:F1} — HIGH FEAR (expect big moves, widen SL, reduce size)"
+                            : vixValue > 15
+                            ? $"{vixValue:F1} — MODERATE (normal volatility, standard rules apply)"
+                            : $"{vixValue:F1} — LOW/COMPLACENT (expect range-bound, tight SL works)"
+                    };
+                }
+            }
+            catch { /* VIX not available — leave default */ }
+
             // Build trend structure
             report.Trend = BuildTrendStructure(dailyCandles, candles15m, currentPrice);
 
@@ -289,9 +311,9 @@ public class AnalysisEngine
             VIX = new IndicatorValue
             {
                 Name = "India VIX",
-                Value = 0, // VIX from cache/separate source
+                Value = 0, // Will be populated below
                 Signal = "neutral",
-                Interpretation = "VIX data from market feed"
+                Interpretation = "VIX data loads during market hours"
             },
             Regime = dailyData.ADX14 >= 30
                 ? "STRONG TRENDING"

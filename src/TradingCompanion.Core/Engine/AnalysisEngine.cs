@@ -101,6 +101,13 @@ public class AnalysisEngine
             // Generate verdict
             report.Verdict = BuildVerdict(report.Indicators, report.Trend, report.Levels, currentPrice);
 
+            // Detect today's candle pattern (from latest daily candle)
+            var latestDailyCandle = dailyCandles.Last();
+            var (dailyPattern, dailyType) = DetectCandlePattern(
+                latestDailyCandle.Open, latestDailyCandle.High, latestDailyCandle.Low, latestDailyCandle.Close);
+            report.Verdict.CandlePattern = dailyPattern;
+            report.Verdict.CandleType = dailyType;
+
             // Build game plan
             report.Plan = BuildGamePlan(report.Verdict, report.Indicators, report.Levels, report.Trend, currentPrice);
         }
@@ -161,6 +168,12 @@ public class AnalysisEngine
 
             report.Levels = BuildWeeklyLevels(dailyData, dailyCandles, weekHigh, weekLow, currentPrice);
             report.Verdict = BuildWeeklyVerdict(report.Indicators, report.Trend, weekOpen, weekClose, weekHigh, weekLow);
+
+            // Weekly candle pattern (from this week's OHLC)
+            var (weekPattern, weekType) = DetectCandlePattern(weekOpen, weekHigh, weekLow, weekClose);
+            report.Verdict.CandlePattern = weekPattern;
+            report.Verdict.CandleType = weekType;
+
             report.Plan = BuildGamePlan(report.Verdict, report.Indicators, report.Levels, report.Trend, currentPrice);
 
             // VIX for weekly
@@ -241,6 +254,12 @@ public class AnalysisEngine
 
             report.Levels = BuildMonthlyLevels(dailyData, dailyCandles, monthHigh, monthLow, currentPrice);
             report.Verdict = BuildMonthlyVerdict(report.Indicators, report.Trend, monthOpen, monthClose, monthHigh, monthLow);
+
+            // Monthly candle pattern (from this month's OHLC)
+            var (monthPattern, monthType) = DetectCandlePattern(monthOpen, monthHigh, monthLow, monthClose);
+            report.Verdict.CandlePattern = monthPattern;
+            report.Verdict.CandleType = monthType;
+
             report.Plan = BuildGamePlan(report.Verdict, report.Indicators, report.Levels, report.Trend, currentPrice);
 
             // VIX for monthly
@@ -948,5 +967,62 @@ public class AnalysisEngine
         var lastDay = new DateTime(date.Year, date.Month, 1).AddMonths(1).AddDays(-1);
         while (lastDay.DayOfWeek != DayOfWeek.Wednesday) lastDay = lastDay.AddDays(-1);
         return date.Date == lastDay.Date;
+    }
+
+    /// <summary>
+    /// Detect candle pattern from OHLC values.
+    /// Returns (PatternName, BullishOrBearish) e.g. ("Hammer", "BULLISH")
+    /// </summary>
+    private static (string Pattern, string Type) DetectCandlePattern(decimal open, decimal high, decimal low, decimal close)
+    {
+        var body = Math.Abs(close - open);
+        var range = high - low;
+        if (range == 0) return ("No Range", "NEUTRAL");
+
+        var bodyRatio = body / range;
+        var upperWick = high - Math.Max(open, close);
+        var lowerWick = Math.Min(open, close) - low;
+        var isBullish = close > open;
+        var change = open > 0 ? (close - open) / open * 100 : 0;
+
+        // Marubozu — almost all body, no wicks (>90% body + meaningful move)
+        if (bodyRatio > 0.9m && Math.Abs(change) > 1.5m)
+            return (isBullish ? "Bullish Marubozu" : "Bearish Marubozu", isBullish ? "BULLISH" : "BEARISH");
+
+        // Doji — very small body (<10% of range)
+        if (bodyRatio < 0.1m)
+        {
+            if (upperWick > range * 0.3m && lowerWick > range * 0.3m)
+                return ("Long-Legged Doji", "NEUTRAL");
+            if (upperWick > range * 0.6m)
+                return ("Gravestone Doji", "BEARISH");
+            if (lowerWick > range * 0.6m)
+                return ("Dragonfly Doji", "BULLISH");
+            return ("Doji", "NEUTRAL");
+        }
+
+        // Hammer / Hanging Man — small body at top, long lower wick (>2x body)
+        if (bodyRatio < 0.35m && lowerWick > body * 2 && upperWick < body * 0.5m)
+            return (isBullish ? "Bullish Hammer" : "Hanging Man", isBullish ? "BULLISH" : "BEARISH");
+
+        // Inverted Hammer / Shooting Star — small body at bottom, long upper wick
+        if (bodyRatio < 0.35m && upperWick > body * 2 && lowerWick < body * 0.5m)
+            return (isBullish ? "Inverted Hammer" : "Shooting Star", isBullish ? "BULLISH" : "BEARISH");
+
+        // Spinning Top — small body with wicks on both sides
+        if (bodyRatio < 0.3m && upperWick > body && lowerWick > body)
+            return ("Spinning Top", "NEUTRAL");
+
+        // Strong candle (>70% body, meaningful move)
+        if (bodyRatio > 0.7m && Math.Abs(change) > 0.8m)
+            return (isBullish ? "Strong Bullish" : "Strong Bearish", isBullish ? "BULLISH" : "BEARISH");
+
+        // Regular candle
+        if (bodyRatio > 0.5m)
+            return (isBullish ? "Bullish" : "Bearish", isBullish ? "BULLISH" : "BEARISH");
+
+        // Small body with some wicks
+        return (Math.Abs(change) < 0.2m ? "Indecision" : (isBullish ? "Mild Bullish" : "Mild Bearish"),
+                Math.Abs(change) < 0.2m ? "NEUTRAL" : (isBullish ? "BULLISH" : "BEARISH"));
     }
 }

@@ -204,9 +204,13 @@ function renderVerdict(v) {
   const bias = (v.bias || 'NEUTRAL').toLowerCase();
   const conf = v.confidence || 50;
   const confClass = conf >= 70 ? 'high' : conf >= 50 ? 'med' : 'low';
+  const candlePattern = v.candlePattern || '';
+  const candleType = (v.candleType || 'NEUTRAL').toLowerCase();
+  const candleColor = candleType === 'bullish' ? 'var(--green)' : candleType === 'bearish' ? 'var(--red)' : 'var(--gold)';
   return `<div class="card verdict ${bias}">
     <div class="verdict-bias ${bias}">${v.bias || 'NEUTRAL'}</div>
     <div class="verdict-summary">${v.summary || ''}</div>
+    ${candlePattern ? `<div style="margin:6px 0;font-size:13px;font-weight:600;color:${candleColor}">🕯️ ${candlePattern} (${v.candleType || 'Neutral'})</div>` : ''}
     <div class="conf-bar"><div class="conf-fill ${confClass}" style="width:${conf}%"></div></div>
     <div class="conf-label">Confidence: ${conf}%</div>
     <div class="verdict-action">${v.actionLine || ''}</div>

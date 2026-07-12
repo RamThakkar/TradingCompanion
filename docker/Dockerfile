@@ -21,20 +21,18 @@ COPY Directory.Build.props .
 # Copy solution file if exists (for full restore)
 COPY TradingCompanion.slnx .
 
-# Restore ALL projects (not just API — BuildingBlocks also needs restore)
+# Restore ALL projects
 RUN dotnet restore src/TradingCompanion.API/TradingCompanion.API.csproj && \
     dotnet restore src/TradingCompanion.BuildingBlocks/TradingCompanion.BuildingBlocks.csproj
 
-# Copy source code and build
+# Copy source code
 COPY src/ src/
-RUN dotnet build src/TradingCompanion.API/TradingCompanion.API.csproj \
-    -c $BUILD_CONFIGURATION --no-restore -o /app/build
 
-# --- Stage 2: Publish ---
+# --- Stage 2: Publish (build + publish in one step) ---
 FROM build AS publish
 ARG BUILD_CONFIGURATION=Release
 RUN dotnet publish src/TradingCompanion.API/TradingCompanion.API.csproj \
-    -c $BUILD_CONFIGURATION --no-build -o /app/publish /p:UseAppHost=false
+    -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
 
 # --- Stage 3: Runtime ---
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final

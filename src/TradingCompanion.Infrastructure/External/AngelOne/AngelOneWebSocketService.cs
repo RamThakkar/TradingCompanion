@@ -324,6 +324,23 @@ public class AngelOneWebSocketService : BackgroundService
                     pdc = dailyData.PDC;
                     await _cacheService.SetAsync(pdcKey, pdc, TimeSpan.FromHours(12));
                 }
+                else
+                {
+                    // Fallback: get from database directly
+                    try
+                    {
+                        using var dbScope = _scopeFactory.CreateScope();
+                        var uow = dbScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+                        var dbDailyData = await uow.DailyDataRepository.GetLatestAsync(symbol);
+                        if (dbDailyData != null && dbDailyData.PDC > 0)
+                        {
+                            pdc = dbDailyData.PDC;
+                            await _cacheService.SetAsync(pdcKey, pdc, TimeSpan.FromHours(12));
+                            await _cacheService.SetDailyDataAsync(symbol, dbDailyData);
+                        }
+                    }
+                    catch { }
+                }
             }
 
             // Calculate change and percentage
@@ -476,7 +493,11 @@ public class AngelOneWebSocketService : BackgroundService
             var candles = await unitOfWork.CandleRepository.GetLatestCandlesAsync(
                 symbolCode, triggerTimeFrame, 50);
 
-            if (candles.Count < 5) return;
+            if (candles.Count < 5)
+            {
+                _logger.LogWarning("Signal skipped for {Symbol}: only {Count} candles (need 5+)", symbolCode, candles.Count);
+                return;
+            }
 
             // Get 15-min candles for MTF analysis (build 1H from them)
             var fifteenMinCandles = triggerTimeFrame == TimeFrame.FifteenMinute
@@ -487,7 +508,11 @@ public class AngelOneWebSocketService : BackgroundService
             var dailyData = await _cacheService.GetDailyDataAsync(symbolCode);
             if (dailyData == null)
                 dailyData = await unitOfWork.DailyDataRepository.GetLatestAsync(symbolCode);
-            if (dailyData == null) return;
+            if (dailyData == null)
+            {
+                _logger.LogWarning("Signal skipped for {Symbol}: DailyData is null (run daily-data-fetcher)", symbolCode);
+                return;
+            }
 
             // Get daily candles for MTF analysis
             var dailyCandles = await unitOfWork.CandleRepository.GetLatestCandlesAsync(
@@ -567,6 +592,9 @@ public class AngelOneWebSocketService : BackgroundService
                 VIX = vix,
                 ADX = dailyData.ADX14,
                 ATR = dailyData.ATR14,
+                RSI = dailyData.RSI14,
+                EMA20 = dailyData.EMA20,
+                VWAP = dailyData.VWAP,
                 IsExpiryDay = context.IsExpiryDay,
                 TradesToday = 0,
                 DailyBias = mtfAnalysis.DailyBias.ToString(),

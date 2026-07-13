@@ -464,7 +464,9 @@ function renderPrice() {
   const pct = p.pct || 0;
   chgEl.textContent = (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%';
   chgEl.className = 'price-chg ' + (pct >= 0 ? 'up' : 'down');
+  const changeColor = p.change >= 0 ? 'var(--green)' : 'var(--red)';
   subEl.textContent = `Change: ${(p.change >= 0 ? '+' : '')}${p.change.toFixed(2)} pts`;
+  subEl.style.color = changeColor;
 }
 
 // Render signals
@@ -694,14 +696,15 @@ connection.on('MarketContext', (ctx) => {
   if (ctx.fibLevels || ctx.FibLevels) state.fib[sym] = ctx.fibLevels || ctx.FibLevels;
 
   // Update indicators (ADX, ATR, VIX, etc.)
-  if (ctx.adx || ctx.ADX) {
+  const adxVal = ctx.adx || ctx.ADX || ctx.adx14 || ctx.ADX14 || 0;
+  if (adxVal || ctx.atr || ctx.ATR || ctx.ema20 || ctx.emA20 || ctx.EMA20) {
     if (!state.indicators) state.indicators = {};
     if (!state.indicators[sym]) state.indicators[sym] = {};
-    state.indicators[sym].adx = ctx.adx || ctx.ADX || 0;
-    state.indicators[sym].atr = ctx.atr || ctx.ATR || 0;
+    state.indicators[sym].adx = ctx.adx || ctx.ADX || ctx.adx14 || ctx.ADX14 || 0;
+    state.indicators[sym].atr = ctx.atr || ctx.ATR || ctx.atr14 || ctx.ATR14 || 0;
     state.indicators[sym].vix = ctx.vix || ctx.VIX || 0;
-    state.indicators[sym].ema20 = ctx.ema20 || ctx.EMA20 || 0;
-    state.indicators[sym].rsi = ctx.rsi || ctx.RSI || 0;
+    state.indicators[sym].ema20 = ctx.ema20 || ctx.emA20 || ctx.EMA20 || 0;
+    state.indicators[sym].rsi = ctx.rsi || ctx.RSI || ctx.rsi14 || ctx.RSI14 || 0;
     state.indicators[sym].vwap = ctx.vwap || ctx.VWAP || 0;
   }
 

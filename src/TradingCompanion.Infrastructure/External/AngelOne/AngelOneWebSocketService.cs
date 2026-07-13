@@ -327,6 +327,7 @@ public class AngelOneWebSocketService : BackgroundService
                 else
                 {
                     // Fallback: get from database directly
+                    // Fallback: get from database directly (always works)
                     try
                     {
                         using var dbScope = _scopeFactory.CreateScope();
@@ -340,6 +341,7 @@ public class AngelOneWebSocketService : BackgroundService
                         }
                     }
                     catch { }
+                    catch { /* DB not available — change will show 0 */ }
                 }
             }
 
@@ -511,6 +513,7 @@ public class AngelOneWebSocketService : BackgroundService
             if (dailyData == null)
             {
                 _logger.LogWarning("Signal skipped for {Symbol}: DailyData is null (run daily-data-fetcher)", symbolCode);
+                _logger.LogWarning("Signal skipped for {Symbol}: DailyData is null (run daily-data-fetcher job)", symbolCode);
                 return;
             }
 

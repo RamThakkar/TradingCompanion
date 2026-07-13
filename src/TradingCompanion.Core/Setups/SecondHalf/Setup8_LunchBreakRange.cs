@@ -63,8 +63,8 @@ public class Setup8_LunchBreakRange : SetupBase
         var currentCandle = candles.Last();
 
         // ===== BULLISH BREAKOUT =====
-        // Price must close CLEARLY above range (not just touching)
-        if (currentCandle.Close > rangeHigh + (range * 0.1m) && IsStrongCandle(currentCandle))
+        // Price must close above range high
+        if (currentCandle.Close > rangeHigh && IsStrongCandle(currentCandle))
         {
             var entry = Math.Round(currentCandle.Close, 2);
             var (sl, t1, t2) = CalculateATRLevels(entry, SignalType.BuyCall, candles);
@@ -72,12 +72,12 @@ public class Setup8_LunchBreakRange : SetupBase
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyCall,
                 entry, sl, t1, t2,
-                $"Lunch Break Range: Breakout above {rangeHigh:F2}. Range: {range:F0}pts (50% ATR cap: {context.ATR * 0.5m:F0}pts)",
+                $"Range Breakout: Broke above {rangeHigh:F0}. Range: {range:F0}pts",
                 5m));
         }
 
         // ===== BEARISH BREAKOUT =====
-        if (currentCandle.Close < rangeLow - (range * 0.1m) && IsStrongCandle(currentCandle))
+        if (currentCandle.Close < rangeLow && IsStrongCandle(currentCandle))
         {
             var entry = Math.Round(currentCandle.Close, 2);
             var (sl, t1, t2) = CalculateATRLevels(entry, SignalType.BuyPut, candles);
@@ -85,7 +85,7 @@ public class Setup8_LunchBreakRange : SetupBase
             return Task.FromResult<SignalEvaluation?>(CreateSignal(
                 SignalType.BuyPut,
                 entry, sl, t1, t2,
-                $"Lunch Break Range: Breakdown below {rangeLow:F2}. Range: {range:F0}pts (50% ATR cap: {context.ATR * 0.5m:F0}pts)",
+                $"Range Breakout: Broke below {rangeLow:F0}. Range: {range:F0}pts",
                 5m));
         }
 

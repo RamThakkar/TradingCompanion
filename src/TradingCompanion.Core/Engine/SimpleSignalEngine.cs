@@ -122,9 +122,9 @@ public class SimpleSignalEngine
                 Setup = "ORB Breakout (Bullish)",
                 Direction = direction,
                 Entry = Math.Round(entry, 2),
-                StopLoss = Math.Round(sl, 2),
-                Target1 = Math.Round(entry + (entry - sl) * 1.5m, 2),
-                Target2 = Math.Round(entry + (entry - sl) * 2.5m, 2),
+                StopLoss = Math.Round(entry - atr, 2), // SL = 1× ATR below entry
+                Target1 = Math.Round(entry + atr * 1.5m, 2), // T1 = 1.5× ATR
+                Target2 = Math.Round(entry + atr * 2.5m, 2), // T2 = 2.5× ATR (or next resistance)
                 Confidence = confidence,
                 Reason = $"ORB Break above {orbHigh:F0}. Range: {orbRange:F0}pts. Bias: {(isBullishBias ? "WITH trend" : "AGAINST trend")}",
                 WithTrend = isBullishBias,
@@ -145,9 +145,9 @@ public class SimpleSignalEngine
                 Setup = "ORB Breakout (Bearish)",
                 Direction = direction,
                 Entry = Math.Round(entry, 2),
-                StopLoss = Math.Round(sl, 2),
-                Target1 = Math.Round(entry - (sl - entry) * 1.5m, 2),
-                Target2 = Math.Round(entry - (sl - entry) * 2.5m, 2),
+                StopLoss = Math.Round(entry + atr, 2), // SL = 1× ATR above entry
+                Target1 = Math.Round(entry - atr * 1.5m, 2), // T1 = 1.5× ATR
+                Target2 = Math.Round(entry - atr * 2.5m, 2), // T2 = 2.5× ATR (or next support)
                 Confidence = confidence,
                 Reason = $"ORB Break below {orbLow:F0}. Range: {orbRange:F0}pts. Bias: {(!isBullishBias ? "WITH trend" : "AGAINST trend")}",
                 WithTrend = !isBullishBias,
@@ -189,7 +189,6 @@ public class SimpleSignalEngine
                 if (current.BodyRatio > 0.25m && current.IsBullish)
                 {
                     var entry = current.Close;
-                    var sl = Math.Min(current.Low, ema20) - (atr * 0.3m); // SL below EMA + buffer
                     var confidence = isBullishBias ? 80 : 60;
 
                     return new SimpleSignal
@@ -198,9 +197,9 @@ public class SimpleSignalEngine
                         Setup = "EMA 20 Bounce (Bullish)",
                         Direction = SignalType.BuyCall,
                         Entry = Math.Round(entry, 2),
-                        StopLoss = Math.Round(sl, 2),
-                        Target1 = Math.Round(entry + (entry - sl) * 1.5m, 2),
-                        Target2 = Math.Round(entry + (entry - sl) * 2.5m, 2),
+                        StopLoss = Math.Round(entry - atr, 2), // SL = 1× ATR below
+                        Target1 = Math.Round(entry + atr * 1.5m, 2), // T1 = 1.5× ATR
+                        Target2 = Math.Round(entry + atr * 2.5m, 2), // T2 = next resistance (hold if trend strong)
                         Confidence = confidence,
                         Reason = $"EMA Bounce: Touched EMA {ema20:F0}, closed above at {entry:F0}. Body: {current.BodyRatio:P0}",
                         WithTrend = isBullishBias,
@@ -218,7 +217,6 @@ public class SimpleSignalEngine
                 if (current.BodyRatio > 0.25m && current.IsBearish)
                 {
                     var entry = current.Close;
-                    var sl = Math.Max(current.High, ema20) + (atr * 0.3m);
                     var confidence = !isBullishBias ? 80 : 60;
 
                     return new SimpleSignal
@@ -227,9 +225,9 @@ public class SimpleSignalEngine
                         Setup = "EMA 20 Bounce (Bearish)",
                         Direction = SignalType.BuyPut,
                         Entry = Math.Round(entry, 2),
-                        StopLoss = Math.Round(sl, 2),
-                        Target1 = Math.Round(entry - (sl - entry) * 1.5m, 2),
-                        Target2 = Math.Round(entry - (sl - entry) * 2.5m, 2),
+                        StopLoss = Math.Round(entry + atr, 2), // SL = 1× ATR above
+                        Target1 = Math.Round(entry - atr * 1.5m, 2), // T1 = 1.5× ATR
+                        Target2 = Math.Round(entry - atr * 2.5m, 2), // T2 = next support (hold if trend strong)
                         Confidence = confidence,
                         Reason = $"EMA Rejection: Touched EMA {ema20:F0}, closed below at {entry:F0}. Body: {current.BodyRatio:P0}",
                         WithTrend = !isBullishBias,
@@ -273,9 +271,6 @@ public class SimpleSignalEngine
         if (current.Close > rangeHigh && current.BodyRatio > 0.25m)
         {
             var entry = current.Close;
-            var sl = rangeLow; // SL = bottom of range
-            var riskPts = entry - sl;
-            if (riskPts < 10) return null; // Too tight
             var confidence = isBullishBias ? 75 : 55;
 
             return new SimpleSignal
@@ -284,9 +279,9 @@ public class SimpleSignalEngine
                 Setup = "Range Breakout (Bullish)",
                 Direction = SignalType.BuyCall,
                 Entry = Math.Round(entry, 2),
-                StopLoss = Math.Round(sl, 2),
-                Target1 = Math.Round(entry + riskPts * 1.5m, 2),
-                Target2 = Math.Round(entry + riskPts * 2.5m, 2),
+                StopLoss = Math.Round(entry - atr, 2), // SL = 1× ATR below
+                Target1 = Math.Round(entry + atr * 1.5m, 2), // T1 = 1.5× ATR (book partial)
+                Target2 = Math.Round(entry + atr * 2.5m, 2), // T2 = hold if trend strong
                 Confidence = confidence,
                 Reason = $"Range Break above {rangeHigh:F0}. 3-candle range: {range:F0}pts. Bias: {(isBullishBias ? "WITH" : "AGAINST")}",
                 WithTrend = isBullishBias,
@@ -297,9 +292,6 @@ public class SimpleSignalEngine
         if (current.Close < rangeLow && current.BodyRatio > 0.25m)
         {
             var entry = current.Close;
-            var sl = rangeHigh;
-            var riskPts = sl - entry;
-            if (riskPts < 10) return null;
             var confidence = !isBullishBias ? 75 : 55;
 
             return new SimpleSignal
@@ -308,9 +300,9 @@ public class SimpleSignalEngine
                 Setup = "Range Breakout (Bearish)",
                 Direction = SignalType.BuyPut,
                 Entry = Math.Round(entry, 2),
-                StopLoss = Math.Round(sl, 2),
-                Target1 = Math.Round(entry - riskPts * 1.5m, 2),
-                Target2 = Math.Round(entry - riskPts * 2.5m, 2),
+                StopLoss = Math.Round(entry + atr, 2), // SL = 1× ATR above
+                Target1 = Math.Round(entry - atr * 1.5m, 2), // T1 = 1.5× ATR
+                Target2 = Math.Round(entry - atr * 2.5m, 2), // T2 = hold if trend strong
                 Confidence = confidence,
                 Reason = $"Range Break below {rangeLow:F0}. 3-candle range: {range:F0}pts. Bias: {(!isBullishBias ? "WITH" : "AGAINST")}",
                 WithTrend = !isBullishBias,

@@ -214,6 +214,11 @@ try
         job => job.ExecuteAsync(),
         "*/5 3-10 * * 1-5"); // Every 5 minutes during market hours
 
+    RecurringJob.AddOrUpdate<VIXLiveRefreshJob>(
+        "vix-live-refresh",
+        job => job.ExecuteAsync(),
+        "* 3-10 * * 1-5"); // Every minute during market hours (9:00-15:30 IST = 3:30-10:00 UTC)
+
     RecurringJob.AddOrUpdate<VIXBackfillJob>(
         "vix-backfill",
         job => job.ExecuteAsync(),

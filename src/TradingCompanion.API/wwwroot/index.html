@@ -464,7 +464,9 @@ function renderPrice() {
   const pct = p.pct || 0;
   chgEl.textContent = (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%';
   chgEl.className = 'price-chg ' + (pct >= 0 ? 'up' : 'down');
+  const changeColor = p.change >= 0 ? 'var(--green)' : 'var(--red)';
   subEl.textContent = `Change: ${(p.change >= 0 ? '+' : '')}${p.change.toFixed(2)} pts`;
+  subEl.style.color = changeColor;
 }
 
 // Render signals

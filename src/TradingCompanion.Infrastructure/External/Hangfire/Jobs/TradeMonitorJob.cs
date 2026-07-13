@@ -128,6 +128,23 @@ public class TradeMonitorJob
         }
 
         _unitOfWork.TradeJournalRepository.Update(trade);
+
+        // 2. ALSO update the Signal table (so performance.html shows correct status)
+        try
+        {
+            var exitReason = status == TradeStatus.T1Hit ? "T1 Hit"
+                : status == TradeStatus.T2Hit ? "T2 Hit"
+                : status == TradeStatus.SLHit ? "SL Hit"
+                : "Closed";
+
+            await _unitOfWork.SignalRepository.UpdateSignalResultAsync(
+                trade.SymbolId, trade.EntryPrice, exitPrice, trade.ProfitPoints ?? 0, exitReason);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not update Signal record for trade {TradeId}", trade.Id);
+        }
+
         await _unitOfWork.SaveChangesAsync();
 
         _logger.LogInformation("Trade {TradeId} closed: {Status} at {ExitPrice:F2}, P&L: {ProfitPoints:F2} pts",

@@ -326,6 +326,7 @@ public class AngelOneWebSocketService : BackgroundService
                 }
                 else
                 {
+                    // Fallback: get from database directly
                     // Fallback: get from database directly (always works)
                     try
                     {
@@ -339,6 +340,7 @@ public class AngelOneWebSocketService : BackgroundService
                             await _cacheService.SetDailyDataAsync(symbol, dbDailyData);
                         }
                     }
+                    catch { }
                     catch { /* DB not available — change will show 0 */ }
                 }
             }
@@ -510,6 +512,7 @@ public class AngelOneWebSocketService : BackgroundService
                 dailyData = await unitOfWork.DailyDataRepository.GetLatestAsync(symbolCode);
             if (dailyData == null)
             {
+                _logger.LogWarning("Signal skipped for {Symbol}: DailyData is null (run daily-data-fetcher)", symbolCode);
                 _logger.LogWarning("Signal skipped for {Symbol}: DailyData is null (run daily-data-fetcher job)", symbolCode);
                 return;
             }

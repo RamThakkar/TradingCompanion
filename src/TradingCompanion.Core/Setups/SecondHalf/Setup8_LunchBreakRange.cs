@@ -28,7 +28,7 @@ public class Setup8_LunchBreakRange : SetupBase
         { MarketRegime.Choppy };
 
     public override (TimeSpan Start, TimeSpan End) TimeWindow =>
-        (new TimeSpan(13, 30, 0), new TimeSpan(14, 0, 0));
+        (new TimeSpan(11, 0, 0), new TimeSpan(14, 0, 0)); // Widened from 1:30-2:00 — range breakouts happen all day after morning
 
     public Setup8_LunchBreakRange(
         ITechnicalIndicatorService indicatorService,
@@ -47,24 +47,18 @@ public class Setup8_LunchBreakRange : SetupBase
 
         if (candles.Count < 5) return Task.FromResult<SignalEvaluation?>(null);
 
-        // Get lunch consolidation candles (12:15 PM - 1:15 PM)
-        var lunchCandles = candles.Where(c =>
-            c.Timestamp.TimeOfDay >= new TimeSpan(12, 15, 0) &&
-            c.Timestamp.TimeOfDay <= new TimeSpan(13, 15, 0)).ToList();
+        // Get consolidation candles (last 4-6 candles before current — detect range)
+        var recentCandles = candles.Skip(Math.Max(0, candles.Count - 7)).Take(6).ToList();
+        if (recentCandles.Count < 3) return Task.FromResult<SignalEvaluation?>(null);
 
-        if (lunchCandles.Count < 3) return Task.FromResult<SignalEvaluation?>(null); // Need at least 3 candles
-
-        var rangeHigh = lunchCandles.Max(c => c.High);
-        var rangeLow = lunchCandles.Min(c => c.Low);
+        var rangeHigh = recentCandles.Max(c => c.High);
+        var rangeLow = recentCandles.Min(c => c.Low);
         var range = rangeHigh - rangeLow;
 
-        // Range must be genuinely tight: min 15% ATR, max 80% ATR
+        // Range must be genuinely tight: min 10% ATR, max 80% ATR
         var atr = context.ATR > 0 ? context.ATR : 50m;
-        if (range < atr * 0.15m) return Task.FromResult<SignalEvaluation?>(null);
-        if (range > atr * 0.8m) return Task.FromResult<SignalEvaluation?>(null);
-
-        // Also: range must be < 50% of ATR (tighter filter than before)
-        if (context.ATR > 0 && range > context.ATR * 0.5m) return Task.FromResult<SignalEvaluation?>(null);
+        if (range < atr * 0.10m) return Task.FromResult<SignalEvaluation?>(null); // Too tight (no room)
+        if (range > atr * 0.80m) return Task.FromResult<SignalEvaluation?>(null); // Too wide (not consolidation)
 
         var currentCandle = candles.Last();
 

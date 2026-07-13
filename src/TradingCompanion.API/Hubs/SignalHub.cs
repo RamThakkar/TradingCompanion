@@ -163,7 +163,7 @@ public class SignalHub : Hub
                             RSI = dailyDataForSR.RSI14,
                             EMA20 = dailyDataForSR.EMA20,
                             VWAP = dailyDataForSR.VWAP,
-                            VIX = 0m, // VIX loaded separately
+                            VIX = await GetVIXValueAsync(scope3),
                             SRLevels = srLevels.Take(6).Select(l => new
                             {
                                 price = l.Price,
@@ -277,6 +277,24 @@ public class SignalHub : Hub
     public async Task Ping()
     {
         await Clients.Caller.SendAsync("Pong", DateTime.UtcNow);
+    }
+
+    /// <summary>Get VIX value from Redis cache or database.</summary>
+    private async Task<decimal> GetVIXValueAsync(IServiceScope scope)
+    {
+        try
+        {
+            // Try Redis cache first (live VIX from WebSocket)
+            var cachedVix = await _cacheService.GetVIXAsync();
+            if (cachedVix != null && cachedVix > 0) return cachedVix.Value;
+
+            // Fallback: get from IndiaVIX database table
+            var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            var latestVix = await uow.VIXRepository.GetLatestAsync();
+            if (latestVix != null && latestVix.Close > 0) return latestVix.Close;
+        }
+        catch { }
+        return 0m;
     }
 
     public override async Task OnConnectedAsync()

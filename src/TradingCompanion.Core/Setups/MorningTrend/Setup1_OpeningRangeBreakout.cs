@@ -27,7 +27,7 @@ public class Setup1_OpeningRangeBreakout : SetupBase
         { MarketRegime.Choppy, MarketRegime.HighVolatility };
 
     public override (TimeSpan Start, TimeSpan End) TimeWindow =>
-        (new TimeSpan(9, 30, 0), new TimeSpan(9, 45, 0));
+        (new TimeSpan(9, 30, 0), new TimeSpan(10, 0, 0)); // Extended from 9:45 — ORB can take 30 min to confirm
 
     public Setup1_OpeningRangeBreakout(
         ITechnicalIndicatorService indicatorService,
@@ -47,7 +47,12 @@ public class Setup1_OpeningRangeBreakout : SetupBase
         // Need at least 2 candles (9:15 and 9:30)
         if (candles.Count < 2) return Task.FromResult<SignalEvaluation?>(null);
 
-        var firstCandle = candles.First();
+        // Find the first candle of today (9:15-9:30 range)
+        var today = DateTime.Now.Date;
+        var morningCandles = candles.Where(c => c.Timestamp.Date == today).ToList();
+        if (morningCandles.Count < 2) return Task.FromResult<SignalEvaluation?>(null);
+
+        var firstCandle = morningCandles.First(); // First candle of TODAY (9:15)
         var currentCandle = candles.Last();
 
         // Opening range = first 15-min candle (9:15 - 9:30)
@@ -66,9 +71,6 @@ public class Setup1_OpeningRangeBreakout : SetupBase
         // ===== BULLISH SETUP: Break above opening high =====
         if (currentCandle.Close > openingHigh && IsStrongCandle(currentCandle))
         {
-            if (!IsTrendAligned(SignalType.BuyCall, currentCandle.Close, ema))
-                return Task.FromResult<SignalEvaluation?>(null);
-
             var entry = Math.Round(currentCandle.Close, 2);
             var (sl, t1, t2) = CalculateATRLevels(entry, SignalType.BuyCall, candles);
 
@@ -85,9 +87,6 @@ public class Setup1_OpeningRangeBreakout : SetupBase
         // ===== BEARISH SETUP: Break below opening low =====
         if (currentCandle.Close < openingLow && IsStrongCandle(currentCandle))
         {
-            if (!IsTrendAligned(SignalType.BuyPut, currentCandle.Close, ema))
-                return Task.FromResult<SignalEvaluation?>(null);
-
             var entry = Math.Round(currentCandle.Close, 2);
             var (sl, t1, t2) = CalculateATRLevels(entry, SignalType.BuyPut, candles);
 

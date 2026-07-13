@@ -704,6 +704,7 @@ connection.on('MarketContext', (ctx) => {
     state.indicators[sym].adx = ctx.adx || ctx.ADX || ctx.adx14 || ctx.ADX14 || 0;
     state.indicators[sym].atr = ctx.atr || ctx.ATR || ctx.atr14 || ctx.ATR14 || 0;
     state.indicators[sym].vix = ctx.vix || ctx.VIX || 0;
+    state.indicators[sym].ema20 = ctx.ema20 || ctx.emA20 || ctx.EMA20 || 0;
     state.indicators[sym].ema20 = ctx.ema20 || ctx.emA20 || ctx.EMA20 || ctx.ema || 0;
     state.indicators[sym].rsi = ctx.rsi || ctx.RSI || ctx.rsi14 || ctx.RSI14 || 0;
     state.indicators[sym].vwap = ctx.vwap || ctx.VWAP || 0;

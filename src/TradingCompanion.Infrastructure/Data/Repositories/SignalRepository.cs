@@ -115,4 +115,25 @@ public class SignalRepository : GenericRepository<Signal>, ISignalRepository
             .OrderByDescending(s => s.GeneratedAt)
             .ToListAsync();
     }
+
+    public async Task UpdateSignalResultAsync(long symbolId, decimal entryPrice, decimal exitPrice, decimal profitPoints, string exitReason)
+    {
+        // Find the matching open signal (same symbol, same entry price, no exit yet)
+        var signal = await _context.Signals
+            .Where(s => s.SymbolId == symbolId
+                        && s.ExitPrice == null
+                        && Math.Abs(s.EntryPrice - entryPrice) < 1) // Allow 1 pt tolerance
+            .OrderByDescending(s => s.GeneratedAt)
+            .FirstOrDefaultAsync();
+
+        if (signal != null)
+        {
+            signal.ExitPrice = exitPrice;
+            signal.ProfitPoints = profitPoints;
+            signal.ExitTime = DateTime.UtcNow;
+            signal.ExitReason = exitReason;
+            signal.IsTaken = true;
+            Update(signal);
+        }
+    }
 }

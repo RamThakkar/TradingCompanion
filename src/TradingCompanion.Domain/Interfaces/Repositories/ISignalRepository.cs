@@ -24,4 +24,7 @@ public interface ISignalRepository : IRepository<Signal>
 
     /// <summary>Get all signals with their trade results for performance analysis.</summary>
     Task<IReadOnlyList<Signal>> GetSignalsWithResultsAsync(DateTime startDate, DateTime endDate);
+
+    /// <summary>Update signal with exit result when trade hits SL/Target.</summary>
+    Task UpdateSignalResultAsync(long symbolId, decimal entryPrice, decimal exitPrice, decimal profitPoints, string exitReason);
 }

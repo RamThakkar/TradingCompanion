@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
 using TradingCompanion.Core.Backtesting;
+using TradingCompanion.Core.Engine;
 using TradingCompanion.Domain.Enums;
 using TradingCompanion.Domain.Interfaces;
+using TradingCompanion.Domain.Interfaces.Services;
 
 namespace TradingCompanion.API.Controllers;
 
@@ -15,15 +17,21 @@ public class BacktestController : BaseApiController
     private readonly BacktestEngine _backtestEngine;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<BacktestController> _logger;
+    private readonly SimpleSignalEngine _simpleEngine;
+    private readonly ITechnicalIndicatorService _indicatorService;
 
     public BacktestController(
         BacktestEngine backtestEngine,
         IUnitOfWork unitOfWork,
-        ILogger<BacktestController> logger)
+        ILogger<BacktestController> logger,
+        SimpleSignalEngine simpleEngine,
+        ITechnicalIndicatorService indicatorService)
     {
         _backtestEngine = backtestEngine;
         _unitOfWork = unitOfWork;
         _logger = logger;
+        _simpleEngine = simpleEngine;
+        _indicatorService = indicatorService;
     }
 
     /// <summary>
@@ -122,6 +130,142 @@ public class BacktestController : BaseApiController
         var result = analyzer.AnalyzeSqueezeBreakouts(symbol, candles);
 
         return Ok(result);
+    }
+
+    /// <summary>
+    /// Backtest the SIMPLE Signal Engine (3 setups, Ram's style).
+    /// Walks through every candle and evaluates all 3 setups.
+    /// Shows exactly which signals would have fired + simulated P&L.
+    /// 
+    /// POST /api/backtest/simple
+    /// Body: { "symbol": "NIFTY", "daysBack": 30 }
+    /// </summary>
+    [HttpPost("simple")]
+    public async Task<IActionResult> RunSimpleBacktest([FromBody] RunBacktestRequest? request = null)
+    {
+        var symbol = request?.Symbol?.ToUpper() ?? "NIFTY";
+        var daysBack = request?.DaysBack > 0 ? request.DaysBack : 30;
+
+        var endDate = DateTime.Now;
+        var startDate = endDate.AddDays(-daysBack);
+
+        // Load both 5-min and 15-min candles
+        var candles5Min = await _unitOfWork.CandleRepository.GetCandlesAsync(
+            symbol, TimeFrame.FiveMinute, startDate, endDate);
+        var candles15Min = await _unitOfWork.CandleRepository.GetCandlesAsync(
+            symbol, TimeFrame.FifteenMinute, startDate, endDate);
+
+        // Load daily data for EMA/ATR reference
+        var dailyData = await _unitOfWork.DailyDataRepository.GetLatestAsync(symbol);
+
+        if (candles5Min.Count < 20 && candles15Min.Count < 20)
+        {
+            return Ok(new { Error = $"Not enough candles. 5-min: {candles5Min.Count}, 15-min: {candles15Min.Count}" });
+        }
+
+        // Use 15-min candles as primary (more data available)
+        var candles = candles15Min.Count >= candles5Min.Count ? candles15Min : candles5Min;
+        var timeframe = candles15Min.Count >= candles5Min.Count ? "15-min" : "5-min";
+
+        var signals = new List<object>();
+        var wins = 0;
+        var losses = 0;
+        var totalProfit = 0m;
+        var totalLoss = 0m;
+        var tradesPerDay = new Dictionary<string, int>();
+
+        // Walk through candles (need at least 10 candle lookback)
+        for (int i = 10; i < candles.Count; i++)
+        {
+            var lookback = candles.Skip(Math.Max(0, i - 20)).Take(21).ToList();
+            if (lookback.Count < 10) continue;
+
+            var currentPrice = lookback.Last().Close;
+            var signal = _simpleEngine.Evaluate(symbol, lookback, dailyData!, currentPrice);
+
+            if (signal == null) continue;
+
+            // Check daily trade limit (max 4 per day)
+            var dayKey = signal.Time.ToString("yyyy-MM-dd");
+            if (!tradesPerDay.ContainsKey(dayKey)) tradesPerDay[dayKey] = 0;
+            if (tradesPerDay[dayKey] >= 4) continue;
+            tradesPerDay[dayKey]++;
+
+            // Simulate outcome: check next 6 candles for SL or T1 hit
+            var hit = "OPEN";
+            var exitPrice = signal.Entry;
+            var profitPts = 0m;
+
+            for (int j = i + 1; j < Math.Min(i + 7, candles.Count); j++)
+            {
+                var next = candles[j];
+
+                if (signal.Direction == SignalType.BuyCall)
+                {
+                    if (next.Low <= signal.StopLoss) { hit = "SL"; exitPrice = signal.StopLoss; break; }
+                    if (next.High >= signal.Target1) { hit = "T1"; exitPrice = signal.Target1; break; }
+                }
+                else
+                {
+                    if (next.High >= signal.StopLoss) { hit = "SL"; exitPrice = signal.StopLoss; break; }
+                    if (next.Low <= signal.Target1) { hit = "T1"; exitPrice = signal.Target1; break; }
+                }
+            }
+
+            if (hit == "OPEN") { hit = "EXPIRED"; exitPrice = candles[Math.Min(i + 6, candles.Count - 1)].Close; }
+
+            profitPts = signal.Direction == SignalType.BuyCall
+                ? exitPrice - signal.Entry
+                : signal.Entry - exitPrice;
+
+            if (profitPts > 0) { wins++; totalProfit += profitPts; }
+            else { losses++; totalLoss += Math.Abs(profitPts); }
+
+            signals.Add(new
+            {
+                signal.Time,
+                signal.Setup,
+                Direction = signal.Direction.ToString(),
+                signal.Entry,
+                signal.StopLoss,
+                signal.Target1,
+                signal.Target2,
+                signal.Confidence,
+                signal.Grade,
+                signal.WithTrend,
+                signal.Reason,
+                Exit = exitPrice,
+                ProfitPts = Math.Round(profitPts, 2),
+                Result = hit
+            });
+
+            // Skip ahead (don't re-evaluate during this trade)
+            i += 3;
+        }
+
+        var netPts = totalProfit - totalLoss;
+        var winRate = (wins + losses) > 0 ? (decimal)wins / (wins + losses) * 100 : 0;
+
+        return Ok(new
+        {
+            Symbol = symbol,
+            Period = $"Last {daysBack} days",
+            Timeframe = timeframe,
+            TotalCandles = candles.Count,
+            TotalSignals = signals.Count,
+            Wins = wins,
+            Losses = losses,
+            WinRate = Math.Round(winRate, 1),
+            TotalProfit = Math.Round(totalProfit, 2),
+            TotalLoss = Math.Round(totalLoss, 2),
+            NetPnL = Math.Round(netPts, 2),
+            ProfitFactor = totalLoss > 0 ? Math.Round(totalProfit / totalLoss, 2) : 0,
+            AvgWin = wins > 0 ? Math.Round(totalProfit / wins, 2) : 0,
+            AvgLoss = losses > 0 ? Math.Round(totalLoss / losses, 2) : 0,
+            TradingDays = tradesPerDay.Count,
+            AvgTradesPerDay = tradesPerDay.Count > 0 ? Math.Round((decimal)signals.Count / tradesPerDay.Count, 1) : 0,
+            Signals = signals
+        });
     }
 }
 

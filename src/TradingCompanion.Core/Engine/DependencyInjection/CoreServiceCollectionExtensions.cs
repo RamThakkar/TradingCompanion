@@ -90,6 +90,9 @@ public static class CoreServiceCollectionExtensions
         // Analysis Engine
         services.AddScoped<AnalysisEngine>();
 
+        // Simple Signal Engine (Ram's style — 3 setups, 2-3 conditions each)
+        services.AddScoped<SimpleSignalEngine>();
+
         // Trailing Stop Manager
         services.AddScoped<Engine.TrailingStopManager>();
 

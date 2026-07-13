@@ -10,6 +10,7 @@ using TradingCompanion.Domain.Entities;
 using TradingCompanion.Domain.Enums;
 using TradingCompanion.Domain.Interfaces;
 using TradingCompanion.Domain.Interfaces.Services;
+using TradingCompanion.Core.Engine;
 using TradingCompanion.Core.Engine.MarketStructure;
 
 namespace TradingCompanion.Infrastructure.External.AngelOne;
@@ -533,6 +534,7 @@ public class AngelOneWebSocketService : BackgroundService
             var signalEngine = sp.GetRequiredService<ISignalEngine>();
             var unitOfWork = sp.GetRequiredService<IUnitOfWork>();
             var indicatorService = sp.GetRequiredService<ITechnicalIndicatorService>();
+            var simpleEngine = sp.GetRequiredService<SimpleSignalEngine>();
 
             // Get candles for the active timeframe
             var candles = await unitOfWork.CandleRepository.GetLatestCandlesAsync(
@@ -563,6 +565,72 @@ public class AngelOneWebSocketService : BackgroundService
             // Get daily candles for MTF analysis
             var dailyCandles = await unitOfWork.CandleRepository.GetLatestCandlesAsync(
                 symbolCode, TimeFrame.Daily, 30);
+
+            // ===== SIMPLE ENGINE (Ram's style — fires FIRST) =====
+            var simpleSignal = simpleEngine.Evaluate(symbolCode, candles, dailyData, candles.Last().Close);
+            if (simpleSignal != null)
+            {
+                _logger.LogInformation(
+                    "SIMPLE SIGNAL [{Grade}] {Symbol} {Setup} {Dir} @ {Entry} | SL: {SL} | T1: {T1} | R:R {RR} | {Reason}",
+                    simpleSignal.Grade, symbolCode, simpleSignal.Setup,
+                    simpleSignal.Direction, simpleSignal.Entry,
+                    simpleSignal.StopLoss, simpleSignal.Target1,
+                    simpleSignal.RiskReward, simpleSignal.Reason);
+
+                // Broadcast as SignalResult to dashboard
+                var signalResult = new Domain.Models.SignalResult
+                {
+                    Symbol = symbolCode,
+                    SignalType = simpleSignal.Direction,
+                    Setup = SetupType.Setup1_OpeningRangeBreakout, // Placeholder enum
+                    SetupName = simpleSignal.Setup,
+                    EntryPrice = simpleSignal.Entry,
+                    StopLoss = simpleSignal.StopLoss,
+                    Target1 = simpleSignal.Target1,
+                    Target2 = simpleSignal.Target2,
+                    RiskRewardRatio = simpleSignal.RiskReward,
+                    ConfidenceScore = simpleSignal.Confidence,
+                    ProbabilityScore = simpleSignal.Confidence,
+                    Reason = simpleSignal.Reason,
+                    GeneratedAt = DateTime.UtcNow,
+                    ExpiresAt = DateTime.UtcNow.AddMinutes(30),
+                    IsRecommended = true,
+                    Rank = 1
+                };
+
+                await _eventBroadcaster.BroadcastSignalAsync(symbolCode, signalResult);
+
+                // Also save to DB for tracking
+                try
+                {
+                    var dbSignal = new Signal
+                    {
+                        SymbolId = symbolId,
+                        Setup = SetupType.Setup1_OpeningRangeBreakout,
+                        SignalType = simpleSignal.Direction,
+                        EntryPrice = simpleSignal.Entry,
+                        StopLoss = simpleSignal.StopLoss,
+                        Target1 = simpleSignal.Target1,
+                        Target2 = simpleSignal.Target2,
+                        RiskRewardRatio = simpleSignal.RiskReward,
+                        ConfidenceScore = simpleSignal.Confidence,
+                        ProbabilityScore = simpleSignal.Confidence,
+                        Reason = $"[SIMPLE] {simpleSignal.Reason}",
+                        GeneratedAt = DateTime.UtcNow,
+                        ExpiresAt = DateTime.UtcNow.AddMinutes(30),
+                        IsRecommended = true,
+                        Rank = 1,
+                        IsTaken = false,
+                        IsConfirmed = false,
+                        CreatedAt = DateTime.UtcNow
+                    };
+                    await unitOfWork.SignalRepository.AddAsync(dbSignal);
+                    await unitOfWork.SaveChangesAsync();
+                }
+                catch { /* Save failure is non-critical */ }
+
+                return; // Simple engine found a signal — don't run complex engine
+            }
 
             // ===== STEP 1: Multi-Timeframe Analysis =====
             var mtfAnalyzer = new MultiTimeframeAnalyzer(indicatorService);

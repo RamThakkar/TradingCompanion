@@ -222,7 +222,7 @@ public class SimpleSignalEngine
             var entry = current.Close;
             var slFromOrb = orbLow;
             var slFromAtr = entry - atr;
-            var sl = Math.Max(slFromOrb, slFromAtr) - 10; // 10pt buffer beyond SL
+            var sl = Math.Max(slFromOrb, slFromAtr); // Tight SL — ORB is momentum, wrong = wrong
 
             var confidence = 70;
             if (isBullishBias) confidence += 10;
@@ -251,7 +251,7 @@ public class SimpleSignalEngine
             var entry = current.Close;
             var slFromOrb = orbHigh;
             var slFromAtr = entry + atr;
-            var sl = Math.Min(slFromOrb, slFromAtr) + 10; // 10pt buffer beyond SL
+            var sl = Math.Min(slFromOrb, slFromAtr); // Tight SL — ORB is momentum, wrong = wrong
 
             var confidence = 70;
             if (!isBullishBias) confidence += 10;

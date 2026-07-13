@@ -49,6 +49,15 @@ public class TradeJournalRepository : GenericRepository<TradeJournal>, ITradeJou
             .FirstOrDefaultAsync(t => t.SymbolId == symbol.Id && t.Status == TradeStatus.Open);
     }
 
+    public async Task<TradeJournal?> GetAnyOpenTradeAsync()
+    {
+        return await _context.TradeJournals
+            .Include(t => t.Symbol)
+            .Where(t => t.Status == TradeStatus.Open)
+            .OrderByDescending(t => t.EntryTime)
+            .FirstOrDefaultAsync();
+    }
+
     public async Task<IReadOnlyList<TradeJournal>> GetTradesByStatusAsync(
         string symbolCode,
         TradeStatus status)

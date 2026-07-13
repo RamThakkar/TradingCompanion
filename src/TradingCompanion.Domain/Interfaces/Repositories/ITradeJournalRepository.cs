@@ -14,6 +14,8 @@ public interface ITradeJournalRepository : IRepository<TradeJournal>
 
     Task<TradeJournal?> GetActiveTradeAsync(string symbolCode);
 
+    Task<TradeJournal?> GetAnyOpenTradeAsync();
+
     Task<IReadOnlyList<TradeJournal>> GetTradesByStatusAsync(string symbolCode, TradeStatus status);
 
     Task<IReadOnlyList<TradeJournal>> GetDailyTradesAsync(string symbolCode, DateTime date);

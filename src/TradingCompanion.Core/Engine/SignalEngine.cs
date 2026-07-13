@@ -297,12 +297,12 @@ public class SignalEngine : ISignalEngine
     {
         try
         {
-            // Check if there's already an open trade for this symbol (max 1 at a time)
-            var existingTrade = await _unitOfWork.TradeJournalRepository.GetActiveTradeAsync(symbolCode);
+            // Check if there's already an open trade for ANY symbol (max 1 trade globally at a time)
+            var existingTrade = await _unitOfWork.TradeJournalRepository.GetAnyOpenTradeAsync();
             if (existingTrade != null)
             {
-                _logger.LogDebug("Skipping auto-trade for {Symbol} — already has active trade #{Id}",
-                    symbolCode, existingTrade.Id);
+                _logger.LogDebug("Skipping auto-trade for {Symbol} — already has active trade #{Id} on {ActiveSymbol}",
+                    symbolCode, existingTrade.Id, existingTrade.Symbol?.Code ?? "unknown");
                 return;
             }
 

@@ -276,6 +276,39 @@ body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg)
         </div>
       </div>
 
+      <!-- Live Indicators -->
+      <div class="card">
+        <div class="card-h"><span class="card-t">Indicators (Live)</span><span class="badge badge-blue" id="indStatus">--</span></div>
+        <div id="indicatorsPanel">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+            <div style="padding:6px;background:var(--bg);border-radius:var(--rs);border-left:2px solid var(--brd)" id="indEMA">
+              <div style="font-size:8px;color:var(--t3);text-transform:uppercase">EMA 20</div>
+              <div style="font-size:14px;font-weight:600" id="indEMAVal">--</div>
+            </div>
+            <div style="padding:6px;background:var(--bg);border-radius:var(--rs);border-left:2px solid var(--brd)" id="indATR">
+              <div style="font-size:8px;color:var(--t3);text-transform:uppercase">ATR 14</div>
+              <div style="font-size:14px;font-weight:600" id="indATRVal">--</div>
+            </div>
+            <div style="padding:6px;background:var(--bg);border-radius:var(--rs);border-left:2px solid var(--brd)" id="indADX">
+              <div style="font-size:8px;color:var(--t3);text-transform:uppercase">ADX</div>
+              <div style="font-size:14px;font-weight:600" id="indADXVal">--</div>
+            </div>
+            <div style="padding:6px;background:var(--bg);border-radius:var(--rs);border-left:2px solid var(--brd)" id="indRSI">
+              <div style="font-size:8px;color:var(--t3);text-transform:uppercase">RSI 14</div>
+              <div style="font-size:14px;font-weight:600" id="indRSIVal">--</div>
+            </div>
+            <div style="padding:6px;background:var(--bg);border-radius:var(--rs);border-left:2px solid var(--brd)" id="indVWAP">
+              <div style="font-size:8px;color:var(--t3);text-transform:uppercase">VWAP</div>
+              <div style="font-size:14px;font-weight:600" id="indVWAPVal">--</div>
+            </div>
+            <div style="padding:6px;background:var(--bg);border-radius:var(--rs);border-left:2px solid var(--brd)" id="indVIX">
+              <div style="font-size:8px;color:var(--t3);text-transform:uppercase">India VIX</div>
+              <div style="font-size:14px;font-weight:600" id="indVIXVal">--</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Support & Resistance -->
       <div class="card">
         <div class="card-h"><span class="card-t">Key S/R Levels</span><span class="badge badge-green" id="srCount">0</span></div>
@@ -330,6 +363,7 @@ const state = {
   pnl: { netPoints: 0, netAmount: 0, wins: 0, losses: 0, remaining: 4, winRate: 0, canTrade: true },
   tradeCount: 0,
   connected: false,
+  indicators: { NIFTY: {}, BANKNIFTY: {}, SENSEX: {} },
   expiryData: {} // Dynamic expiry dates from API: { NIFTY: "2026-07-15", ... }
 };
 
@@ -368,6 +402,7 @@ function switchSymbol(sym) {
   renderMTF();
   renderSR();
   renderFib();
+  renderIndicators();
   updateExpiryAlert();
 }
 
@@ -535,6 +570,45 @@ function renderFib() {
   </div>`).join('');
 }
 
+// Render Indicators (ADX, ATR, RSI, VWAP, VIX, EMA20)
+function renderIndicators() {
+  const ind = state.indicators ? state.indicators[state.activeSymbol] : null;
+  if (!ind) return;
+  const setVal = (id, val, color) => {
+    const el = document.getElementById(id);
+    if (el) { el.textContent = val; if (color) el.style.color = color; }
+  };
+  const setBorder = (id, color) => {
+    const el = document.getElementById(id);
+    if (el) el.style.borderLeftColor = color;
+  };
+
+  if (ind.ema20) { setVal('indEMAVal', ind.ema20.toFixed(0)); }
+  if (ind.atr) { setVal('indATRVal', ind.atr.toFixed(1) + ' pts'); }
+  if (ind.adx) {
+    const adxColor = ind.adx >= 25 ? 'var(--green)' : ind.adx < 18 ? 'var(--red)' : 'var(--gold)';
+    setVal('indADXVal', ind.adx.toFixed(0), adxColor);
+    setBorder('indADX', adxColor);
+  }
+  if (ind.rsi) {
+    const rsiColor = ind.rsi >= 70 ? 'var(--red)' : ind.rsi <= 30 ? 'var(--green)' : 'var(--t1)';
+    setVal('indRSIVal', ind.rsi.toFixed(0), rsiColor);
+    setBorder('indRSI', rsiColor);
+  }
+  if (ind.vwap) { setVal('indVWAPVal', ind.vwap.toFixed(0)); }
+  if (ind.vix) {
+    const vixColor = ind.vix > 20 ? 'var(--red)' : ind.vix < 13 ? 'var(--green)' : 'var(--gold)';
+    setVal('indVIXVal', ind.vix.toFixed(1), vixColor);
+    setBorder('indVIX', vixColor);
+  }
+
+  // Update indicator status badge
+  const status = document.getElementById('indStatus');
+  if (ind.adx >= 25) { status.textContent = 'TRENDING'; status.className = 'badge badge-green'; }
+  else if (ind.adx >= 18) { status.textContent = 'ACTIVE'; status.className = 'badge badge-blue'; }
+  else { status.textContent = 'WEAK'; status.className = 'badge badge-red'; }
+}
+
 // SignalR Connection — connects to /signalhub (must match Program.cs MapHub)
 const connection = new signalR.HubConnectionBuilder()
   .withUrl('/signalhub')
@@ -618,7 +692,20 @@ connection.on('MarketContext', (ctx) => {
   }
   if (ctx.srLevels || ctx.SRLevels) state.sr[sym] = ctx.srLevels || ctx.SRLevels;
   if (ctx.fibLevels || ctx.FibLevels) state.fib[sym] = ctx.fibLevels || ctx.FibLevels;
-  if (sym === state.activeSymbol) { renderMTF(); renderSR(); renderFib(); }
+
+  // Update indicators (ADX, ATR, VIX, etc.)
+  if (ctx.adx || ctx.ADX) {
+    if (!state.indicators) state.indicators = {};
+    if (!state.indicators[sym]) state.indicators[sym] = {};
+    state.indicators[sym].adx = ctx.adx || ctx.ADX || 0;
+    state.indicators[sym].atr = ctx.atr || ctx.ATR || 0;
+    state.indicators[sym].vix = ctx.vix || ctx.VIX || 0;
+    state.indicators[sym].ema20 = ctx.ema20 || ctx.EMA20 || 0;
+    state.indicators[sym].rsi = ctx.rsi || ctx.RSI || 0;
+    state.indicators[sym].vwap = ctx.vwap || ctx.VWAP || 0;
+  }
+
+  if (sym === state.activeSymbol) { renderMTF(); renderSR(); renderFib(); renderIndicators(); }
 });
 
 // ===== CACHED SIGNALS ON CONNECT (batch) =====

@@ -160,6 +160,10 @@ public class SignalHub : Hub
                             HourlyStructure = "neutral",
                             ADX = dailyDataForSR.ADX14,
                             ATR = dailyDataForSR.ATR14,
+                            RSI = dailyDataForSR.RSI14,
+                            EMA20 = dailyDataForSR.EMA20,
+                            VWAP = dailyDataForSR.VWAP,
+                            VIX = 0m, // VIX loaded separately
                             SRLevels = srLevels.Take(6).Select(l => new
                             {
                                 price = l.Price,

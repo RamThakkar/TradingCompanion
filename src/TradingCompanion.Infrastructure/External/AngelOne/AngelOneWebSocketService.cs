@@ -571,12 +571,34 @@ public class AngelOneWebSocketService : BackgroundService
                     // Enrich the signal with grade info
                     result.BestSignal.ConfidenceScore = gradeResult.FinalConfidence;
 
+                    // Scale targets based on grade (higher confidence = bigger target)
+                    // SL stays fixed (1× ATR). Target scales with conviction.
+                    var atr = context.ATR > 0 ? context.ATR : 40m;
+                    var entry = result.BestSignal.EntryPrice;
+                    var isBuy = result.BestSignal.SignalType == SignalType.BuyCall;
+
+                    decimal t1Multiplier, t2Multiplier;
+                    if (gradeResult.Grade == SignalGrade.APlus)      // 80-100%: R:R 1:3 to 1:5
+                    { t1Multiplier = 3.0m; t2Multiplier = 5.0m; }
+                    else if (gradeResult.Grade == SignalGrade.A)     // 70-80%: R:R 1:2 to 1:3
+                    { t1Multiplier = 2.0m; t2Multiplier = 3.0m; }
+                    else                                             // 60-70% (B): R:R 1:1.5 to 1:2
+                    { t1Multiplier = 1.5m; t2Multiplier = 2.0m; }
+
+                    // Recalculate targets based on grade
+                    result.BestSignal.Target1 = isBuy
+                        ? Math.Round(entry + atr * t1Multiplier, 2)
+                        : Math.Round(entry - atr * t1Multiplier, 2);
+                    result.BestSignal.Target2 = isBuy
+                        ? Math.Round(entry + atr * t2Multiplier, 2)
+                        : Math.Round(entry - atr * t2Multiplier, 2);
+                    result.BestSignal.RiskReward = t1Multiplier;
+
                     _logger.LogInformation(
-                        "SIGNAL [{Grade}] {Symbol} {Setup} {Type} @ {Price} | {MTF} | {SR} | Score: {Score}%",
+                        "SIGNAL [{Grade}] {Symbol} {Setup} {Type} @ {Price} | T1: {T1} ({RR}:1) | Score: {Score}%",
                         gradeResult.Grade, symbolCode, result.BestSignal.Setup,
                         result.BestSignal.SignalType, result.BestSignal.EntryPrice,
-                        mtfAnalysis.Summary,
-                        nearestSR?.Description ?? "No S/R nearby",
+                        result.BestSignal.Target1, t1Multiplier,
                         gradeResult.FinalConfidence);
                 }
                 else

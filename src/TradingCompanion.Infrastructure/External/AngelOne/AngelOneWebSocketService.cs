@@ -340,7 +340,6 @@ public class AngelOneWebSocketService : BackgroundService
                             await _cacheService.SetDailyDataAsync(symbol, dbDailyData);
                         }
                     }
-                    catch { }
                     catch { /* DB not available — change will show 0 */ }
                 }
             }

@@ -42,6 +42,7 @@ public static class HangfireConfig
         services.AddScoped<CandleBackfillJob>();
         services.AddScoped<TOTPRefreshJob>();
         services.AddScoped<SignalGeneratorJob>();
+        services.AddScoped<VIXLiveRefreshJob>();
 
         return services;
     }

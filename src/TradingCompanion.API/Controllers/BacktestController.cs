@@ -133,9 +133,8 @@ public class BacktestController : BaseApiController
     }
 
     /// <summary>
-    /// Backtest the SIMPLE Signal Engine (3 setups, Ram's style).
-    /// Walks through every candle and evaluates all 3 setups.
-    /// Shows exactly which signals would have fired + simulated P&L.
+    /// Backtest the SIMPLE Signal Engine v2 (3 setups, refined for win rate).
+    /// Engine handles dedup + EMA cap internally.
     /// 
     /// POST /api/backtest/simple
     /// Body: { "symbol": "NIFTY", "daysBack": 30 }
@@ -149,13 +148,11 @@ public class BacktestController : BaseApiController
         var endDate = DateTime.Now;
         var startDate = endDate.AddDays(-daysBack);
 
-        // Load both 5-min and 15-min candles
         var candles5Min = await _unitOfWork.CandleRepository.GetCandlesAsync(
             symbol, TimeFrame.FiveMinute, startDate, endDate);
         var candles15Min = await _unitOfWork.CandleRepository.GetCandlesAsync(
             symbol, TimeFrame.FifteenMinute, startDate, endDate);
 
-        // Load daily data for EMA/ATR reference
         var dailyData = await _unitOfWork.DailyDataRepository.GetLatestAsync(symbol);
 
         if (candles5Min.Count < 20 && candles15Min.Count < 20)
@@ -163,9 +160,11 @@ public class BacktestController : BaseApiController
             return Ok(new { Error = $"Not enough candles. 5-min: {candles5Min.Count}, 15-min: {candles15Min.Count}" });
         }
 
-        // Use 15-min candles as primary (more data available)
         var candles = candles15Min.Count >= candles5Min.Count ? candles15Min : candles5Min;
         var timeframe = candles15Min.Count >= candles5Min.Count ? "15-min" : "5-min";
+
+        // Reset engine trackers before backtest (isolated from live tracker)
+        _simpleEngine.ResetTrackers();
 
         var signals = new List<object>();
         var wins = 0;
@@ -173,8 +172,8 @@ public class BacktestController : BaseApiController
         var totalProfit = 0m;
         var totalLoss = 0m;
         var tradesPerDay = new Dictionary<string, int>();
+        var setupBreakdown = new Dictionary<string, (int wins, int losses, decimal pnl)>();
 
-        // Walk through candles (need at least 10 candle lookback)
         for (int i = 10; i < candles.Count; i++)
         {
             var lookback = candles.Skip(Math.Max(0, i - 20)).Take(21).ToList();
@@ -185,18 +184,16 @@ public class BacktestController : BaseApiController
 
             if (signal == null) continue;
 
-            // Check daily trade limit (max 4 per day)
             var dayKey = signal.Time.ToString("yyyy-MM-dd");
             if (!tradesPerDay.ContainsKey(dayKey)) tradesPerDay[dayKey] = 0;
-            if (tradesPerDay[dayKey] >= 4) continue;
             tradesPerDay[dayKey]++;
 
-            // Simulate outcome: check next 6 candles for SL or T1 hit
+            // Simulate: check next 8 candles for SL or T1 hit
             var hit = "OPEN";
             var exitPrice = signal.Entry;
             var profitPts = 0m;
 
-            for (int j = i + 1; j < Math.Min(i + 7, candles.Count); j++)
+            for (int j = i + 1; j < Math.Min(i + 9, candles.Count); j++)
             {
                 var next = candles[j];
 
@@ -212,7 +209,11 @@ public class BacktestController : BaseApiController
                 }
             }
 
-            if (hit == "OPEN") { hit = "EXPIRED"; exitPrice = candles[Math.Min(i + 6, candles.Count - 1)].Close; }
+            if (hit == "OPEN")
+            {
+                hit = "EXPIRED";
+                exitPrice = candles[Math.Min(i + 8, candles.Count - 1)].Close;
+            }
 
             profitPts = signal.Direction == SignalType.BuyCall
                 ? exitPrice - signal.Entry
@@ -220,6 +221,12 @@ public class BacktestController : BaseApiController
 
             if (profitPts > 0) { wins++; totalProfit += profitPts; }
             else { losses++; totalLoss += Math.Abs(profitPts); }
+
+            // Per-setup breakdown
+            var setupCat = signal.Setup.Contains("ORB") ? "ORB" : signal.Setup.Contains("EMA") ? "EMA Bounce" : "Range Breakout";
+            if (!setupBreakdown.ContainsKey(setupCat)) setupBreakdown[setupCat] = (0, 0, 0m);
+            var (sw, sl2, sp) = setupBreakdown[setupCat];
+            setupBreakdown[setupCat] = profitPts > 0 ? (sw + 1, sl2, sp + profitPts) : (sw, sl2 + 1, sp - Math.Abs(profitPts));
 
             signals.Add(new
             {
@@ -233,14 +240,14 @@ public class BacktestController : BaseApiController
                 signal.Confidence,
                 signal.Grade,
                 signal.WithTrend,
+                signal.RiskReward,
                 signal.Reason,
                 Exit = exitPrice,
                 ProfitPts = Math.Round(profitPts, 2),
                 Result = hit
             });
 
-            // Skip ahead (don't re-evaluate during this trade)
-            i += 3;
+            i += 4; // Skip ahead (give trade room)
         }
 
         var netPts = totalProfit - totalLoss;
@@ -264,6 +271,15 @@ public class BacktestController : BaseApiController
             AvgLoss = losses > 0 ? Math.Round(totalLoss / losses, 2) : 0,
             TradingDays = tradesPerDay.Count,
             AvgTradesPerDay = tradesPerDay.Count > 0 ? Math.Round((decimal)signals.Count / tradesPerDay.Count, 1) : 0,
+            SetupBreakdown = setupBreakdown.Select(kv => new
+            {
+                Setup = kv.Key,
+                Wins = kv.Value.wins,
+                Losses = kv.Value.losses,
+                WinRate = (kv.Value.wins + kv.Value.losses) > 0
+                    ? Math.Round((decimal)kv.Value.wins / (kv.Value.wins + kv.Value.losses) * 100, 1) : 0,
+                NetPnL = Math.Round(kv.Value.pnl, 2)
+            }),
             Signals = signals
         });
     }

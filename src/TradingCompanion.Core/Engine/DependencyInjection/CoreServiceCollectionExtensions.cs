@@ -91,6 +91,8 @@ public static class CoreServiceCollectionExtensions
         services.AddScoped<AnalysisEngine>();
 
         // Simple Signal Engine (Ram's style — 3 setups, 2-3 conditions each)
+        // Scoped (depends on scoped ITechnicalIndicatorService) but uses singleton tracker
+        services.AddSingleton<SignalTrackerService>();
         services.AddScoped<SimpleSignalEngine>();
 
         // Trailing Stop Manager

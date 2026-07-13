@@ -23,7 +23,9 @@ public abstract class SetupBase
     protected readonly ITechnicalIndicatorService _indicatorService;
 
     // ===== SHARED CONFIGURATION (applies to ALL setups) =====
-    protected const decimal MinADX = 18m;           // Minimum ADX to confirm market has direction
+    protected const decimal MinADX = 0m;            // DISABLED — individual setups handle their own ADX requirements
+                                                     // Was 18 → blocked ALL signals when ADX < 18 (choppy market = no signals all day)
+                                                     // Setups like ORB, VWAP Reclaim WORK in choppy/low-ADX environments
     protected const decimal MinCandleBody = 15m;    // Minimum candle body size (points) to be "strong"
 
     // SL/Target multipliers (ATR-based, scales per symbol automatically)

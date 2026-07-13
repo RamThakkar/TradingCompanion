@@ -23,6 +23,9 @@ public class VIXLiveRefreshJob
     private const string VIX_TOKEN = "99926017";
     private const string VIX_SYMBOL = "INDIA VIX";
 
+    private static readonly TimeZoneInfo IstTimeZone =
+        TimeZoneInfo.FindSystemTimeZoneById("India Standard Time");
+
     private readonly AngelOneAuthService _authService;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<VIXLiveRefreshJob> _logger;
@@ -43,9 +46,7 @@ public class VIXLiveRefreshJob
         try
         {
             // Check if market is open (IST: 9:15 AM - 3:30 PM, Mon-Fri)
-            var istNow = TimeZoneInfo.ConvertTimeFromUtc(
-                DateTime.UtcNow,
-                TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata"));
+            var istNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, IstTimeZone);
 
             if (istNow.DayOfWeek == DayOfWeek.Saturday || istNow.DayOfWeek == DayOfWeek.Sunday)
                 return;
@@ -94,7 +95,6 @@ public class VIXLiveRefreshJob
                     using var scope = _scopeFactory.CreateScope();
                     var cacheService = scope.ServiceProvider.GetRequiredService<IRedisCacheService>();
 
-                    // Use shorter TTL (5 min) so staleness is detected quickly
                     await cacheService.SetVIXAsync(ltp);
                     _logger.LogDebug("VIX refreshed via Hangfire job: {VIX:F2}", ltp);
                 }

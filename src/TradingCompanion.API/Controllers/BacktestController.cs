@@ -160,8 +160,19 @@ public class BacktestController : BaseApiController
             return Ok(new { Error = $"Not enough candles. 5-min: {candles5Min.Count}, 15-min: {candles15Min.Count}" });
         }
 
-        var candles = candles15Min.Count >= candles5Min.Count ? candles15Min : candles5Min;
-        var timeframe = candles15Min.Count >= candles5Min.Count ? "15-min" : "5-min";
+        // Dual timeframe: 5-min for morning (9:30-10:30), 15-min after 10:30
+        // Merge into a single ordered list, picking the right TF per time window
+        var morningCutoff = new TimeSpan(10, 30, 0);
+        var allCandles = new List<(Candle candle, string tf)>();
+
+        foreach (var c in candles5Min.Where(c => c.Timestamp.TimeOfDay < morningCutoff))
+            allCandles.Add((c, "5-min"));
+        foreach (var c in candles15Min.Where(c => c.Timestamp.TimeOfDay >= morningCutoff))
+            allCandles.Add((c, "15-min"));
+
+        allCandles = allCandles.OrderBy(x => x.candle.Timestamp).ToList();
+        var candles = allCandles.Select(x => x.candle).ToList();
+        var timeframe = $"5-min (morning) + 15-min (session)";
 
         // Reset engine trackers before backtest (isolated from live tracker)
         _simpleEngine.ResetTrackers();

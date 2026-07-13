@@ -557,7 +557,6 @@ public class AngelOneWebSocketService : BackgroundService
                 dailyData = await unitOfWork.DailyDataRepository.GetLatestAsync(symbolCode);
             if (dailyData == null)
             {
-                _logger.LogWarning("Signal skipped for {Symbol}: DailyData is null (run daily-data-fetcher)", symbolCode);
                 _logger.LogWarning("Signal skipped for {Symbol}: DailyData is null (run daily-data-fetcher job)", symbolCode);
                 return;
             }

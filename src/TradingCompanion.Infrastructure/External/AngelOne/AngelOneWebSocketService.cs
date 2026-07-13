@@ -312,14 +312,38 @@ public class AngelOneWebSocketService : BackgroundService
 
             var now = DateTime.Now; // IST
 
+            // Get previous day close for change calculation
+            var pdcKey = $"pdc:{symbol}";
+            var pdc = await _cacheService.GetAsync<decimal?>(pdcKey);
+            if (pdc == null || pdc <= 0)
+            {
+                // Try to get from DailyData cache
+                var dailyData = await _cacheService.GetDailyDataAsync(symbol);
+                if (dailyData != null && dailyData.PDC > 0)
+                {
+                    pdc = dailyData.PDC;
+                    await _cacheService.SetAsync(pdcKey, pdc, TimeSpan.FromHours(12));
+                }
+            }
+
+            // Calculate change and percentage
+            decimal change = 0, pctChange = 0;
+            if (pdc != null && pdc > 0)
+            {
+                change = ltp - pdc.Value;
+                pctChange = Math.Round(change / pdc.Value * 100, 2);
+            }
+
             // Update cache with latest price
             await _cacheService.SetAsync($"price:{symbol}", ltp, TimeSpan.FromMinutes(5));
 
-            // Broadcast tick to dashboard
+            // Broadcast tick to dashboard (with change and percentage)
             await _eventBroadcaster.BroadcastTickAsync(symbol, new
             {
                 Symbol = symbol,
                 Price = ltp,
+                Change = change,
+                ChangePercent = pctChange,
                 Volume = volume,
                 Timestamp = now
             });

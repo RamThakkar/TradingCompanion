@@ -108,12 +108,82 @@ public class SignalHub : Hub
                 }
                 if (price != null && price > 0)
                 {
+                    // Calculate change from PDC
+                    decimal change = 0, pctChange = 0;
+                    try
+                    {
+                        using var scope2 = _scopeFactory.CreateScope();
+                        var uow = scope2.ServiceProvider.GetRequiredService<IUnitOfWork>();
+                        var dailyData = await uow.DailyDataRepository.GetLatestAsync(symbol);
+                        if (dailyData != null && dailyData.PDC > 0)
+                        {
+                            change = price.Value - dailyData.PDC;
+                            pctChange = Math.Round(change / dailyData.PDC * 100, 2);
+                        }
+                    }
+                    catch { }
+
                     await Clients.Caller.SendAsync("TickUpdate", new
                     {
                         Symbol = symbol,
                         Price = price,
+                        Change = change,
+                        ChangePercent = pctChange,
                         Timestamp = DateTime.UtcNow
                     });
+                }
+
+                // Send S/R levels, Fibonacci, and indicators on connect
+                try
+                {
+                    using var scope3 = _scopeFactory.CreateScope();
+                    var uow3 = scope3.ServiceProvider.GetRequiredService<IUnitOfWork>();
+                    var indicatorService = scope3.ServiceProvider.GetRequiredService<ITechnicalIndicatorService>();
+                    var srEngine = new TradingCompanion.Core.Engine.MarketStructure.SupportResistanceEngine();
+
+                    var candles15m = await uow3.CandleRepository.GetLatestCandlesAsync(symbol, Domain.Enums.TimeFrame.FifteenMinute, 50);
+                    var dailyDataForSR = await uow3.DailyDataRepository.GetLatestAsync(symbol);
+
+                    if (candles15m.Count >= 10 && dailyDataForSR != null)
+                    {
+                        var currentPrice = price ?? (candles15m.Count > 0 ? candles15m.Last().Close : 0);
+                        var srLevels = srEngine.CalculateLevels(candles15m);
+
+                        // Fibonacci from PDH/PDL
+                        var fibLevels = indicatorService.CalculateFibonacciLevels(
+                            dailyDataForSR.PDH, dailyDataForSR.PDL, dailyDataForSR.PDC > dailyDataForSR.PDO);
+
+                        await Clients.Caller.SendAsync("MarketContext", new
+                        {
+                            Symbol = symbol,
+                            DailyBias = currentPrice > dailyDataForSR.EMA20 ? "bullish" : "bearish",
+                            HourlyStructure = "neutral",
+                            ADX = dailyDataForSR.ADX14,
+                            ATR = dailyDataForSR.ATR14,
+                            RSI = dailyDataForSR.RSI14,
+                            EMA20 = dailyDataForSR.EMA20,
+                            VWAP = dailyDataForSR.VWAP,
+                            VIX = 0m, // VIX loaded separately
+                            SRLevels = srLevels.Take(6).Select(l => new
+                            {
+                                price = l.Price,
+                                type = l.Price > currentPrice ? "R" : "S",
+                                touches = l.TouchCount
+                            }),
+                            FibLevels = new[]
+                            {
+                                new { level = "23.6%", price = fibLevels.Level236, pct = 24 },
+                                new { level = "38.2%", price = fibLevels.Level382, pct = 38 },
+                                new { level = "50%", price = fibLevels.Level500, pct = 50 },
+                                new { level = "61.8%", price = fibLevels.Level618, pct = 62 },
+                                new { level = "78.6%", price = fibLevels.Level786, pct = 79 }
+                            }
+                        });
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogDebug(ex, "Could not send S/R and Fib for {Symbol}", symbol);
                 }
 
                 // Send cached market context

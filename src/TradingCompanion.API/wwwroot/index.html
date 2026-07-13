@@ -839,6 +839,39 @@ async function subscribeAllSymbols() {
   }
 }
 
+// Fetch today's signals from REST API (same source as performance.html)
+async function fetchTodaysSignals() {
+  try {
+    const res = await fetch('/api/performance/signals?days=1&symbol=ALL');
+    if (!res.ok) return;
+    const data = await res.json();
+    const signals = data.data || data || [];
+    if (!signals.length) return;
+
+    signals.forEach(signal => {
+      const parsed = parseSignal(signal);
+      const sym = parsed.symbol;
+      if (!sym || !state.signals[sym]) return;
+      const exists = state.signals[sym].some(s => Math.abs(s.entry - parsed.entry) < 1 && s.direction === parsed.direction);
+      if (!exists) {
+        state.signals[sym] = [...state.signals[sym], parsed].slice(0, 10);
+      }
+    });
+
+    // Sort by time (newest first)
+    Object.keys(state.signals).forEach(sym => {
+      state.signals[sym].sort((a, b) => (b.time || '').localeCompare(a.time || ''));
+    });
+
+    state.tradeCount = state.signals[state.activeSymbol].length;
+    document.getElementById('tradeCount').textContent = state.tradeCount;
+    renderSignals();
+    console.log('[TC] Fetched', signals.length, 'signals from API');
+  } catch (err) {
+    console.warn('[TC] Failed to fetch today signals:', err);
+  }
+}
+
 async function startConnection() {
   try {
     await connection.start();
@@ -853,6 +886,9 @@ async function startConnection() {
   }
 }
 startConnection();
+
+// Also fetch existing signals via REST API (in case SignalR missed them)
+fetchTodaysSignals();
 </script>
 </body>
 </html>

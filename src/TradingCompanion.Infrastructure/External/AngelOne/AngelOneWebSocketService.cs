@@ -52,8 +52,10 @@ public class AngelOneWebSocketService : BackgroundService
         { "SENSEX", "99919000" }
     };
 
-    // VIX token (subscribed for data but not a trading symbol)
-    private const string VIX_TOKEN = "99926004";
+    // VIX token (fetched via REST API — NOT available via WebSocket)
+    private const string VIX_TOKEN = "99926017";
+    private const string VIX_SYMBOL = "INDIA VIX";
+    private DateTime _lastVixFetchTime = DateTime.MinValue;
 
     // Reverse lookup: token → symbol code
     private readonly Dictionary<string, string> _tokenToSymbol;
@@ -180,8 +182,8 @@ public class AngelOneWebSocketService : BackgroundService
     /// </summary>
     private async Task SubscribeAsync(CancellationToken ct)
     {
-        // NSE tokens (NIFTY, BANKNIFTY + VIX)
-        var nseTokens = new[] { "99926000", "99926009", "99926004" };
+        // NSE tokens (NIFTY, BANKNIFTY — VIX fetched via REST, not WebSocket)
+        var nseTokens = new[] { "99926000", "99926009" };
         // BSE tokens (SENSEX)
         var bseTokens = new[] { "99919000" };
 
@@ -284,20 +286,7 @@ public class AngelOneWebSocketService : BackgroundService
             var token = ParseToken(data, 2, 25);
 
             if (string.IsNullOrEmpty(token) || !_tokenToSymbol.TryGetValue(token, out var symbol))
-            {
-                // Check if this is VIX tick
-                if (token == VIX_TOKEN)
-                {
-                    var vixPaise = BinaryPrimitives.ReadInt64LittleEndian(data.AsSpan(43, 8));
-                    var vixValue = vixPaise / 100m;
-                    if (vixValue > 0 && vixValue < 100) // Sanity check (VIX is typically 8-50)
-                    {
-                        await _cacheService.SetVIXAsync(vixValue);
-                        _logger.LogDebug("VIX tick: {VIX:F2}", vixValue);
-                    }
-                }
                 return;
-            }
 
             // Parse last traded price (bytes 43-50, int64 in paise)
             var ltpPaise = BinaryPrimitives.ReadInt64LittleEndian(data.AsSpan(43, 8));
@@ -375,6 +364,13 @@ public class AngelOneWebSocketService : BackgroundService
                 {
                     await OnCandleCompletedAsync(symbol, candle);
                 }
+            }
+
+            // Fetch VIX via REST API every 60 seconds (not available via WebSocket)
+            if ((now - _lastVixFetchTime).TotalSeconds >= 60)
+            {
+                _lastVixFetchTime = now;
+                _ = FetchVIXAsync(); // Fire and forget — don't block tick processing
             }
         }
         catch (Exception ex)
@@ -467,6 +463,54 @@ public class AngelOneWebSocketService : BackgroundService
         else if (completed.TimeFrame == TimeFrame.FifteenMinute && !isMorningSession)
         {
             await TriggerSignalGenerationAsync(scope.ServiceProvider, symbol, symbolEntity.Id, TimeFrame.FifteenMinute);
+        }
+    }
+
+    /// <summary>
+    /// Fetch India VIX via Angel One REST API (LTP endpoint).
+    /// Called every 60 seconds during market hours.
+    /// Token: 99926017, Exchange: NSE, Symbol: INDIA VIX
+    /// </summary>
+    private async Task FetchVIXAsync()
+    {
+        try
+        {
+            if (!_authService.IsAuthenticated()) return;
+
+            using var client = _authService.CreateAuthenticatedClient();
+            var payload = new
+            {
+                exchange = "NSE",
+                tradingsymbol = VIX_SYMBOL,
+                symboltoken = VIX_TOKEN
+            };
+
+            var json = System.Text.Json.JsonSerializer.Serialize(payload);
+            var content = new StringContent(json, Encoding.UTF8, "application/json");
+
+            var response = await client.PostAsync("/rest/secure/angelbroking/order/v1/getLtpData", content);
+
+            if (!response.IsSuccessStatusCode) return;
+
+            var body = await response.Content.ReadAsStringAsync();
+            using var doc = System.Text.Json.JsonDocument.Parse(body);
+            var root = doc.RootElement;
+
+            if (root.TryGetProperty("data", out var data))
+            {
+                var ltp = data.TryGetProperty("ltp", out var ltpProp) ? ltpProp.GetDecimal() : 0;
+                if (ltp <= 0 && data.TryGetProperty("close", out var closeProp)) ltp = closeProp.GetDecimal();
+
+                if (ltp > 0 && ltp < 100) // VIX sanity check (typically 8-50)
+                {
+                    await _cacheService.SetVIXAsync(ltp);
+                    _logger.LogDebug("VIX fetched via REST: {VIX:F2}", ltp);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "VIX REST fetch failed (non-critical)");
         }
     }
 

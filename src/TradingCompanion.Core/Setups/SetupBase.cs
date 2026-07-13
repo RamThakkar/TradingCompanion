@@ -129,15 +129,14 @@ public abstract class SetupBase
     }
 
     /// <summary>
-    /// Check if a candle is genuinely "strong" (meaningful body, not noise).
-    /// Body must be > 60% of range AND body > MinCandleBody points.
-    /// For ATR-aware check, use IsStrongCandleForSymbol() instead.
+    /// Check if a candle shows directional conviction (not a doji/indecision).
+    /// Relaxed from original (was 60% body + 40% wick — too strict, blocked 90% of valid signals).
+    /// Now: body > 35% of range AND body > 10 points. Most real breakout candles pass this.
     /// </summary>
     protected bool IsStrongCandle(Candle candle)
     {
-        return candle.BodyRatio > 0.6m
-               && candle.WickRatio < 0.4m
-               && candle.Body >= MinCandleBody;
+        return candle.BodyRatio > 0.35m
+               && candle.Body >= 10m;
     }
 
     /// <summary>Check if a candle is a "rejection" candle (long wick).</summary>

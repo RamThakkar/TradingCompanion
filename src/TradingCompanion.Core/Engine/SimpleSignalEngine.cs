@@ -222,7 +222,7 @@ public class SimpleSignalEngine
             var entry = current.Close;
             var slFromOrb = orbLow;
             var slFromAtr = entry - atr;
-            var sl = Math.Max(slFromOrb, slFromAtr); // Tighter SL
+            var sl = Math.Max(slFromOrb, slFromAtr) - 10; // 10pt buffer beyond SL
 
             var confidence = 70;
             if (isBullishBias) confidence += 10;
@@ -236,8 +236,8 @@ public class SimpleSignalEngine
                 Direction = SignalType.BuyCall,
                 Entry = Math.Round(entry, 2),
                 StopLoss = Math.Round(sl, 2),
-                Target1 = Math.Round(entry + (entry - sl) * 1.5m, 2),
-                Target2 = Math.Round(entry + (entry - sl) * 2.5m, 2),
+                Target1 = Math.Round(entry + (entry - sl) * 1.3m, 2),
+                Target2 = Math.Round(entry + (entry - sl) * 2.0m, 2),
                 Confidence = Math.Min(confidence, 95),
                 Reason = $"ORB Break above {orbHigh:F0}. Range: {orbRange:F0}pts. Body: {current.BodyRatio:P0}",
                 WithTrend = isBullishBias,
@@ -251,7 +251,7 @@ public class SimpleSignalEngine
             var entry = current.Close;
             var slFromOrb = orbHigh;
             var slFromAtr = entry + atr;
-            var sl = Math.Min(slFromOrb, slFromAtr);
+            var sl = Math.Min(slFromOrb, slFromAtr) + 10; // 10pt buffer beyond SL
 
             var confidence = 70;
             if (!isBullishBias) confidence += 10;
@@ -265,8 +265,8 @@ public class SimpleSignalEngine
                 Direction = SignalType.BuyPut,
                 Entry = Math.Round(entry, 2),
                 StopLoss = Math.Round(sl, 2),
-                Target1 = Math.Round(entry - (sl - entry) * 1.5m, 2),
-                Target2 = Math.Round(entry - (sl - entry) * 2.5m, 2),
+                Target1 = Math.Round(entry - (sl - entry) * 1.3m, 2),
+                Target2 = Math.Round(entry - (sl - entry) * 2.0m, 2),
                 Confidence = Math.Min(confidence, 95),
                 Reason = $"ORB Break below {orbLow:F0}. Range: {orbRange:F0}pts. Body: {current.BodyRatio:P0}",
                 WithTrend = !isBullishBias,
@@ -335,8 +335,8 @@ public class SimpleSignalEngine
                     Direction = SignalType.BuyCall,
                     Entry = Math.Round(entry, 2),
                     StopLoss = Math.Round(sl, 2),
-                    Target1 = Math.Round(entry + (entry - sl) * 1.5m, 2),
-                    Target2 = Math.Round(entry + (entry - sl) * 2.5m, 2),
+                    Target1 = Math.Round(entry + (entry - sl) * 1.3m, 2),
+                    Target2 = Math.Round(entry + (entry - sl) * 2.0m, 2),
                     Confidence = Math.Min(confidence, 95),
                     Reason = $"EMA Bounce: Wick touched {ema20:F0}, closed {entry:F0}. Body: {current.BodyRatio:P0}. Trend confirmed.",
                     WithTrend = true,
@@ -367,8 +367,8 @@ public class SimpleSignalEngine
                     Direction = SignalType.BuyPut,
                     Entry = Math.Round(entry, 2),
                     StopLoss = Math.Round(sl, 2),
-                    Target1 = Math.Round(entry - (sl - entry) * 1.5m, 2),
-                    Target2 = Math.Round(entry - (sl - entry) * 2.5m, 2),
+                    Target1 = Math.Round(entry - (sl - entry) * 1.3m, 2),
+                    Target2 = Math.Round(entry - (sl - entry) * 2.0m, 2),
                     Confidence = Math.Min(confidence, 95),
                     Reason = $"EMA Rejection: Wick tested {ema20:F0}, closed {entry:F0}. Body: {current.BodyRatio:P0}. Trend confirmed.",
                     WithTrend = true,
@@ -432,8 +432,8 @@ public class SimpleSignalEngine
                 Direction = SignalType.BuyCall,
                 Entry = Math.Round(entry, 2),
                 StopLoss = Math.Round(sl, 2),
-                Target1 = Math.Round(entry + (entry - sl) * 1.5m, 2),
-                Target2 = Math.Round(entry + (entry - sl) * 2.5m, 2),
+                Target1 = Math.Round(entry + (entry - sl) * 1.3m, 2),
+                Target2 = Math.Round(entry + (entry - sl) * 2.0m, 2),
                 Confidence = Math.Min(confidence, 95),
                 Reason = $"Range Break above {rangeHigh:F0}. Squeeze: {range:F0}pts. Expansion: {current.BodyRatio:P0}",
                 WithTrend = isBullishBias,
@@ -459,8 +459,8 @@ public class SimpleSignalEngine
                 Direction = SignalType.BuyPut,
                 Entry = Math.Round(entry, 2),
                 StopLoss = Math.Round(sl, 2),
-                Target1 = Math.Round(entry - (sl - entry) * 1.5m, 2),
-                Target2 = Math.Round(entry - (sl - entry) * 2.5m, 2),
+                Target1 = Math.Round(entry - (sl - entry) * 1.3m, 2),
+                Target2 = Math.Round(entry - (sl - entry) * 2.0m, 2),
                 Confidence = Math.Min(confidence, 95),
                 Reason = $"Range Break below {rangeLow:F0}. Squeeze: {range:F0}pts. Expansion: {current.BodyRatio:P0}",
                 WithTrend = !isBullishBias,

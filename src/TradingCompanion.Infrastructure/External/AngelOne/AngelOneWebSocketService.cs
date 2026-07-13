@@ -324,6 +324,24 @@ public class AngelOneWebSocketService : BackgroundService
                     pdc = dailyData.PDC;
                     await _cacheService.SetAsync(pdcKey, pdc, TimeSpan.FromHours(12));
                 }
+                else
+                {
+                    // Fallback: get from database directly
+                    try
+                    {
+                        using var dbScope = _scopeFactory.CreateScope();
+                        var uow = dbScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+                        var dbDailyData = await uow.DailyDataRepository.GetLatestAsync(symbol);
+                        if (dbDailyData != null && dbDailyData.PDC > 0)
+                        {
+                            pdc = dbDailyData.PDC;
+                            await _cacheService.SetAsync(pdcKey, pdc, TimeSpan.FromHours(12));
+                            // Also cache the full DailyData for other uses
+                            await _cacheService.SetDailyDataAsync(symbol, dbDailyData);
+                        }
+                    }
+                    catch { /* DB not available — change will show 0 */ }
+                }
             }
 
             // Calculate change and percentage

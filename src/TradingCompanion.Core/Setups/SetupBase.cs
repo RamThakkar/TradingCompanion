@@ -54,8 +54,9 @@ public abstract class SetupBase
     /// <summary>Best days of the week for this setup.</summary>
     public virtual List<DayOfWeek> BestDays => new() { DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday };
 
-    /// <summary>Days to avoid.</summary>
-    public virtual List<DayOfWeek> AvoidDays => new() { DayOfWeek.Monday };
+    /// <summary>Days to avoid — REMOVED Monday block (was blocking all signals on Mondays).
+    /// Individual setups that truly perform badly on specific days override this.</summary>
+    public virtual List<DayOfWeek> AvoidDays => new(); // No global day blocking
 
     /// <summary>Time window when this setup is most effective.</summary>
     public virtual (TimeSpan Start, TimeSpan End) TimeWindow =>

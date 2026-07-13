@@ -231,7 +231,8 @@ public class SignalEngine : ISignalEngine
         }
         else
         {
-            _logger.LogDebug("No signals triggered for {Symbol}", symbolCode);
+            _logger.LogInformation("No signals triggered for {Symbol} (evaluated {SetupCount} setups, ADX={ADX:F1}, Time={Time})",
+                symbolCode, _setups.Count(), context.ADX, context.CurrentTime.ToString(@"hh\:mm"));
         }
 
         return result;

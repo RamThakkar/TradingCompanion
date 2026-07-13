@@ -36,9 +36,11 @@ public class SignalRService : IEventBroadcaster
     {
         try
         {
-            // Send to symbol-specific group (subscribers) AND all clients
-            // Using All ensures signal reaches dashboard even before group subscription completes
+            // Send to symbol-specific group AND all connected clients
+            // Group ensures targeted delivery; All ensures dashboard catches it
+            // even if group subscription has a slight delay after reconnect
             await _hubContext.Clients.Group(symbol).SendAsync("NewSignal", signalData);
+            await _hubContext.Clients.All.SendAsync("NewSignal", signalData);
         }
         catch (Exception ex)
         {

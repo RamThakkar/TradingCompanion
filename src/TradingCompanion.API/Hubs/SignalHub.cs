@@ -60,9 +60,48 @@ public class SignalHub : Hub
         {
             foreach (var symbol in AllSymbols)
             {
-                // Send cached signals
+                // Send cached signals — fallback to database if cache is empty
                 var signals = await _cacheService.GetSignalsAsync(symbol);
-                if (signals.Any())
+
+                if (!signals.Any())
+                {
+                    // Fallback: get today's signals from database (same source as performance.html)
+                    try
+                    {
+                        using var scope = _scopeFactory.CreateScope();
+                        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+                        var startOfDay = DateTime.UtcNow.Date;
+                        var dbSignals = await unitOfWork.SignalRepository.GetSignalsWithResultsAsync(startOfDay, DateTime.UtcNow);
+                        var symbolSignals = dbSignals.Where(s => s.Symbol?.Code == symbol).ToList();
+
+                        if (symbolSignals.Any())
+                        {
+                            await Clients.Caller.SendAsync("ReceiveSignals", symbolSignals.Select(s => new
+                            {
+                                Symbol = symbol,
+                                Setup = s.Setup,
+                                SignalType = s.SignalType,
+                                EntryPrice = s.EntryPrice,
+                                StopLoss = s.StopLoss,
+                                Target1 = s.Target1,
+                                Target2 = s.Target2,
+                                RiskReward = s.RiskRewardRatio,
+                                ConfidenceScore = s.ConfidenceScore,
+                                ProbabilityScore = s.ProbabilityScore,
+                                Reason = s.Reason,
+                                IsRecommended = s.IsRecommended,
+                                Rank = 0,
+                                SetupName = s.Setup.ToString(),
+                                GeneratedAt = s.GeneratedAt
+                            }));
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogDebug(ex, "Could not fetch signals from DB for {Symbol}", symbol);
+                    }
+                }
+                else
                 {
                     await Clients.Caller.SendAsync("ReceiveSignals", signals.Select(s => new
                     {

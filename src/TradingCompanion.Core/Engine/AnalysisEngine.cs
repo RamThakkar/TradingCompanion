@@ -18,6 +18,7 @@ public class AnalysisEngine
     private readonly ITechnicalIndicatorService _indicatorService;
     private readonly SupportResistanceEngine _srEngine;
     private readonly MultiTimeframeAnalyzer _mtfAnalyzer;
+    private readonly IRedisCacheService _cacheService;
     private readonly ILogger<AnalysisEngine> _logger;
 
     public AnalysisEngine(
@@ -25,12 +26,14 @@ public class AnalysisEngine
         ITechnicalIndicatorService indicatorService,
         SupportResistanceEngine srEngine,
         MultiTimeframeAnalyzer mtfAnalyzer,
+        IRedisCacheService cacheService,
         ILogger<AnalysisEngine> logger)
     {
         _unitOfWork = unitOfWork;
         _indicatorService = indicatorService;
         _srEngine = srEngine;
         _mtfAnalyzer = mtfAnalyzer;
+        _cacheService = cacheService;
         _logger = logger;
     }
 
@@ -68,19 +71,22 @@ public class AnalysisEngine
             // Calculate indicators
             report.Indicators = BuildIndicatorSnapshot(dailyData, dailyCandles, candles15m, currentPrice);
 
-            // Populate VIX from cache (live) or database (historical)
+            // Populate VIX from Redis cache (live) or database (today only)
             try
             {
-                var cacheService = _unitOfWork as object; // Can't inject IRedisCacheService here directly
-                // Try DB first (always available)
-                var latestVix = await _unitOfWork.VIXRepository.GetLatestAsync();
-                if (latestVix != null)
+                decimal? vixValue = await _cacheService.GetVIXAsync();
+                if (vixValue == null || vixValue <= 0)
                 {
-                    var vixValue = latestVix.Close;
+                    var latestVix = await _unitOfWork.VIXRepository.GetLatestAsync();
+                    if (latestVix != null && latestVix.Date >= DateTime.UtcNow.Date)
+                        vixValue = latestVix.Close;
+                }
+                if (vixValue != null && vixValue > 0)
+                {
                     report.Indicators.VIX = new IndicatorValue
                     {
                         Name = "India VIX",
-                        Value = vixValue,
+                        Value = vixValue.Value,
                         Signal = vixValue > 20 ? "high_fear" : vixValue > 15 ? "moderate" : "low_complacent",
                         Interpretation = vixValue > 20
                             ? $"{vixValue:F1} — HIGH FEAR (expect big moves, widen SL, reduce size)"

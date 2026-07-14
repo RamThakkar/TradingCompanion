@@ -5,10 +5,15 @@
 <title>Engine Performance — TradingCompanion</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
 <style>
-:root{--bg:#0a0d12;--bg2:#111820;--card:#161f2c;--brd:#1e2d40;--t1:#eaf0f8;--t2:#8fa4c8;--t3:#5a7298;
+:root{--bg:#f5f7fa;--bg2:#ffffff;--card:#ffffff;--brd:#e2e8f0;--t1:#1a202c;--t2:#4a5568;--t3:#718096;
+--green:#0d9488;--gbg:rgba(13,148,136,.06);--red:#dc2626;--rbg:rgba(220,38,38,.06);
+--gold:#d97706;--goldbg:rgba(217,119,6,.06);--blue:#2563eb;--bbg:rgba(37,99,235,.06);
+--purple:#7c3aed;--pbg:rgba(124,58,237,.06);--r:14px;--rs:8px;
+--shadow:0 1px 3px rgba(0,0,0,.08)}
+[data-theme="dark"]{--bg:#0a0d12;--bg2:#111820;--card:#161f2c;--brd:#1e2d40;--t1:#eaf0f8;--t2:#8fa4c8;--t3:#5a7298;
 --green:#00e4b8;--gbg:rgba(0,228,184,.08);--red:#ff4d6a;--rbg:rgba(255,77,106,.08);
 --gold:#ffb830;--goldbg:rgba(255,184,48,.08);--blue:#5090ff;--bbg:rgba(80,144,255,.08);
---purple:#a855f7;--pbg:rgba(168,85,247,.08);--r:14px;--rs:8px}
+--purple:#a855f7;--pbg:rgba(168,85,247,.08);--shadow:0 1px 3px rgba(0,0,0,.3)}
 *{margin:0;padding:0;box-sizing:border-box}
 body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--t1);min-height:100vh}
 ::-webkit-scrollbar{width:5px}::-webkit-scrollbar-thumb{background:var(--brd);border-radius:4px}
@@ -88,6 +93,7 @@ tr:hover td{background:var(--bg2)}
         <option value="BANKNIFTY">BANKNIFTY</option>
         <option value="SENSEX">SENSEX</option>
       </select>
+      <button class="filter-btn" onclick="toggleTheme()" id="themeBtn">🌙 Dark</button>
     </div>
   </div>
 
@@ -265,6 +271,20 @@ function renderTable(sigs) {
     </tr>`;
   }).join('');
 }
+
+// Theme toggle (synced with index.html via localStorage)
+function toggleTheme() {
+  const html = document.documentElement;
+  const isDark = html.getAttribute('data-theme') === 'dark';
+  html.setAttribute('data-theme', isDark ? '' : 'dark');
+  localStorage.setItem('tc-theme', isDark ? 'light' : 'dark');
+  document.getElementById('themeBtn').textContent = isDark ? '🌙 Dark' : '☀️ Light';
+}
+// Apply saved theme on load
+(function() {
+  const saved = localStorage.getItem('tc-theme');
+  if (saved === 'dark') { document.documentElement.setAttribute('data-theme', 'dark'); document.getElementById('themeBtn').textContent = '☀️ Light'; }
+})();
 
 // Initial load
 loadData();

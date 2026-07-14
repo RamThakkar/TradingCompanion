@@ -246,7 +246,9 @@ function renderTable(sigs) {
     const resultLabel = result === 'win' ? 'WIN' : result === 'loss' ? 'LOSS' : result === 'be' ? 'B/E' : 'OPEN';
     const grade = s.grade || (s.confidenceScore >= 80 ? 'A+' : s.confidenceScore >= 70 ? 'A' : 'B');
     const gradeClass = grade === 'A+' ? 'a-plus' : grade === 'A' ? 'a' : 'b';
-    const time = s.generatedAt ? new Date(s.generatedAt).toLocaleString('en-IN', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit', timeZone:'Asia/Kolkata' }) : '--';
+    const timeRaw = s.generatedAt || '';
+    const timeUtc = timeRaw && !timeRaw.endsWith('Z') ? timeRaw + 'Z' : timeRaw;
+    const time = timeUtc ? new Date(timeUtc).toLocaleString('en-IN', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit', timeZone:'Asia/Kolkata' }) : '--';
 
     return `<tr>
       <td>${time}</td>

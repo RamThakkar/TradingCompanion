@@ -312,12 +312,11 @@ public class AngelOneWebSocketService : BackgroundService
                 if (dailyData != null && dailyData.PDC > 0)
                 {
                     pdc = dailyData.PDC;
-                    await _cacheService.SetAsync(pdcKey, pdc, TimeSpan.FromHours(12));
+                    await _cacheService.SetAsync(pdcKey, pdc, TimeSpan.FromHours(1));
                 }
                 else
                 {
                     // Fallback: get from database directly
-                    // Fallback: get from database directly (always works)
                     try
                     {
                         using var dbScope = _scopeFactory.CreateScope();
@@ -326,7 +325,7 @@ public class AngelOneWebSocketService : BackgroundService
                         if (dbDailyData != null && dbDailyData.PDC > 0)
                         {
                             pdc = dbDailyData.PDC;
-                            await _cacheService.SetAsync(pdcKey, pdc, TimeSpan.FromHours(12));
+                            await _cacheService.SetAsync(pdcKey, pdc, TimeSpan.FromHours(1));
                             await _cacheService.SetDailyDataAsync(symbol, dbDailyData);
                         }
                     }
@@ -625,6 +624,33 @@ public class AngelOneWebSocketService : BackgroundService
                     };
                     await unitOfWork.SignalRepository.AddAsync(dbSignal);
                     await unitOfWork.SaveChangesAsync();
+
+                    // Auto-create TradeJournal entry so TradeMonitorJob tracks SL/T1 hit
+                    var existingTrade = await unitOfWork.TradeJournalRepository.GetActiveTradeAsync(symbolCode);
+                    if (existingTrade == null)
+                    {
+                        var direction = simpleSignal.Direction == SignalType.BuyCall ? "Long" : "Short";
+                        var trade = new TradeJournal
+                        {
+                            SymbolId = symbolId,
+                            SignalId = dbSignal.Id,
+                            Direction = direction,
+                            EntryPrice = simpleSignal.Entry,
+                            StopLoss = simpleSignal.StopLoss,
+                            Target1 = simpleSignal.Target1,
+                            Target2 = simpleSignal.Target2,
+                            Quantity = 1, // Tracked for points, not quantity
+                            Status = TradeStatus.Open,
+                            SetupUsed = simpleSignal.Setup,
+                            Notes = $"[SIMPLE] {simpleSignal.Grade} | R:R {simpleSignal.RiskReward}",
+                            EntryTime = DateTime.UtcNow,
+                            CreatedAt = DateTime.UtcNow
+                        };
+                        await unitOfWork.TradeJournalRepository.AddAsync(trade);
+                        await unitOfWork.SaveChangesAsync();
+                        _logger.LogInformation("AUTO-TRADE: {Symbol} {Dir} @ {Entry} | SL: {SL} | T1: {T1}",
+                            symbolCode, direction, simpleSignal.Entry, simpleSignal.StopLoss, simpleSignal.Target1);
+                    }
                 }
                 catch { /* Save failure is non-critical */ }
 

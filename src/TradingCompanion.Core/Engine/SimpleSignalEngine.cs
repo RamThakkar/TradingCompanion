@@ -100,9 +100,9 @@ public class SimpleSignalEngine
         var current = candles.Last();
         var now = current.Timestamp;
         var timeOfDay = now.TimeOfDay;
-        var dayKey = now.ToString("yyyy-MM-dd");
+        var dayKey = $"{symbol}_{now:yyyy-MM-dd}"; // Per-symbol tracker (each index gets its own limits)
 
-        // Get tracker for this day (handles both live + backtest mode)
+        // Get tracker for this day + symbol (handles both live + backtest mode)
         var tracker = GetTracker(dayKey);
 
         // Max 4 total trades per day
@@ -512,7 +512,8 @@ public class SignalTrackerService
                 tracker = new DailySignalTracker();
                 _trackers[dayKey] = tracker;
 
-                if (_trackers.Count > 3)
+                // Clean old entries (keep last 9 — 3 symbols × 3 days)
+                if (_trackers.Count > 9)
                 {
                     var oldest = _trackers.Keys.OrderBy(k => k).First();
                     _trackers.Remove(oldest);

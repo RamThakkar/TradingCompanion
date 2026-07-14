@@ -148,6 +148,9 @@ public class DailyDataFetcherJob
             // Cache for fast access during live trading
             await _cacheService.SetDailyDataAsync(symbol.Code, dailyData);
 
+            // Clear stale PDC cache so tick handler picks up fresh value
+            await _cacheService.RemoveAsync($"pdc:{symbol.Code}");
+
             // Also store VIX value for this symbol's daily data (from cache)
             try
             {

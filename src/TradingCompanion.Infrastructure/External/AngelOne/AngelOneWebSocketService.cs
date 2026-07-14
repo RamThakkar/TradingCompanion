@@ -57,6 +57,7 @@ public class AngelOneWebSocketService : BackgroundService
     private const string VIX_TOKEN = "99926017";
     private const string VIX_SYMBOL = "INDIA VIX";
     private DateTime _lastVixFetchTime = DateTime.MinValue;
+    private DateTime _lastMarketDataFetchTime = DateTime.MinValue;
 
     // Reverse lookup: token → symbol code
     private readonly Dictionary<string, string> _tokenToSymbol;
@@ -168,6 +169,9 @@ public class AngelOneWebSocketService : BackgroundService
 
         // Subscribe to all symbols in SnapQuote mode (mode=3 gives full OHLCV)
         await SubscribeAsync(ct);
+
+        // Fetch market data (PDC) for all indices on connect — ensures change values are correct immediately
+        _ = FetchMarketDataAsync();
 
         // Process binary messages
         await ProcessBinaryMessagesAsync(ct);
@@ -302,38 +306,9 @@ public class AngelOneWebSocketService : BackgroundService
 
             var now = DateTime.Now; // IST
 
-            // Get previous day close for change calculation
-            var pdcKey = $"pdc:{symbol}";
-            var pdc = await _cacheService.GetAsync<decimal?>(pdcKey);
-            if (pdc == null || pdc <= 0)
-            {
-                // Try to get from DailyData cache
-                var dailyData = await _cacheService.GetDailyDataAsync(symbol);
-                if (dailyData != null && dailyData.PDC > 0)
-                {
-                    pdc = dailyData.PDC;
-                    await _cacheService.SetAsync(pdcKey, pdc, TimeSpan.FromHours(1));
-                }
-                else
-                {
-                    // Fallback: get from database directly
-                    try
-                    {
-                        using var dbScope = _scopeFactory.CreateScope();
-                        var uow = dbScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-                        var dbDailyData = await uow.DailyDataRepository.GetLatestAsync(symbol);
-                        if (dbDailyData != null && dbDailyData.PDC > 0)
-                        {
-                            pdc = dbDailyData.PDC;
-                            await _cacheService.SetAsync(pdcKey, pdc, TimeSpan.FromHours(1));
-                            await _cacheService.SetDailyDataAsync(symbol, dbDailyData);
-                        }
-                    }
-                    catch { /* DB not available — change will show 0 */ }
-                }
-            }
-
-            // Calculate change and percentage
+            // Change values use PDC from Angel One Market Data API (fetched on startup + every 5 min)
+            // No more stale DB fallback — always accurate from exchange
+            var pdc = await _cacheService.GetAsync<decimal?>($"pdc:{symbol}");
             decimal change = 0, pctChange = 0;
             if (pdc != null && pdc > 0)
             {
@@ -371,6 +346,13 @@ public class AngelOneWebSocketService : BackgroundService
             {
                 _lastVixFetchTime = now;
                 _ = FetchVIXAsync(); // Fire and forget — don't block tick processing
+            }
+
+            // Refresh market data (PDC for all indices) every 5 minutes
+            if ((now - _lastMarketDataFetchTime).TotalSeconds >= 300)
+            {
+                _lastMarketDataFetchTime = now;
+                _ = FetchMarketDataAsync();
             }
         }
         catch (Exception ex)
@@ -515,7 +497,73 @@ public class AngelOneWebSocketService : BackgroundService
     }
 
     /// <summary>
-    /// THE KEY INTEGRATION: Triggers signal engine on candle close.
+    /// Fetch market data (LTP + close/PDC) for all indices from Angel One REST API.
+    /// Called on startup + every 5 minutes during market hours.
+    /// 
+    /// API: POST /rest/secure/angelbroking/market/v1/quote/
+    /// Mode: FULL — returns ltp, close (=PDC), open, high, low, netChange, percentChange
+    /// 
+    /// This ensures change values on dashboard ALWAYS match the broker.
+    /// </summary>
+    private async Task FetchMarketDataAsync()
+    {
+        try
+        {
+            if (!_authService.IsAuthenticated()) return;
+
+            using var client = _authService.CreateAuthenticatedClient();
+
+            // Fetch all 3 indices in one call (NSE: NIFTY + BANKNIFTY, BSE: SENSEX)
+            var payload = new
+            {
+                mode = "FULL",
+                exchangeTokens = new Dictionary<string, string[]>
+                {
+                    ["NSE"] = new[] { "99926000", "99926009" },  // NIFTY, BANKNIFTY
+                    ["BSE"] = new[] { "99919000" }               // SENSEX
+                }
+            };
+
+            var json = JsonSerializer.Serialize(payload);
+            var content = new StringContent(json, Encoding.UTF8, "application/json");
+
+            var response = await client.PostAsync("/rest/secure/angelbroking/market/v1/quote/", content);
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogDebug("Market data fetch failed: {Status}", response.StatusCode);
+                return;
+            }
+
+            var body = await response.Content.ReadAsStringAsync();
+            using var doc = JsonDocument.Parse(body);
+            var root = doc.RootElement;
+
+            if (!root.TryGetProperty("data", out var data)) return;
+            if (!data.TryGetProperty("fetched", out var fetched)) return;
+
+            foreach (var item in fetched.EnumerateArray())
+            {
+                var token = item.TryGetProperty("symbolToken", out var tokenProp) ? tokenProp.GetString() : "";
+                if (string.IsNullOrEmpty(token) || !_tokenToSymbol.TryGetValue(token, out var sym)) continue;
+
+                // "close" = previous day close (official from exchange)
+                var close = item.TryGetProperty("close", out var closeProp) ? closeProp.GetDecimal() : 0;
+
+                if (close > 0)
+                {
+                    await _cacheService.SetAsync($"pdc:{sym}", close, TimeSpan.FromHours(12));
+                }
+
+                _logger.LogDebug("Market data: {Symbol} PDC={Close}", sym, close);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Market data fetch failed (non-critical)");
+        }
+    }
+
+    /// <summary>
     /// 
     /// Flow:
     /// 1. Load candles for the active timeframe

@@ -312,12 +312,11 @@ public class AngelOneWebSocketService : BackgroundService
                 if (dailyData != null && dailyData.PDC > 0)
                 {
                     pdc = dailyData.PDC;
-                    await _cacheService.SetAsync(pdcKey, pdc, TimeSpan.FromHours(12));
+                    await _cacheService.SetAsync(pdcKey, pdc, TimeSpan.FromHours(1));
                 }
                 else
                 {
                     // Fallback: get from database directly
-                    // Fallback: get from database directly (always works)
                     try
                     {
                         using var dbScope = _scopeFactory.CreateScope();
@@ -326,7 +325,7 @@ public class AngelOneWebSocketService : BackgroundService
                         if (dbDailyData != null && dbDailyData.PDC > 0)
                         {
                             pdc = dbDailyData.PDC;
-                            await _cacheService.SetAsync(pdcKey, pdc, TimeSpan.FromHours(12));
+                            await _cacheService.SetAsync(pdcKey, pdc, TimeSpan.FromHours(1));
                             await _cacheService.SetDailyDataAsync(symbol, dbDailyData);
                         }
                     }

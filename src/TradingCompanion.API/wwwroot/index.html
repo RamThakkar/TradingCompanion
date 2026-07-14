@@ -73,6 +73,7 @@ body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg)
 .signal-card{border-left:3px solid var(--brd);padding:12px;margin-bottom:8px;border-radius:var(--rs);background:var(--bg);transition:.2s}
 .signal-card.buy{border-left-color:var(--green)}.signal-card.sell{border-left-color:var(--red)}
 .signal-card.new-signal{animation:fadeIn .4s ease}
+.signal-card.signal-closed{opacity:0.5;border-left-color:var(--brd)}
 .sig-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 .sig-dir{font-size:13px;font-weight:600}.sig-dir.buy{color:var(--green)}.sig-dir.sell{color:var(--red)}
 .sig-grade{font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px}
@@ -502,10 +503,16 @@ function renderSignalCard(sig, isNew) {
   if (sig.fibLevel) tags.push('Fib ' + sig.fibLevel);
   if (sig.candleStrength) tags.push(sig.candleStrength);
   if (sig.mtfAligned) tags.push('MTF ✓');
-  return `<div class="signal-card ${dirClass} ${isNew ? 'new-signal fade-in' : ''}" >
+
+  // Show result badge if signal hit T1 or SL
+  const resultBadge = sig.result === 'T1' ? `<span class="badge badge-green">T1 HIT +${sig.pnl?.toFixed(1) || ''}pts</span>`
+    : sig.result === 'SL' ? `<span class="badge badge-red">SL HIT ${sig.pnl?.toFixed(1) || ''}pts</span>` : '';
+  const closedClass = sig.result ? 'signal-closed' : '';
+
+  return `<div class="signal-card ${dirClass} ${closedClass} ${isNew ? 'new-signal fade-in' : ''}" >
     <div class="sig-top">
       <span class="sig-dir ${dirClass}">${isCall ? '▲ BUY CALL' : '▼ BUY PUT'}</span>
-      <span class="sig-grade ${gradeClass}">${sig.grade || 'B'}</span>
+      ${resultBadge || `<span class="sig-grade ${gradeClass}">${sig.grade || 'B'}</span>`}
     </div>
     <div class="sig-meta">${tags.map(t => `<span class="sig-tag">${t}</span>`).join('')}</div>
     <div class="sig-levels">
@@ -676,6 +683,22 @@ connection.on('TickUpdate', (data) => {
   const pct = data.changePercent || data.pctChange || data.ChangePercent || 0;
   state.prices[sym] = { ltp: price, change: change, pct: pct };
   if (sym === state.activeSymbol) renderPrice();
+
+  // Auto-close signals when price hits Target or SL
+  if (price > 0 && state.signals[sym]) {
+    state.signals[sym].forEach(s => {
+      if (s.result) return; // Already closed
+      const isCall = s.direction && s.direction.includes('CALL');
+      if (isCall) {
+        if (price >= s.target) { s.result = 'T1'; s.exit = s.target; s.pnl = s.target - s.entry; }
+        else if (price <= s.sl) { s.result = 'SL'; s.exit = s.sl; s.pnl = s.sl - s.entry; }
+      } else {
+        if (price <= s.target) { s.result = 'T1'; s.exit = s.target; s.pnl = s.entry - s.target; }
+        else if (price >= s.sl) { s.result = 'SL'; s.exit = s.sl; s.pnl = s.entry - s.sl; }
+      }
+    });
+    if (sym === state.activeSymbol) renderSignals();
+  }
 });
 
 // ===== MARKET CONTEXT EVENTS =====

@@ -85,6 +85,23 @@ public class ExpiryService
     }
 
     /// <summary>
+    /// Get futures tokens for all symbols — used for WebSocket subscription to get volume data.
+    /// Returns dictionary: symbolCode → (token, exchange) for NFO/BFO futures contracts.
+    /// </summary>
+    public Dictionary<string, (string token, string exchange)> GetFuturesTokens()
+    {
+        var result = new Dictionary<string, (string, string)>();
+        foreach (var (sym, info) in _expiryCache)
+        {
+            if (!string.IsNullOrEmpty(info.FuturesToken))
+            {
+                result[sym] = (info.FuturesToken, info.FuturesExchange);
+            }
+        }
+        return result;
+    }
+
+    /// <summary>
     /// Fetch and parse the Angel One instrument master file.
     /// Call this daily (before market open) via Hangfire job.
     /// 
@@ -192,12 +209,14 @@ public class ExpiryService
                     NearestMonthlyExpiry = nearestMonthly,
                     AllUpcomingExpiries = expiryDates.Take(10).ToList(),
                     LotSize = lotSize,
+                    FuturesToken = nearestFuture?.Token ?? "",
+                    FuturesExchange = exch,
                     LastUpdated = DateTime.Now
                 };
 
                 _logger.LogInformation(
-                    "Expiry for {Symbol}: Next={Next:dd-MMM}, Monthly={Monthly:dd-MMM}, LotSize={Lot}",
-                    symbolCode, nearestWeekly, nearestMonthly, lotSize);
+                    "Expiry for {Symbol}: Next={Next:dd-MMM}, Monthly={Monthly:dd-MMM}, LotSize={Lot}, FutToken={Token}",
+                    symbolCode, nearestWeekly, nearestMonthly, lotSize, nearestFuture?.Token ?? "N/A");
             }
 
             // Atomic swap
@@ -258,6 +277,12 @@ public class ExpiryInfo
     public List<DateTime> AllUpcomingExpiries { get; set; } = new();
     public int LotSize { get; set; }
     public DateTime LastUpdated { get; set; }
+
+    /// <summary>Angel One token for the nearest-month FUTURES contract (for volume data)</summary>
+    public string FuturesToken { get; set; } = string.Empty;
+
+    /// <summary>Exchange segment for futures (NFO for NIFTY/BANKNIFTY, BFO for SENSEX)</summary>
+    public string FuturesExchange { get; set; } = string.Empty;
 }
 
 /// <summary>

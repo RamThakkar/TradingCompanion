@@ -77,6 +77,14 @@ public class SignalEngine : ISignalEngine
             return result;
         }
 
+        // ===== PRE-CHECK: No signals after 3:15 PM IST (market closing) =====
+        var istNow = DateTime.UtcNow.AddHours(5.5);
+        if (istNow.TimeOfDay >= new TimeSpan(15, 15, 0))
+        {
+            _logger.LogDebug("Signal generation blocked: after 3:15 PM IST");
+            return result;
+        }
+
         // ===== STEP 1: Run Crash Detection =====
         var crashAlert = await _crashDetectionEngine.DetectCrashAsync(symbolCode, candles, dailyData, context);
         if (crashAlert.IsCrashDetected)

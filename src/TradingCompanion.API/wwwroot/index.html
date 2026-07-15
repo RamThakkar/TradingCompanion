@@ -636,14 +636,38 @@ const connection = new signalR.HubConnectionBuilder()
 
 // Helper: parse signal from backend SignalResult model into frontend format
 function parseSignal(signal) {
-  // Backend sends: Symbol, SignalType (enum int: 0=BuyCall, 1=BuyPut), SetupName,
-  // EntryPrice, StopLoss, Target1, Target2, ConfidenceScore, ProbabilityScore, Reason
   const sym = signal.symbol || signal.Symbol || '';
   const sigType = signal.signalType ?? signal.SignalType ?? 0;
   const isBuyCall = (sigType === 0 || sigType === 'BuyCall');
   const direction = isBuyCall ? 'BUY CALL' : 'BUY PUT';
   const confidence = signal.confidenceScore ?? signal.ConfidenceScore ?? 60;
   const grade = confidence >= 80 ? 'A+' : confidence >= 70 ? 'A' : confidence >= 60 ? 'B' : 'C';
+
+  // Time from DB GeneratedAt (UTC → IST), fallback to current time
+  const genAt = signal.generatedAt || signal.GeneratedAt || '';
+  let timeStr;
+  if (genAt) {
+    const utcStr = genAt.endsWith('Z') ? genAt : genAt + 'Z';
+    timeStr = new Date(utcStr).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+  } else {
+    timeStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+  }
+
+  // Exit data (from DB when signal already closed)
+  let exitTimeStr = '';
+  let result = null;
+  let pnl = null;
+  const exitAt = signal.exitTime || signal.ExitTime || '';
+  if (exitAt) {
+    const utcExit = exitAt.endsWith('Z') ? exitAt : exitAt + 'Z';
+    exitTimeStr = new Date(utcExit).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+  }
+  const exitReason = signal.exitReason || signal.ExitReason || '';
+  if (exitReason) {
+    result = exitReason.includes('T1') ? 'T1' : exitReason.includes('SL') ? 'SL' : 'CLOSED';
+    pnl = signal.profitPoints ?? signal.ProfitPoints ?? 0;
+  }
+
   return {
     symbol: sym,
     direction: direction,
@@ -659,7 +683,10 @@ function parseSignal(signal) {
     fibLevel: null,
     candleStrength: null,
     mtfAligned: confidence >= 70,
-    time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }),
+    time: timeStr,
+    exitTime: exitTimeStr,
+    result: result,
+    pnl: pnl,
     marketContext: signal.marketContext || signal.MarketContext || ''
   };
 }

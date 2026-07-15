@@ -107,7 +107,7 @@ public class RedisCacheService : IRedisCacheService
     public async Task SetVIXAsync(decimal vix)
     {
         var key = "trading:vix";
-        await SetAsync(key, vix, TimeSpan.FromMinutes(5));
+        await SetAsync(key, vix, TimeSpan.FromHours(18)); // Lasts from market open to next morning
     }
 
     // ===== ATR / ADX =====

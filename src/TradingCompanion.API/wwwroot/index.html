@@ -508,11 +508,15 @@ function renderSignalCard(sig, isNew) {
   const resultBadge = sig.result === 'T1' ? `<span class="badge badge-green">T1 HIT +${sig.pnl?.toFixed(1) || ''}pts</span>`
     : sig.result === 'SL' ? `<span class="badge badge-red">SL HIT ${sig.pnl?.toFixed(1) || ''}pts</span>` : '';
   const closedClass = sig.result ? 'signal-closed' : '';
+  const timeStr = sig.time || '';
 
   return `<div class="signal-card ${dirClass} ${closedClass} ${isNew ? 'new-signal fade-in' : ''}" >
     <div class="sig-top">
       <span class="sig-dir ${dirClass}">${isCall ? '▲ BUY CALL' : '▼ BUY PUT'}</span>
-      ${resultBadge || `<span class="sig-grade ${gradeClass}">${sig.grade || 'B'}</span>`}
+      <span style="display:flex;gap:6px;align-items:center">
+        ${timeStr ? `<span style="font-size:10px;color:var(--t3)">${timeStr}</span>` : ''}
+        ${resultBadge || `<span class="sig-grade ${gradeClass}">${sig.grade || 'B'}</span>`}
+      </span>
     </div>
     <div class="sig-meta">${tags.map(t => `<span class="sig-tag">${t}</span>`).join('')}</div>
     <div class="sig-levels">

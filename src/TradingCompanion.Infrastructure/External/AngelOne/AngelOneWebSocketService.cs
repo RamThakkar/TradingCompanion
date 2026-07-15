@@ -305,10 +305,37 @@ public class AngelOneWebSocketService : BackgroundService
             }
 
             var now = DateTime.Now; // IST
+            var isMarketHours = now.TimeOfDay >= new TimeSpan(9, 15, 0) && now.TimeOfDay <= new TimeSpan(15, 31, 0)
+                                && now.DayOfWeek != DayOfWeek.Saturday && now.DayOfWeek != DayOfWeek.Sunday;
 
-            // Change values use PDC from Angel One Market Data API (fetched on startup + every 5 min)
-            // No more stale DB fallback — always accurate from exchange
+            // === PDC + CHANGE (simple: cache has PDC, fetched once at market open via FetchMarketDataAsync) ===
             var pdc = await _cacheService.GetAsync<decimal?>($"pdc:{symbol}");
+            if (pdc == null || pdc <= 0)
+            {
+                // PDC not in cache yet — fetch from DB (DailyData has yesterday's close)
+                var dailyData = await _cacheService.GetDailyDataAsync(symbol);
+                if (dailyData != null && dailyData.PDC > 0)
+                {
+                    pdc = dailyData.PDC;
+                    await _cacheService.SetAsync($"pdc:{symbol}", pdc, TimeSpan.FromHours(24));
+                }
+                else
+                {
+                    try
+                    {
+                        using var dbScope = _scopeFactory.CreateScope();
+                        var uow = dbScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+                        var dbDaily = await uow.DailyDataRepository.GetLatestAsync(symbol);
+                        if (dbDaily != null && dbDaily.PDC > 0)
+                        {
+                            pdc = dbDaily.PDC;
+                            await _cacheService.SetAsync($"pdc:{symbol}", pdc, TimeSpan.FromHours(24));
+                        }
+                    }
+                    catch { }
+                }
+            }
+
             decimal change = 0, pctChange = 0;
             if (pdc != null && pdc > 0)
             {

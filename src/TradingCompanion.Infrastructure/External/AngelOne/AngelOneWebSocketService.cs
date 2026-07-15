@@ -699,6 +699,8 @@ public class AngelOneWebSocketService : BackgroundService
                     DirectionHint = alert.DirectionHint ?? "",
                     ExpectedIn = alert.ExpectedIn ?? "",
                     ShouldAlert = alert.ShouldAlert,
+                    alert.RangeHigh,
+                    alert.RangeLow,
                     Timestamp = DateTime.UtcNow
                 });
 

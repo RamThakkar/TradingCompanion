@@ -179,6 +179,11 @@ public class PreMoveAlertEngine
         // Set direction hint (which way the move might go)
         if (alert.Level >= PreMoveLevel.Warm)
         {
+            // Calculate compression range (last 5 candles high/low)
+            var rangeCandles = candles.TakeLast(5);
+            alert.RangeHigh = rangeCandles.Max(c => c.High);
+            alert.RangeLow = rangeCandles.Min(c => c.Low);
+
             var ema = _indicatorService.CalculateEMA(candles, 20);
             if (currentCandle.Close > ema)
                 alert.DirectionHint = "Likely BULLISH (price above EMA)";
@@ -206,6 +211,11 @@ public class PreMoveAlert
     public List<string> Signals { get; set; } = new();
     public string? DirectionHint { get; set; }
     public string? ExpectedIn { get; set; }
+
+    /// <summary>Compression range high — breakout above this = bullish</summary>
+    public decimal RangeHigh { get; set; }
+    /// <summary>Compression range low — break below this = bearish</summary>
+    public decimal RangeLow { get; set; }
 
     /// <summary>Should we show alert on dashboard?</summary>
     public bool ShouldAlert => Level >= PreMoveLevel.Warm;

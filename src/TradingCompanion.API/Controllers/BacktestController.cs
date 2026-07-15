@@ -415,6 +415,101 @@ public class BacktestController : BaseApiController
             Alerts = alerts
         });
     }
+    /// <summary>
+    /// Backtest Day Classification — shows what each day would have been classified as.
+    /// Cross-check against actual market behavior on TradingView.
+    /// 
+    /// POST /api/backtest/day-classification
+    /// Body: { "symbol": "NIFTY", "daysBack": 20 }
+    /// </summary>
+    [HttpPost("day-classification")]
+    public async Task<IActionResult> RunDayClassificationBacktest([FromBody] RunBacktestRequest? request = null)
+    {
+        var symbol = request?.Symbol?.ToUpper() ?? "NIFTY";
+        var daysBack = request?.DaysBack > 0 ? request.DaysBack : 20;
+
+        var endDate = DateTime.Now;
+        var startDate = endDate.AddDays(-daysBack);
+
+        // Get 5-min candles for the period
+        var allCandles = await _unitOfWork.CandleRepository.GetCandlesAsync(
+            symbol, TimeFrame.FiveMinute, startDate, endDate);
+
+        var dailyData = await _unitOfWork.DailyDataRepository.GetLatestAsync(symbol);
+
+        if (allCandles.Count < 50)
+            return Ok(new { Error = $"Not enough candles. Found: {allCandles.Count}" });
+
+        var dayClassEngine = HttpContext.RequestServices.GetRequiredService<DayClassificationEngine>();
+        var expiryService = HttpContext.RequestServices.GetRequiredService<
+            TradingCompanion.Infrastructure.External.AngelOne.ExpiryService>();
+
+        // Get VIX from cache or DB
+        var cacheService = HttpContext.RequestServices.GetRequiredService<IRedisCacheService>();
+        var vix = await cacheService.GetVIXAsync() ?? 14m;
+
+        var results = new List<object>();
+
+        // Group candles by date and classify each day
+        var dayGroups = allCandles
+            .GroupBy(c => c.Timestamp.Date)
+            .Where(g => g.Count() >= 6) // Need at least 30 min of data
+            .OrderBy(g => g.Key);
+
+        // Historical candles for average calculation (all candles before current day)
+        foreach (var dayGroup in dayGroups)
+        {
+            var date = dayGroup.Key;
+            var dayCandles = dayGroup.OrderBy(c => c.Timestamp).ToList();
+
+            // Historical = all candles before this date (for 20-day averages)
+            var historicalCandles = allCandles
+                .Where(c => c.Timestamp.Date < date)
+                .OrderBy(c => c.Timestamp)
+                .ToList();
+
+            if (historicalCandles.Count < 20) continue; // Need history for averages
+
+            var isExpiry = expiryService.IsExpiryDay(symbol);
+
+            var classification = dayClassEngine.Classify(
+                symbol, dayCandles, historicalCandles, dailyData!, vix, vix * 0.97m, isExpiry);
+
+            // Calculate actual day range for comparison
+            var actualRange = dayCandles.Max(c => c.High) - dayCandles.Min(c => c.Low);
+            var actualDirection = dayCandles.Last().Close > dayCandles.First().Open ? "UP" : "DOWN";
+            var actualMove = dayCandles.Last().Close - dayCandles.First().Open;
+
+            results.Add(new
+            {
+                Date = date.ToString("dd-MMM (ddd)"),
+                classification.DayType,
+                classification.Confidence,
+                Conditions = classification.Conditions,
+                ActualRange = Math.Round(actualRange, 0),
+                ActualDirection = actualDirection,
+                ActualMove = Math.Round(actualMove, 0),
+                AllowsBreakout = classification.AllowsBreakoutSetups,
+                AllowsCompression = classification.AllowsCompressionSetups,
+                ReduceSize = classification.ReduceSize
+            });
+        }
+
+        return Ok(new
+        {
+            Symbol = symbol,
+            Period = $"Last {daysBack} days",
+            TotalDays = results.Count,
+            DayTypeSummary = new
+            {
+                TrendDays = results.Count(r => ((dynamic)r).DayType.ToString() == "TrendDay"),
+                RangeDays = results.Count(r => ((dynamic)r).DayType.ToString() == "RangeDay"),
+                VolatileEventDays = results.Count(r => ((dynamic)r).DayType.ToString() == "VolatileEventDay"),
+                LowVolDays = results.Count(r => ((dynamic)r).DayType.ToString() == "LowVolatilityDay")
+            },
+            Days = results
+        });
+    }
 }
 
 /// <summary>

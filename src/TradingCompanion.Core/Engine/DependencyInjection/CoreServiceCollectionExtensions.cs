@@ -95,6 +95,9 @@ public static class CoreServiceCollectionExtensions
         services.AddSingleton<SignalTrackerService>();
         services.AddScoped<SimpleSignalEngine>();
 
+        // Day Classification Engine (Stage 0 — gates all setups)
+        services.AddScoped<DayClassificationEngine>();
+
         // Trailing Stop Manager
         services.AddScoped<Engine.TrailingStopManager>();
 

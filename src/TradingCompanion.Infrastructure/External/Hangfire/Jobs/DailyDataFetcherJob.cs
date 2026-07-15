@@ -84,26 +84,23 @@ public class DailyDataFetcherJob
                 return;
             }
 
-            // Yesterday's candle = most recent COMPLETED daily candle (NOT today's partial)
-            // CandleBackfillJob may have created today's candle already, so filter it out
-            var yesterday = dailyCandles
-                .Where(c => c.Timestamp.Date < today)
-                .OrderByDescending(c => c.Timestamp)
+            // Job runs at 4 PM IST (after market close) — today's daily candle is COMPLETE
+            // Use today's candle for PDH/PDL/PDO/PDC (tomorrow's "previous day" values)
+            // If today's candle not found (holiday), use the most recent one
+            var todaysCandle = dailyCandles
+                .Where(c => c.Timestamp.Date == today)
                 .FirstOrDefault();
 
-            if (yesterday == null)
-            {
-                _logger.LogWarning("No yesterday candle found for {Symbol}. Skipping.", symbol.Code);
-                return;
-            }
+            // Fallback: most recent candle (could be today or last trading day)
+            var latestCandle = todaysCandle ?? dailyCandles
+                .OrderByDescending(c => c.Timestamp)
+                .First();
 
-            var yesterdayCandle = yesterday;
-
-            // Get yesterday's intraday candles for VWAP calculation
-            var yesterdayStart = yesterdayCandle.Timestamp.Date.AddHours(3).AddMinutes(45); // 9:15 IST = 3:45 UTC
-            var yesterdayEnd = yesterdayCandle.Timestamp.Date.AddHours(10); // 15:30 IST = 10:00 UTC
+            // Get today's intraday candles for VWAP calculation
+            var intradayStart = latestCandle.Timestamp.Date.AddHours(3).AddMinutes(45); // 9:15 IST = 3:45 UTC
+            var intradayEnd = latestCandle.Timestamp.Date.AddHours(10); // 15:30 IST = 10:00 UTC
             var intradayCandles = await _unitOfWork.CandleRepository.GetCandlesAsync(
-                symbol.Code, TimeFrame.FifteenMinute, yesterdayStart, yesterdayEnd);
+                symbol.Code, TimeFrame.FifteenMinute, intradayStart, intradayEnd);
 
             // Calculate indicators
             var ema20 = _indicatorService.CalculateEMA(dailyCandles, 20);
@@ -112,7 +109,7 @@ public class DailyDataFetcherJob
             var rsi14 = _indicatorService.CalculateRSI(dailyCandles, 14);
             var vwap = intradayCandles.Any()
                 ? _indicatorService.CalculateVWAP(intradayCandles)
-                : yesterdayCandle.Close;
+                : latestCandle.Close;
 
             // Calculate EMA50 if enough data
             var ema50 = dailyCandles.Count >= 50
@@ -125,30 +122,30 @@ public class DailyDataFetcherJob
             var quarterStart = new DateTime(today.Year, quarterMonth, 1);
 
             var monthlyOpen = dailyCandles
-                .FirstOrDefault(c => c.Timestamp >= monthStart)?.Open ?? yesterdayCandle.Open;
+                .FirstOrDefault(c => c.Timestamp >= monthStart)?.Open ?? latestCandle.Open;
             var quarterlyOpen = dailyCandles
-                .FirstOrDefault(c => c.Timestamp >= quarterStart)?.Open ?? yesterdayCandle.Open;
+                .FirstOrDefault(c => c.Timestamp >= quarterStart)?.Open ?? latestCandle.Open;
 
             // Create DailyData for today
             var dailyData = new DailyData
             {
                 SymbolId = symbol.Id,
                 Date = today,
-                Open = yesterdayCandle.Open,
-                High = yesterdayCandle.High,
-                Low = yesterdayCandle.Low,
-                Close = yesterdayCandle.Close,
-                Volume = yesterdayCandle.Volume,
+                Open = latestCandle.Open,
+                High = latestCandle.High,
+                Low = latestCandle.Low,
+                Close = latestCandle.Close,
+                Volume = latestCandle.Volume,
                 EMA20 = ema20,
                 EMA50 = ema50,
                 ATR14 = atr14,
                 ADX14 = adx14,
                 RSI14 = rsi14,
                 VWAP = vwap,
-                PDH = yesterdayCandle.High,
-                PDL = yesterdayCandle.Low,
-                PDO = yesterdayCandle.Open,
-                PDC = yesterdayCandle.Close,
+                PDH = latestCandle.High,
+                PDL = latestCandle.Low,
+                PDO = latestCandle.Open,
+                PDC = latestCandle.Close,
                 MonthlyOpen = monthlyOpen,
                 QuarterlyOpen = quarterlyOpen,
                 CreatedAt = DateTime.UtcNow

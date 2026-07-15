@@ -192,7 +192,7 @@ try
     RecurringJob.AddOrUpdate<DailyDataFetcherJob>(
         "daily-data-fetcher",
         job => job.ExecuteAsync(),
-        "45 3 * * 1-5"); // 9:15 AM IST (3:45 UTC) on weekdays
+        "30 10 * * 1-5"); // 4:00 PM IST (10:30 UTC) — after market close, daily candle is complete
 
     RecurringJob.AddOrUpdate<TradeMonitorJob>(
         "trade-monitor",

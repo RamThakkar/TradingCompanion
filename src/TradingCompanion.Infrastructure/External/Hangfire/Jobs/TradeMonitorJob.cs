@@ -67,8 +67,11 @@ public class TradeMonitorJob
     {
         try
         {
-            var currentPrice = await GetCurrentPriceAsync(trade.Symbol?.Code ?? string.Empty);
+            var symbolCode = trade.Symbol?.Code ?? string.Empty;
+            var currentPrice = await GetCurrentPriceAsync(symbolCode);
             if (currentPrice == null || currentPrice == 0) return;
+
+            var isLong = trade.Direction == "Long";
 
             // Auto-close at 3:15 PM IST — no overnight positions
             var istNow = DateTime.UtcNow.AddHours(5.5);
@@ -76,30 +79,30 @@ public class TradeMonitorJob
             {
                 await CloseTradeAsync(trade, TradeStatus.ManuallyClosed, currentPrice.Value);
                 _logger.LogInformation("Trade {Id} auto-closed at 3:15 PM: {Symbol} @ {Price}",
-                    trade.Id, trade.Symbol?.Code, currentPrice.Value);
+                    trade.Id, symbolCode, currentPrice.Value);
                 return;
             }
 
             // 45-min timeout: if trade open > 45 min and NOT in profit → close it
+            // (Only applies to non-T1-booked trades — runners can stay longer)
             var tradeAge = (DateTime.UtcNow - trade.EntryTime).TotalMinutes;
-            if (tradeAge >= 45)
+            if (tradeAge >= 45 && !trade.T1Booked)
             {
-                var pnl = trade.Direction == "Long"
+                var pnl = isLong
                     ? currentPrice.Value - trade.EntryPrice
                     : trade.EntryPrice - currentPrice.Value;
 
-                if (pnl <= 0) // Not in profit or breakeven
+                if (pnl <= 0)
                 {
                     await CloseTradeAsync(trade, TradeStatus.ManuallyClosed, currentPrice.Value);
                     _logger.LogInformation(
                         "Trade {Id} timeout-closed (45 min, no profit): {Symbol} P&L={PnL:F1}pts",
-                        trade.Id, trade.Symbol?.Code, pnl);
+                        trade.Id, symbolCode, pnl);
 
-                    // Broadcast message to dashboard
                     await _eventBroadcaster.BroadcastTradeUpdateAsync(new
                     {
                         TradeId = trade.Id,
-                        Symbol = trade.Symbol?.Code,
+                        Symbol = symbolCode,
                         Status = "TimeoutClosed",
                         Message = $"Trade closed — 45 min, no profit. Market in range.",
                         ProfitPoints = pnl
@@ -108,37 +111,172 @@ public class TradeMonitorJob
                 }
             }
 
-        // Check SL hit
-        if (trade.Direction == "Long" && currentPrice <= trade.StopLoss)
-        {
-            await CloseTradeAsync(trade, TradeStatus.SLHit, currentPrice.Value);
-        }
-        else if (trade.Direction == "Short" && currentPrice >= trade.StopLoss)
-        {
-            await CloseTradeAsync(trade, TradeStatus.SLHit, currentPrice.Value);
-        }
-        // Check T1 hit
-        else if (trade.Direction == "Long" && currentPrice >= trade.Target1)
-        {
-            await CloseTradeAsync(trade, TradeStatus.T1Hit, currentPrice.Value);
-        }
-        else if (trade.Direction == "Short" && currentPrice <= trade.Target1)
-        {
-            await CloseTradeAsync(trade, TradeStatus.T1Hit, currentPrice.Value);
-        }
-        // Check T2 hit
-        else if (trade.Direction == "Long" && currentPrice >= trade.Target2)
-        {
-            await CloseTradeAsync(trade, TradeStatus.T2Hit, currentPrice.Value);
-        }
-        else if (trade.Direction == "Short" && currentPrice <= trade.Target2)
-        {
-            await CloseTradeAsync(trade, TradeStatus.T2Hit, currentPrice.Value);
-        }
+            // === Use trailed SL if active (Stage 6), otherwise original SL ===
+            var effectiveSL = trade.TrailedStopLoss ?? trade.StopLoss;
+
+            // Check SL hit (against effective SL — original or trailed)
+            if (isLong && currentPrice <= effectiveSL)
+            {
+                var status = trade.T1Booked ? TradeStatus.T2Hit : TradeStatus.SLHit;
+                await CloseTradeAsync(trade, status, currentPrice.Value);
+            }
+            else if (!isLong && currentPrice >= effectiveSL)
+            {
+                var status = trade.T1Booked ? TradeStatus.T2Hit : TradeStatus.SLHit;
+                await CloseTradeAsync(trade, status, currentPrice.Value);
+            }
+            // === STAGE 6: If T1 already booked, trail via swing points ===
+            else if (trade.T1Booked)
+            {
+                // Check T2 hit (full target — close everything)
+                if (isLong && currentPrice >= trade.Target2)
+                {
+                    await CloseTradeAsync(trade, TradeStatus.T2Hit, currentPrice.Value);
+                }
+                else if (!isLong && currentPrice <= trade.Target2)
+                {
+                    await CloseTradeAsync(trade, TradeStatus.T2Hit, currentPrice.Value);
+                }
+                else
+                {
+                    // Trail SL using 5-min swing points
+                    await TrailStopLossViaSwingPointsAsync(trade, currentPrice.Value, symbolCode);
+                }
+            }
+            // Check T1 hit — book 50% and start trailing the runner
+            else if (isLong && currentPrice >= trade.Target1)
+            {
+                await BookT1AndStartTrailingAsync(trade, currentPrice.Value, symbolCode);
+            }
+            else if (!isLong && currentPrice <= trade.Target1)
+            {
+                await BookT1AndStartTrailingAsync(trade, currentPrice.Value, symbolCode);
+            }
+            // Check T2 hit (rare: price jumps past T1 directly to T2)
+            else if (isLong && currentPrice >= trade.Target2)
+            {
+                await CloseTradeAsync(trade, TradeStatus.T2Hit, currentPrice.Value);
+            }
+            else if (!isLong && currentPrice <= trade.Target2)
+            {
+                await CloseTradeAsync(trade, TradeStatus.T2Hit, currentPrice.Value);
+            }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error monitoring trade {TradeId} for {Symbol}", trade.Id, trade.Symbol?.Code);
+        }
+    }
+
+    /// <summary>
+    /// Stage 6: Book T1 (50% exit) and start trailing the runner.
+    /// Move SL to entry (breakeven) immediately on T1 hit.
+    /// </summary>
+    private async Task BookT1AndStartTrailingAsync(TradeJournal trade, decimal currentPrice, string symbolCode)
+    {
+        trade.T1Booked = true;
+        trade.TrailedStopLoss = trade.EntryPrice; // Move to breakeven immediately
+        trade.LastSwingPoint = trade.EntryPrice;
+
+        _unitOfWork.TradeJournalRepository.Update(trade);
+        await _unitOfWork.SaveChangesAsync();
+
+        _logger.LogInformation(
+            "Stage 6: T1 booked for trade {Id} ({Symbol}). Runner trailing from breakeven {Entry:F1}",
+            trade.Id, symbolCode, trade.EntryPrice);
+
+        // Broadcast T1 partial close
+        await _eventBroadcaster.BroadcastTradeUpdateAsync(new
+        {
+            TradeId = trade.Id,
+            Symbol = symbolCode,
+            Status = "T1Booked",
+            Message = $"T1 hit — 50% booked. Runner trailing via swing points.",
+            ExitPrice = currentPrice,
+            ProfitPoints = trade.Direction == "Long"
+                ? currentPrice - trade.EntryPrice
+                : trade.EntryPrice - currentPrice
+        });
+    }
+
+    /// <summary>
+    /// Stage 6: Trail runner's SL to each new confirmed swing point on 5-min chart.
+    /// For LONG: trail SL up to latest confirmed swing LOW (above current SL).
+    /// For SHORT: trail SL down to latest confirmed swing HIGH (below current SL).
+    /// SL only ratchets in the favorable direction — never moves against the trade.
+    /// </summary>
+    private async Task TrailStopLossViaSwingPointsAsync(TradeJournal trade, decimal currentPrice, string symbolCode)
+    {
+        try
+        {
+            // Fetch recent 5-min candles from Redis cache
+            var candles = await _cacheService.GetCandlesAsync(symbolCode, Domain.Enums.TimeFrame.FiveMinute);
+            if (candles == null || candles.Count < 5) return;
+
+            var isLong = trade.Direction == "Long";
+            var currentSL = trade.TrailedStopLoss ?? trade.EntryPrice;
+            decimal? newSwingPoint;
+
+            if (isLong)
+            {
+                // For LONG trades: trail SL to latest confirmed swing LOW
+                newSwingPoint = SwingPointDetector.GetLatestSwingLow(candles, 12);
+
+                // Only move SL UP (ratchet) — never down
+                if (newSwingPoint.HasValue && newSwingPoint.Value > currentSL && newSwingPoint.Value < currentPrice)
+                {
+                    trade.TrailedStopLoss = newSwingPoint.Value;
+                    trade.LastSwingPoint = newSwingPoint.Value;
+
+                    _unitOfWork.TradeJournalRepository.Update(trade);
+                    await _unitOfWork.SaveChangesAsync();
+
+                    _logger.LogInformation(
+                        "Stage 6: Trailing SL raised for trade {Id} ({Symbol}): {OldSL:F1} → {NewSL:F1} (swing low)",
+                        trade.Id, symbolCode, currentSL, newSwingPoint.Value);
+
+                    await _eventBroadcaster.BroadcastTradeUpdateAsync(new
+                    {
+                        TradeId = trade.Id,
+                        Symbol = symbolCode,
+                        Status = "TrailUpdate",
+                        Message = $"SL trailed → {newSwingPoint.Value:F0} (swing low)",
+                        TrailedSL = newSwingPoint.Value
+                    });
+                }
+            }
+            else
+            {
+                // For SHORT trades: trail SL to latest confirmed swing HIGH
+                newSwingPoint = SwingPointDetector.GetLatestSwingHigh(candles, 12);
+
+                // Only move SL DOWN (ratchet) — never up
+                if (newSwingPoint.HasValue && newSwingPoint.Value < currentSL && newSwingPoint.Value > currentPrice)
+                {
+                    trade.TrailedStopLoss = newSwingPoint.Value;
+                    trade.LastSwingPoint = newSwingPoint.Value;
+
+                    _unitOfWork.TradeJournalRepository.Update(trade);
+                    await _unitOfWork.SaveChangesAsync();
+
+                    _logger.LogInformation(
+                        "Stage 6: Trailing SL lowered for trade {Id} ({Symbol}): {OldSL:F1} → {NewSL:F1} (swing high)",
+                        trade.Id, symbolCode, currentSL, newSwingPoint.Value);
+
+                    await _eventBroadcaster.BroadcastTradeUpdateAsync(new
+                    {
+                        TradeId = trade.Id,
+                        Symbol = symbolCode,
+                        Status = "TrailUpdate",
+                        Message = $"SL trailed → {newSwingPoint.Value:F0} (swing high)",
+                        TrailedSL = newSwingPoint.Value
+                    });
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Stage 6: Failed to trail SL for trade {TradeId}", trade.Id);
         }
     }
 

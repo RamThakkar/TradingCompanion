@@ -134,8 +134,8 @@ public class BacktestController : BaseApiController
     }
 
     /// <summary>
-    /// Backtest the SIMPLE Signal Engine v2 (3 setups, refined for win rate).
-    /// Engine handles dedup + EMA cap internally.
+    /// Backtest the SIMPLE Signal Engine (legacy — ORB + Range Breakout).
+    /// Kept for comparison against SpecSignalEngine results.
     /// 
     /// POST /api/backtest/simple
     /// Body: { "symbol": "NIFTY", "daysBack": 30 }
@@ -234,7 +234,7 @@ public class BacktestController : BaseApiController
             else { losses++; totalLoss += Math.Abs(profitPts); }
 
             // Per-setup breakdown
-            var setupCat = signal.Setup.Contains("ORB") ? "ORB" : signal.Setup.Contains("EMA") ? "EMA Bounce" : "Range Breakout";
+            var setupCat = signal.Setup.Contains("ORB") ? "ORB" : "Range Breakout";
             if (!setupBreakdown.ContainsKey(setupCat)) setupBreakdown[setupCat] = (0, 0, 0m);
             var (sw, sl2, sp) = setupBreakdown[setupCat];
             setupBreakdown[setupCat] = profitPts > 0 ? (sw + 1, sl2, sp + profitPts) : (sw, sl2 + 1, sp - Math.Abs(profitPts));
@@ -591,6 +591,94 @@ public class BacktestController : BaseApiController
                 LowVolDays = results.Count(r => ((dynamic)r).DayType.ToString() == "LowVolatilityDay")
             },
             Days = results
+        });
+    }
+
+    /// <summary>
+    /// Stage 16: Run held-out period validation.
+    /// Splits data into train (first 60 days) and test (last 30 days).
+    /// Reports per-setup metrics, transaction costs, and overfitting detection.
+    /// 
+    /// POST /api/backtest/validate
+    /// Body: { "symbol": "NIFTY", "daysBack": 90 }
+    /// </summary>
+    [HttpPost("validate")]
+    public async Task<IActionResult> RunValidation([FromBody] RunBacktestRequest? request = null)
+    {
+        var symbol = request?.Symbol?.ToUpper() ?? "NIFTY";
+        var daysBack = request?.DaysBack > 0 ? request.DaysBack : 90;
+
+        var endDate = DateTime.Now;
+        var startDate = endDate.AddDays(-daysBack);
+
+        _logger.LogInformation("Stage 16 Validation: {Symbol} for last {Days} days", symbol, daysBack);
+
+        // Load candles
+        var candles15Min = await _unitOfWork.CandleRepository.GetCandlesAsync(
+            symbol, TimeFrame.FifteenMinute, startDate, endDate);
+
+        if (candles15Min.Count < 200)
+        {
+            return Ok(new { Error = $"Not enough candles for validation. Found: {candles15Min.Count}. Need 200+." });
+        }
+
+        var dailyCandles = await _unitOfWork.CandleRepository.GetCandlesAsync(
+            symbol, TimeFrame.Daily, startDate.AddDays(-60), endDate);
+
+        // Create validation engine
+        var validationEngine = new BacktestValidationEngine(
+            _backtestEngine,
+            HttpContext.RequestServices.GetRequiredService<ILogger<BacktestValidationEngine>>());
+
+        var result = await validationEngine.ValidateAsync(
+            symbol, candles15Min, dailyCandles, startDate, endDate);
+
+        return Ok(new
+        {
+            Symbol = symbol,
+            Period = $"Last {daysBack} days",
+            result.TrainDays,
+            result.TestDays,
+            result.IsOverfit,
+            result.OverfitReason,
+            TrainPeriod = new
+            {
+                Start = result.TrainPeriodStart.ToString("yyyy-MM-dd"),
+                End = result.TrainPeriodEnd.ToString("yyyy-MM-dd"),
+                TotalTrades = result.TrainResult.TotalTrades,
+                WinRate = Math.Round(result.TrainResult.WinRate, 1),
+                NetProfit = Math.Round(result.TrainResult.NetProfitAfterCosts, 1),
+                ProfitFactor = Math.Round(result.TrainResult.ProfitFactor, 2),
+                MaxDrawdown = Math.Round(result.TrainResult.MaxDrawdown, 1),
+                TransactionCosts = Math.Round(result.TrainResult.TotalTransactionCosts, 1),
+                Expectancy = Math.Round(result.ExpectancyTrain, 1)
+            },
+            TestPeriod = new
+            {
+                Start = result.TestPeriodStart.ToString("yyyy-MM-dd"),
+                End = result.TestPeriodEnd.ToString("yyyy-MM-dd"),
+                TotalTrades = result.TestResult.TotalTrades,
+                WinRate = Math.Round(result.TestResult.WinRate, 1),
+                NetProfit = Math.Round(result.TestResult.NetProfitAfterCosts, 1),
+                ProfitFactor = Math.Round(result.TestResult.ProfitFactor, 2),
+                MaxDrawdown = Math.Round(result.TestResult.MaxDrawdown, 1),
+                TransactionCosts = Math.Round(result.TestResult.TotalTransactionCosts, 1),
+                Expectancy = Math.Round(result.ExpectancyTest, 1)
+            },
+            Comparison = new
+            {
+                WinRateDelta = Math.Round(result.WinRateDelta, 1),
+                ProfitFactorDelta = Math.Round(result.ProfitFactorDelta, 2),
+                ExpectancyDelta = Math.Round(result.ExpectancyTest - result.ExpectancyTrain, 1)
+            },
+            SetupComparisons = result.SetupComparisons.Select(c => new
+            {
+                c.SetupName,
+                Train = new { Trades = c.TrainTrades, WinRate = Math.Round(c.TrainWinRate, 1), AvgProfit = Math.Round(c.TrainAvgProfit, 1) },
+                Test = new { Trades = c.TestTrades, WinRate = Math.Round(c.TestWinRate, 1), AvgProfit = Math.Round(c.TestAvgProfit, 1) },
+                WinRateDelta = Math.Round(c.WinRateDelta, 1),
+                c.IsOverfit
+            })
         });
     }
 }

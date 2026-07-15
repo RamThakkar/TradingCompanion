@@ -648,7 +648,6 @@ public class AngelOneWebSocketService : BackgroundService
             var signalEngine = sp.GetRequiredService<ISignalEngine>();
             var unitOfWork = sp.GetRequiredService<IUnitOfWork>();
             var indicatorService = sp.GetRequiredService<ITechnicalIndicatorService>();
-            var simpleEngine = sp.GetRequiredService<SimpleSignalEngine>();
 
             // Get candles for the active timeframe
             var candles = await unitOfWork.CandleRepository.GetLatestCandlesAsync(
@@ -692,6 +691,13 @@ public class AngelOneWebSocketService : BackgroundService
                 var ema5m = candles.Count >= 10 ? indicatorService.CalculateEMA(candles, 10) : 0;
                 var bias5m = ema5m > 0 ? (currentPrice > ema5m ? "bullish" : "bearish") : "neutral";
 
+                // Stage 6: Include engine state (day classification + compression) for dashboard
+                var trackerService = sp.GetRequiredService<SignalTrackerService>();
+                var dayKey = $"{symbolCode}_{DateTime.UtcNow.AddHours(5.5):yyyy-MM-dd}";
+                var dayClass = trackerService.DayClassifications.GetValueOrDefault(dayKey);
+                var compressionState = trackerService.CompressionStates.GetValueOrDefault(symbolCode);
+                var tracker = trackerService.GetOrCreateTracker(dayKey);
+
                 await _eventBroadcaster.BroadcastMarketContextAsync(new
                 {
                     Symbol = symbolCode,
@@ -704,7 +710,22 @@ public class AngelOneWebSocketService : BackgroundService
                     RSI = dailyData.RSI14,
                     EMA20 = dailyData.EMA20,
                     VWAP = dailyData.VWAP,
-                    VIX = await _cacheService.GetVIXAsync() ?? 0m
+                    VIX = await _cacheService.GetVIXAsync() ?? 0m,
+                    // Engine state for dashboard (Stage 6 frontend rebuild)
+                    DayType = dayClass?.DayType.ToString() ?? "Pending",
+                    DayConfidence = dayClass?.Confidence ?? 0,
+                    IsCompressed = compressionState?.IsCompressed ?? false,
+                    IsArmed = compressionState?.IsArmed ?? false,
+                    CompressionRangeHigh = compressionState?.RangeHigh ?? 0,
+                    CompressionRangeLow = compressionState?.RangeLow ?? 0,
+                    CompressionScore = compressionState != null
+                        ? (compressionState.IsArmed ? 100 : compressionState.IsCompressed ? 70 : 0) : 0,
+                    SignalsToday = tracker.TotalSignals,
+                    SetupORBActive = dayClass?.AllowsBreakoutSetups ?? false,
+                    SetupCompressionActive = dayClass?.AllowsCompressionSetups ?? true,
+                    IsORBDisabled = tracker.IsSetupDisabled("ORB"),
+                    IsCompressionDisabled = tracker.IsSetupDisabled("COMPRESSION"),
+                    IsCooldown = tracker.IsInCooldown(DateTime.UtcNow.AddHours(5.5))
                 });
             }
             catch { /* MTF broadcast failure is non-critical */ }

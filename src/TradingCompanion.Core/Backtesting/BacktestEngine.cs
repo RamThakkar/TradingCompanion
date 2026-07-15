@@ -183,6 +183,9 @@ public class BacktestEngine
                 Reason = $"[{gradeResult.Grade}] {bestSignal.Reason}"
             };
 
+            // Stage 16: Apply transaction costs
+            TransactionCostCalculator.ApplyCosts(backtestTrade);
+
             result.Trades.Add(backtestTrade);
 
             // Update daily state

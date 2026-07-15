@@ -84,8 +84,20 @@ public class DailyDataFetcherJob
                 return;
             }
 
-            // Yesterday's candle = the most recent daily candle
-            var yesterdayCandle = dailyCandles.Last();
+            // Yesterday's candle = most recent COMPLETED daily candle (NOT today's partial)
+            // CandleBackfillJob may have created today's candle already, so filter it out
+            var yesterday = dailyCandles
+                .Where(c => c.Timestamp.Date < today)
+                .OrderByDescending(c => c.Timestamp)
+                .FirstOrDefault();
+
+            if (yesterday == null)
+            {
+                _logger.LogWarning("No yesterday candle found for {Symbol}. Skipping.", symbol.Code);
+                return;
+            }
+
+            var yesterdayCandle = yesterday;
 
             // Get yesterday's intraday candles for VWAP calculation
             var yesterdayStart = yesterdayCandle.Timestamp.Date.AddHours(3).AddMinutes(45); // 9:15 IST = 3:45 UTC

@@ -504,9 +504,12 @@ function renderSignalCard(sig, isNew) {
   if (sig.candleStrength) tags.push(sig.candleStrength);
   if (sig.mtfAligned) tags.push('MTF ✓');
 
-  // Show result badge if signal hit T1 or SL
+  // Show result badge if signal hit T1 or SL or timeout
   const resultBadge = sig.result === 'T1' ? `<span class="badge badge-green">T1 HIT +${sig.pnl?.toFixed(1) || ''}pts</span>`
-    : sig.result === 'SL' ? `<span class="badge badge-red">SL HIT ${sig.pnl?.toFixed(1) || ''}pts</span>` : '';
+    : sig.result === 'SL' ? `<span class="badge badge-red">SL HIT ${sig.pnl?.toFixed(1) || ''}pts</span>`
+    : sig.result === 'TIMEOUT' ? `<span class="badge badge-gold">CLOSED ${sig.pnl?.toFixed(1) || '0'}pts</span>`
+    : sig.result === 'CLOSED' ? `<span class="badge badge-gold">CLOSED ${sig.pnl?.toFixed(1) || '0'}pts</span>`
+    : '';
   const closedClass = sig.result ? 'signal-closed' : '';
   const timeStr = sig.time || '';
   const exitTimeStr = sig.exitTime || '';
@@ -636,14 +639,38 @@ const connection = new signalR.HubConnectionBuilder()
 
 // Helper: parse signal from backend SignalResult model into frontend format
 function parseSignal(signal) {
-  // Backend sends: Symbol, SignalType (enum int: 0=BuyCall, 1=BuyPut), SetupName,
-  // EntryPrice, StopLoss, Target1, Target2, ConfidenceScore, ProbabilityScore, Reason
   const sym = signal.symbol || signal.Symbol || '';
   const sigType = signal.signalType ?? signal.SignalType ?? 0;
   const isBuyCall = (sigType === 0 || sigType === 'BuyCall');
   const direction = isBuyCall ? 'BUY CALL' : 'BUY PUT';
   const confidence = signal.confidenceScore ?? signal.ConfidenceScore ?? 60;
   const grade = confidence >= 80 ? 'A+' : confidence >= 70 ? 'A' : confidence >= 60 ? 'B' : 'C';
+
+  // Time from DB GeneratedAt (UTC→IST), fallback to current time for live signals
+  const genAt = signal.generatedAt || signal.GeneratedAt || '';
+  let timeStr;
+  if (genAt) {
+    const utcStr = genAt.endsWith('Z') ? genAt : genAt + 'Z';
+    timeStr = new Date(utcStr).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+  } else {
+    timeStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+  }
+
+  // Exit data from DB (for already-closed signals loaded on page refresh)
+  let exitTimeStr = '';
+  let result = null;
+  let pnl = null;
+  const exitAt = signal.exitTime || signal.ExitTime || '';
+  if (exitAt) {
+    const utcExit = exitAt.endsWith('Z') ? exitAt : exitAt + 'Z';
+    exitTimeStr = new Date(utcExit).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+  }
+  const exitReason = signal.exitReason || signal.ExitReason || '';
+  if (exitReason) {
+    result = exitReason.includes('T1') ? 'T1' : exitReason.includes('SL') ? 'SL' : 'CLOSED';
+    pnl = signal.profitPoints ?? signal.ProfitPoints ?? 0;
+  }
+
   return {
     symbol: sym,
     direction: direction,
@@ -659,7 +686,10 @@ function parseSignal(signal) {
     fibLevel: null,
     candleStrength: null,
     mtfAligned: confidence >= 70,
-    time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }),
+    time: timeStr,
+    exitTime: exitTimeStr,
+    result: result,
+    pnl: pnl,
     marketContext: signal.marketContext || signal.MarketContext || ''
   };
 }
@@ -680,6 +710,26 @@ connection.on('NewSignal', (signal) => {
   document.getElementById('tradeCount').textContent = state.tradeCount;
   if (sym === state.activeSymbol) renderSignals();
   console.log('[TC] Signal received:', parsed.direction, sym, parsed.entry);
+});
+
+// Handle trade timeout/close updates from TradeMonitorJob
+connection.on('TradeUpdate', (data) => {
+  if (!data || !data.symbol) return;
+  const sym = data.symbol || data.Symbol;
+  if (data.status === 'TimeoutClosed' || data.Status === 'TimeoutClosed') {
+    // Mark the signal as closed with timeout message
+    if (state.signals[sym]) {
+      state.signals[sym].forEach(s => {
+        if (!s.result) {
+          s.result = 'TIMEOUT';
+          s.pnl = data.profitPoints || data.ProfitPoints || 0;
+          s.exitTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+          s.marketContext = data.message || data.Message || 'Trade closed — 45 min, no profit.';
+        }
+      });
+      if (sym === state.activeSymbol) renderSignals();
+    }
+  }
 });
 
 // ===== TICK / PRICE EVENTS =====

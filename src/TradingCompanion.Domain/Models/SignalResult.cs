@@ -24,4 +24,5 @@ public class SignalResult
     public DateTime? ExpiresAt { get; set; }
     public bool IsRecommended { get; set; }
     public int Rank { get; set; }
+    public string? MarketContext { get; set; }
 }

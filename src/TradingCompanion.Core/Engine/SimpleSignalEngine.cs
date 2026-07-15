@@ -55,6 +55,16 @@ public class SimpleSignalEngine
     }
 
     /// <summary>
+    /// Record that a trade was closed for a symbol. Starts 15-min cooldown.
+    /// </summary>
+    public void RecordTradeClose(string symbol, DateTime closeTime)
+    {
+        var dayKey = $"{symbol}_{closeTime:yyyy-MM-dd}";
+        var tracker = _trackerService.GetOrCreateTracker(dayKey);
+        tracker.RecordTradeClose(closeTime);
+    }
+
+    /// <summary>
     /// Get the correct tracker for the given day.
     /// In backtest mode: uses local dictionary (isolated).
     /// In live mode: uses singleton SignalTrackerService (persists across scopes).
@@ -105,8 +115,11 @@ public class SimpleSignalEngine
         // Get tracker for this day + symbol (handles both live + backtest mode)
         var tracker = GetTracker(dayKey);
 
-        // Max 4 total trades per day
-        if (tracker.TotalSignals >= 4) return null;
+        // Max 3 signals per day per symbol (only if quality setup — not forced)
+        if (tracker.TotalSignals >= 3) return null;
+
+        // 15-minute cooldown after last trade closes
+        if (tracker.IsInCooldown(now)) return null;
 
         var atr = _indicatorService.CalculateATR(candles, 14);
         if (atr < 5) atr = 30; // Fallback for low-ATR days
@@ -178,9 +191,36 @@ public class SimpleSignalEngine
             if (signal.Setup.Contains("EMA"))
                 tracker.EmaBounceCount++;
             tracker.TotalSignals++;
+
+            // Generate market context message for the trader
+            signal.MarketContext = GenerateMarketContext(currentPrice, ema20, atr, isBullishBias, timeOfDay);
         }
 
         return signal;
+    }
+
+    /// <summary>
+    /// Short market context message to help trader decide.
+    /// </summary>
+    private string GenerateMarketContext(decimal price, decimal ema20, decimal atr, bool bullish, TimeSpan time)
+    {
+        var distFromEma = price - ema20;
+        var distPct = ema20 > 0 ? Math.Abs(distFromEma) / ema20 * 100 : 0;
+
+        if (distPct > 0.5m)
+        {
+            var dir = distFromEma > 0 ? "above" : "below";
+            return $"{Math.Abs(distFromEma):F0}pts {dir} EMA. Stretched — tight SL, quick exit.";
+        }
+        if (distPct < 0.1m)
+            return "Price hugging EMA. Range-bound — wait for clear breakout.";
+        if (time >= new TimeSpan(14, 0, 0))
+            return "Late session. Momentum fading — book partial early.";
+        if (time <= new TimeSpan(10, 0, 0))
+            return "Morning momentum. Trail SL to entry after +20pts.";
+
+        return bullish ? "Trend up. Trade with trend, exit fast on reversal candle."
+                       : "Trend down. Trade with trend, exit fast on reversal candle.";
     }
 
     /// <summary>
@@ -481,7 +521,7 @@ public class SimpleSignalEngine
 }
 
 /// <summary>
-/// Tracks signals fired per day for duplicate detection and caps.
+/// Tracks signals fired per day for duplicate detection, caps, and cooldown.
 /// </summary>
 public class DailySignalTracker
 {
@@ -489,9 +529,16 @@ public class DailySignalTracker
 
     public int TotalSignals { get; set; }
     public int EmaBounceCount { get; set; }
+    public DateTime LastTradeCloseTime { get; set; } = DateTime.MinValue;
 
     public bool HasFired(string setupKey) => _firedSetups.Contains(setupKey);
     public void RecordSignal(string setupKey) => _firedSetups.Add(setupKey);
+
+    /// <summary>15-min cooldown after last trade closes.</summary>
+    public bool IsInCooldown(DateTime now) =>
+        LastTradeCloseTime != DateTime.MinValue && (now - LastTradeCloseTime).TotalMinutes < 15;
+
+    public void RecordTradeClose(DateTime closeTime) => LastTradeCloseTime = closeTime;
 }
 
 /// <summary>
@@ -545,4 +592,5 @@ public class SimpleSignal
     public decimal RiskPoints => Math.Abs(Entry - StopLoss);
     public decimal RewardPoints => Math.Abs(Target1 - Entry);
     public decimal RiskReward => RiskPoints > 0 ? Math.Round(RewardPoints / RiskPoints, 1) : 0;
+    public string? MarketContext { get; set; }
 }

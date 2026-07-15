@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using TradingCompanion.Core.Engine.MarketStructure;
 using TradingCompanion.Domain.Entities;
 using TradingCompanion.Domain.Enums;
 using TradingCompanion.Domain.Interfaces.Services;
@@ -28,6 +29,7 @@ public class SpecSignalEngine
     private readonly DayClassificationEngine _dayClassEngine;
     private readonly ITechnicalIndicatorService _indicatorService;
     private readonly SignalTrackerService _trackerService;
+    private readonly SupportResistanceEngine _srEngine;
     private readonly ILogger<SpecSignalEngine> _logger;
 
     // Per-symbol compression state (persists across candle closes via singleton)
@@ -36,17 +38,25 @@ public class SpecSignalEngine
     // Per-symbol day classification (set once per day via singleton)
     private Dictionary<string, DayClassification> _dayClassifications => _trackerService.DayClassifications;
 
+    // === SETUP ENABLE FLAGS (flip to true when ready to go live) ===
+    // Keep disabled until Setup 1+5 have 100+ live trades proving edge
+    public static bool Setup2Enabled { get; set; } = false;  // VWAP Rejection
+    public static bool Setup3Enabled { get; set; } = false;  // Trend Day Pullback
+    public static bool Setup4Enabled { get; set; } = false;  // Gap and Go
+
     public SpecSignalEngine(
         CompressionDetectionEngine compressionEngine,
         DayClassificationEngine dayClassEngine,
         ITechnicalIndicatorService indicatorService,
         SignalTrackerService trackerService,
+        SupportResistanceEngine srEngine,
         ILogger<SpecSignalEngine> logger)
     {
         _compressionEngine = compressionEngine;
         _dayClassEngine = dayClassEngine;
         _indicatorService = indicatorService;
         _trackerService = trackerService;
+        _srEngine = srEngine;
         _logger = logger;
     }
 
@@ -123,10 +133,13 @@ public class SpecSignalEngine
             }
         }
 
-        // === SETUP 1: ORB (secondary — only Trend/Volatile-Event days) ===
-        if (dayClass != null && dayClass.AllowsBreakoutSetups && !tracker.IsSetupDisabled("ORB"))
+        // === SETUP 1: ORB (Trend/Volatile-Event days, or before classification) ===
+        if ((dayClass == null || dayClass.AllowsBreakoutSetups) && !tracker.IsSetupDisabled("ORB"))
         {
-            if (timeOfDay >= new TimeSpan(9, 20, 0) && timeOfDay <= new TimeSpan(10, 30, 0))
+            // Condition 10: Time filter 9:20–10:30 AM or after 12:45 PM
+            var isOrbWindow = (timeOfDay >= new TimeSpan(9, 20, 0) && timeOfDay <= new TimeSpan(10, 30, 0))
+                           || (timeOfDay >= new TimeSpan(12, 45, 0) && timeOfDay <= new TimeSpan(14, 30, 0));
+            if (isOrbWindow)
             {
                 var orbSignal = EvaluateSetup1ORB(symbol, candles5Min, dailyData, dayClass, timeOfDay);
                 if (orbSignal != null)
@@ -134,6 +147,51 @@ public class SpecSignalEngine
                     tracker.TotalSignals++;
                     tracker.RecordSignal("ORB_" + orbSignal.Direction);
                     return orbSignal;
+                }
+            }
+        }
+
+        // === SETUP 2: VWAP Rejection (DISABLED — enable after 100+ trades on Setup 1+5) ===
+        if (Setup2Enabled && dayClass != null && !tracker.IsSetupDisabled("VWAP"))
+        {
+            if (timeOfDay >= new TimeSpan(10, 0, 0) && timeOfDay <= new TimeSpan(14, 30, 0))
+            {
+                var vwapSignal = EvaluateSetup2VWAPRejection(symbol, candles5Min, dailyData, dayClass, timeOfDay);
+                if (vwapSignal != null)
+                {
+                    tracker.TotalSignals++;
+                    tracker.RecordSignal("VWAP_" + vwapSignal.Direction);
+                    return vwapSignal;
+                }
+            }
+        }
+
+        // === SETUP 3: Trend Day Pullback (DISABLED — enable after Setup 1+5 prove edge) ===
+        if (Setup3Enabled && dayClass != null && dayClass.AllowsBreakoutSetups && !tracker.IsSetupDisabled("PULLBACK"))
+        {
+            if (timeOfDay >= new TimeSpan(10, 30, 0) && timeOfDay <= new TimeSpan(14, 30, 0))
+            {
+                var pullbackSignal = EvaluateSetup3TrendPullback(symbol, candles5Min, dailyData, dayClass, timeOfDay);
+                if (pullbackSignal != null)
+                {
+                    tracker.TotalSignals++;
+                    tracker.RecordSignal("PULLBACK_" + pullbackSignal.Direction);
+                    return pullbackSignal;
+                }
+            }
+        }
+
+        // === SETUP 4: Gap and Go (DISABLED — enable after 100+ trades on Setup 1+5) ===
+        if (Setup4Enabled && dayClass != null && !tracker.IsSetupDisabled("GAPGO"))
+        {
+            if (timeOfDay >= new TimeSpan(9, 20, 0) && timeOfDay <= new TimeSpan(9, 50, 0))
+            {
+                var gapSignal = EvaluateSetup4GapAndGo(symbol, candles5Min, dailyData, dayClass, timeOfDay);
+                if (gapSignal != null)
+                {
+                    tracker.TotalSignals++;
+                    tracker.RecordSignal("GAPGO_" + gapSignal.Direction);
+                    return gapSignal;
                 }
             }
         }
@@ -269,9 +327,26 @@ public class SpecSignalEngine
         bool withTrend = (breakAbove && confirmCandle.Close > ema20)
                       || (breakBelow && confirmCandle.Close < ema20);
 
+        // Condition 9: No conflicting S/R within 0.5×ATR of entry
+        var entry = confirmCandle.Close;
+        var srLevels = _srEngine.CalculateLevels(candles);
+        if (srLevels.Count > 0)
+        {
+            var srConflictZone = atr * 0.5m;
+            var conflictingSR = srLevels.FirstOrDefault(sr =>
+                Math.Abs(sr.Price - entry) <= srConflictZone
+                && ((breakAbove && sr.Type == SRType.Resistance) || (breakBelow && sr.Type == SRType.Support)));
+
+            if (conflictingSR != null && conflictingSR.TouchCount >= 3)
+            {
+                _logger.LogDebug("ORB rejected: conflicting S/R at {Level:F0} ({Touches} touches) within 0.5×ATR",
+                    conflictingSR.Price, conflictingSR.TouchCount);
+                return null;
+            }
+        }
+
         // Build signal
         var direction = breakAbove ? SignalType.BuyCall : SignalType.BuyPut;
-        var entry = confirmCandle.Close;
         var sl = breakAbove ? (orbHigh + orbLow) / 2 : (orbHigh + orbLow) / 2; // Midpoint of OR
         var target1 = breakAbove ? entry + orbRange : entry - orbRange; // 1× range
 
@@ -308,6 +383,199 @@ public class SpecSignalEngine
     {
         var key = $"{symbol}_{date:yyyy-MM-dd}";
         return _dayClassifications.GetValueOrDefault(key);
+    }
+
+    // =====================================================================
+    // SETUP 2 — VWAP Rejection
+    // =====================================================================
+    private SpecSignalResult? EvaluateSetup2VWAPRejection(
+        string symbol, IReadOnlyList<Candle> candles, DailyData dailyData,
+        DayClassification dayClass, TimeSpan timeOfDay)
+    {
+        if (candles.Count < 15) return null;
+        var today = candles.Last().Timestamp.Date;
+        var todayCandles = candles.Where(c => c.Timestamp.Date == today).ToList();
+        if (todayCandles.Count < 5) return null;
+
+        var vwap = _indicatorService.CalculateVWAP(todayCandles);
+        if (vwap <= 0) return null;
+
+        var triggerCandle = candles[candles.Count - 2];
+        var confirmCandle = candles.Last();
+        var atr = _indicatorService.CalculateATR(candles, 14);
+        if (atr <= 0) return null;
+
+        var vwapZone = vwap * 0.0015m;
+
+        bool bullishRejection = triggerCandle.Low <= vwap + vwapZone
+            && triggerCandle.Low >= vwap - vwapZone * 2
+            && triggerCandle.Close > vwap && triggerCandle.IsBullish && triggerCandle.BodyRatio >= 0.50m;
+
+        bool bearishRejection = triggerCandle.High >= vwap - vwapZone
+            && triggerCandle.High <= vwap + vwapZone * 2
+            && triggerCandle.Close < vwap && triggerCandle.IsBearish && triggerCandle.BodyRatio >= 0.50m;
+
+        if (!bullishRejection && !bearishRejection) return null;
+        if (bullishRejection && !confirmCandle.IsBullish) return null;
+        if (bearishRejection && !confirmCandle.IsBearish) return null;
+
+        var triggerRange = triggerCandle.High - triggerCandle.Low;
+        if (bullishRejection && triggerRange > 0 && (triggerCandle.Close - confirmCandle.Low) / triggerRange > 0.30m) return null;
+        if (bearishRejection && triggerRange > 0 && (confirmCandle.High - triggerCandle.Close) / triggerRange > 0.30m) return null;
+
+        var avgVolume = candles.TakeLast(12).Take(10).Average(c => c.Volume);
+        bool volumeConfirmed = avgVolume > 0 && triggerCandle.Volume >= avgVolume * 1.3m;
+
+        var direction = bullishRejection ? SignalType.BuyCall : SignalType.BuyPut;
+        var entry = confirmCandle.Close;
+        var sl = bullishRejection ? Math.Min(triggerCandle.Low - 5, entry - atr * 0.6m)
+                                  : Math.Max(triggerCandle.High + 5, entry + atr * 0.6m);
+        var riskPts = Math.Abs(entry - sl);
+        var target1 = bullishRejection ? entry + riskPts * 1.5m : entry - riskPts * 1.5m;
+        if (riskPts <= 0 || Math.Abs(target1 - entry) / riskPts < 2.0m) return null;
+
+        var ema20 = _indicatorService.CalculateEMA(candles, 20);
+        var withTrend = (bullishRejection && entry > ema20) || (bearishRejection && entry < ema20);
+
+        return new SpecSignalResult
+        {
+            Symbol = symbol, Setup = "VWAP Rejection", Direction = direction,
+            Entry = Math.Round(entry, 2), StopLoss = Math.Round(sl, 2),
+            Target1 = Math.Round(target1, 2),
+            Target2 = Math.Round(bullishRejection ? entry + riskPts * 2.5m : entry - riskPts * 2.5m, 2),
+            WithTrend = withTrend, VolumeConfirmed = volumeConfirmed, ConfirmationPassed = true,
+            DayType = dayClass.DayType.ToString(), Time = confirmCandle.Timestamp,
+            Reason = $"VWAP Rejection {(bullishRejection ? "bullish" : "bearish")} @ {vwap:F0}. Vol: {(volumeConfirmed ? "✓" : "?")}."
+        };
+    }
+
+    // =====================================================================
+    // SETUP 3 — Trend Day Pullback (EMA20 Bounce)
+    // =====================================================================
+    private SpecSignalResult? EvaluateSetup3TrendPullback(
+        string symbol, IReadOnlyList<Candle> candles, DailyData dailyData,
+        DayClassification dayClass, TimeSpan timeOfDay)
+    {
+        if (candles.Count < 15) return null;
+        var ema20 = _indicatorService.CalculateEMA(candles, 20);
+        if (ema20 <= 0) return null;
+        var atr = _indicatorService.CalculateATR(candles, 14);
+        if (atr <= 0) return null;
+        if (dailyData.ADX14 < 20) return null;
+
+        var triggerCandle = candles[candles.Count - 2];
+        var confirmCandle = candles.Last();
+        bool isBullTrend = confirmCandle.Close > ema20;
+        var emaZone = ema20 * 0.002m;
+
+        // No chop check
+        int crossCount = 0;
+        for (int k = candles.Count - 5; k < candles.Count - 2; k++)
+        {
+            if (k < 1) continue;
+            if ((candles[k].Close > ema20 && candles[k - 1].Close < ema20) ||
+                (candles[k].Close < ema20 && candles[k - 1].Close > ema20)) crossCount++;
+        }
+        if (crossCount >= 2) return null;
+
+        bool bullishPullback = isBullTrend && triggerCandle.Low <= ema20 + emaZone
+            && triggerCandle.Low >= ema20 - emaZone * 2
+            && triggerCandle.Close > ema20 && triggerCandle.IsBullish && triggerCandle.BodyRatio >= 0.40m;
+
+        bool bearishPullback = !isBullTrend && triggerCandle.High >= ema20 - emaZone
+            && triggerCandle.High <= ema20 + emaZone * 2
+            && triggerCandle.Close < ema20 && triggerCandle.IsBearish && triggerCandle.BodyRatio >= 0.40m;
+
+        if (!bullishPullback && !bearishPullback) return null;
+        if (bullishPullback && !confirmCandle.IsBullish) return null;
+        if (bearishPullback && !confirmCandle.IsBearish) return null;
+
+        var triggerRange = triggerCandle.High - triggerCandle.Low;
+        if (bullishPullback && triggerRange > 0 && (triggerCandle.Close - confirmCandle.Low) / triggerRange > 0.30m) return null;
+        if (bearishPullback && triggerRange > 0 && (confirmCandle.High - triggerCandle.Close) / triggerRange > 0.30m) return null;
+
+        var avgVolume = candles.TakeLast(12).Take(10).Average(c => c.Volume);
+        bool volumeConfirmed = avgVolume > 0 && triggerCandle.Volume >= avgVolume * 1.2m;
+
+        var direction = bullishPullback ? SignalType.BuyCall : SignalType.BuyPut;
+        var entry = confirmCandle.Close;
+        var sl = bullishPullback ? Math.Min(triggerCandle.Low - 3, entry - atr * 0.5m)
+                                 : Math.Max(triggerCandle.High + 3, entry + atr * 0.5m);
+        var riskPts = Math.Abs(entry - sl);
+        var target1 = bullishPullback ? entry + riskPts * 1.5m : entry - riskPts * 1.5m;
+        if (riskPts <= 0 || Math.Abs(target1 - entry) / riskPts < 2.0m) return null;
+
+        return new SpecSignalResult
+        {
+            Symbol = symbol, Setup = "Trend Pullback", Direction = direction,
+            Entry = Math.Round(entry, 2), StopLoss = Math.Round(sl, 2),
+            Target1 = Math.Round(target1, 2),
+            Target2 = Math.Round(bullishPullback ? entry + riskPts * 2.5m : entry - riskPts * 2.5m, 2),
+            WithTrend = true, VolumeConfirmed = volumeConfirmed, ConfirmationPassed = true,
+            DayType = dayClass.DayType.ToString(), Time = confirmCandle.Timestamp,
+            Reason = $"Trend Pullback to EMA20 ({ema20:F0}). ADX: {dailyData.ADX14:F0}."
+        };
+    }
+
+    // =====================================================================
+    // SETUP 4 — Gap and Go
+    // =====================================================================
+    private SpecSignalResult? EvaluateSetup4GapAndGo(
+        string symbol, IReadOnlyList<Candle> candles, DailyData dailyData,
+        DayClassification dayClass, TimeSpan timeOfDay)
+    {
+        if (candles.Count < 5) return null;
+        if (dayClass.DayType == DayType.RangeDay || dayClass.DayType == DayType.LowVolatilityDay) return null;
+
+        var pdc = dailyData.PDC;
+        if (pdc <= 0) return null;
+        var atr = dailyData.ATR14 > 0 ? dailyData.ATR14 : 200;
+
+        var today = candles.Last().Timestamp.Date;
+        var todayCandles = candles.Where(c => c.Timestamp.Date == today).OrderBy(c => c.Timestamp).ToList();
+        if (todayCandles.Count < 4) return null;
+
+        var gap = todayCandles.First().Open - pdc;
+        var absGap = Math.Abs(gap);
+        if (absGap < atr * 0.4m) return null;
+
+        bool gapUp = gap > 0;
+        var first2 = todayCandles.Take(2).ToList();
+        if (gapUp && first2.Any(c => c.Low <= pdc)) return null;
+        if (!gapUp && first2.Any(c => c.High >= pdc)) return null;
+
+        var triggerCandle = todayCandles[2];
+        if (gapUp && (!triggerCandle.IsBullish || triggerCandle.BodyRatio < 0.50m)) return null;
+        if (!gapUp && (!triggerCandle.IsBearish || triggerCandle.BodyRatio < 0.50m)) return null;
+
+        var avgVolume = candles.TakeLast(20).Average(c => c.Volume);
+        var first3Volume = todayCandles.Take(3).Average(c => c.Volume);
+        bool volumeConfirmed = avgVolume > 0 && first3Volume >= avgVolume * 1.5m;
+
+        var confirmCandle = todayCandles[3];
+        if (gapUp && confirmCandle.Close <= triggerCandle.Close) return null;
+        if (!gapUp && confirmCandle.Close >= triggerCandle.Close) return null;
+
+        var direction = gapUp ? SignalType.BuyCall : SignalType.BuyPut;
+        var entry = confirmCandle.Close;
+        var sl = gapUp ? Math.Max(pdc, entry - absGap * 0.6m) : Math.Min(pdc, entry + absGap * 0.6m);
+        var riskPts = Math.Abs(entry - sl);
+        var target1 = gapUp ? entry + absGap : entry - absGap;
+        if (riskPts <= 0 || Math.Abs(target1 - entry) / riskPts < 2.0m) return null;
+
+        var ema20 = _indicatorService.CalculateEMA(candles, 20);
+        var withTrend = (gapUp && entry > ema20) || (!gapUp && entry < ema20);
+
+        return new SpecSignalResult
+        {
+            Symbol = symbol, Setup = "Gap and Go", Direction = direction,
+            Entry = Math.Round(entry, 2), StopLoss = Math.Round(sl, 2),
+            Target1 = Math.Round(target1, 2),
+            Target2 = Math.Round(gapUp ? entry + absGap * 1.8m : entry - absGap * 1.8m, 2),
+            WithTrend = withTrend, VolumeConfirmed = volumeConfirmed, ConfirmationPassed = true,
+            DayType = dayClass.DayType.ToString(), Time = confirmCandle.Timestamp,
+            Reason = $"Gap {(gapUp ? "Up" : "Down")} {absGap:F0}pts ({absGap / atr:F1}×ATR). No fill. Confirmed."
+        };
     }
 }
 

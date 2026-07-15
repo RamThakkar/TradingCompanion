@@ -648,8 +648,8 @@ public class AngelOneWebSocketService : BackgroundService
             {
                 var currentPrice = candles.Last().Close;
                 var dailyBias = dailyData.EMA20 > 0 ? (currentPrice > dailyData.EMA20 ? "bullish" : "bearish") : "neutral";
-                var hourlyCandles = MultiTimeframeAnalyzer.Build1HourCandles(fifteenMinCandles);
-                var hourlyEma = hourlyCandles.Count >= 10 ? indicatorService.CalculateEMA(hourlyCandles, 10) : 0;
+                var mtfHourly = MultiTimeframeAnalyzer.Build1HourCandles(fifteenMinCandles);
+                var hourlyEma = mtfHourly.Count >= 10 ? indicatorService.CalculateEMA(mtfHourly, 10) : 0;
                 var hourlyBias = hourlyEma > 0 ? (currentPrice > hourlyEma ? "bullish" : "bearish") : "neutral";
                 var ema15m = fifteenMinCandles.Count >= 10 ? indicatorService.CalculateEMA(fifteenMinCandles, 10) : 0;
                 var bias15m = ema15m > 0 ? (currentPrice > ema15m ? "bullish" : "bearish") : "neutral";
@@ -677,17 +677,17 @@ public class AngelOneWebSocketService : BackgroundService
             try
             {
                 var preMoveEngine = sp.GetRequiredService<PreMoveAlertEngine>();
-                var vix = await _cacheService.GetVIXAsync() ?? 15m;
-                var context = new MarketContext
+                var preMoveVix = await _cacheService.GetVIXAsync() ?? 15m;
+                var preMoveContext = new MarketContext
                 {
                     Symbol = symbolCode,
                     CurrentPrice = candles.Last().Close,
                     ATR = dailyData.ATR14,
                     ADX = dailyData.ADX14,
-                    VIX = vix
+                    VIX = preMoveVix
                 };
 
-                var alert = preMoveEngine.Analyze(symbolCode, candles, dailyData, context);
+                var alert = preMoveEngine.Analyze(symbolCode, candles, dailyData, preMoveContext);
                 if (alert.ShouldAlert)
                 {
                     await _eventBroadcaster.BroadcastPreMoveAlertAsync(new

@@ -688,19 +688,22 @@ public class AngelOneWebSocketService : BackgroundService
                 };
 
                 var alert = preMoveEngine.Analyze(symbolCode, candles, dailyData, preMoveContext);
+
+                // ALWAYS broadcast score so dashboard shows real-time value (even 0)
+                await _eventBroadcaster.BroadcastPreMoveAlertAsync(new
+                {
+                    Symbol = symbolCode,
+                    alert.Score,
+                    Level = alert.Level.ToString(),
+                    alert.Signals,
+                    DirectionHint = alert.DirectionHint ?? "",
+                    ExpectedIn = alert.ExpectedIn ?? "",
+                    ShouldAlert = alert.ShouldAlert,
+                    Timestamp = DateTime.UtcNow
+                });
+
                 if (alert.ShouldAlert)
                 {
-                    await _eventBroadcaster.BroadcastPreMoveAlertAsync(new
-                    {
-                        Symbol = symbolCode,
-                        alert.Score,
-                        Level = alert.Level.ToString(),
-                        alert.Signals,
-                        alert.DirectionHint,
-                        alert.ExpectedIn,
-                        Timestamp = DateTime.UtcNow
-                    });
-
                     _logger.LogInformation(
                         "PRE-MOVE ALERT [{Level}] {Symbol}: Score {Score} | {Direction} | ETA: {ETA}",
                         alert.Level, symbolCode, alert.Score, alert.DirectionHint, alert.ExpectedIn);

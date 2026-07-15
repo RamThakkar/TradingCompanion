@@ -863,6 +863,7 @@ function renderPnL() {
 // ===== PRE-MOVE ALERTS =====
 connection.on('ReceivePreMoveAlert', (alert) => {
   if (!alert) return;
+  console.log('[TC] PreMove received:', alert.symbol || alert.Symbol, 'Score:', alert.score || alert.Score, 'Level:', alert.level || alert.Level);
   const sym = alert.symbol || alert.Symbol || '';
   if (sym && sym !== state.activeSymbol) return;
   const card = document.getElementById('preMoveCard');

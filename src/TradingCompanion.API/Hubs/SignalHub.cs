@@ -332,14 +332,12 @@ public class SignalHub : Hub
             var cachedVix = await _cacheService.GetVIXAsync();
             if (cachedVix != null && cachedVix > 0) return cachedVix.Value;
 
-            // Not in Redis → get from DB (last stored value) and re-cache it
+            // Not in Redis → get from DB (last stored value)
+            // DO NOT re-cache with long TTL — let FetchVIXAsync overwrite with live value
             var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
             var latestVix = await uow.VIXRepository.GetLatestAsync();
             if (latestVix != null && latestVix.Close > 0)
-            {
-                await _cacheService.SetVIXAsync(latestVix.Close);
                 return latestVix.Close;
-            }
         }
         catch { }
         return 0m;

@@ -477,7 +477,11 @@ public class AngelOneWebSocketService : BackgroundService
     {
         try
         {
-            if (!_authService.IsAuthenticated()) return;
+            if (!_authService.IsAuthenticated())
+            {
+                _logger.LogWarning("VIX fetch skipped: not authenticated");
+                return;
+            }
 
             using var client = _authService.CreateAuthenticatedClient();
             var payload = new
@@ -492,7 +496,11 @@ public class AngelOneWebSocketService : BackgroundService
 
             var response = await client.PostAsync("/rest/secure/angelbroking/order/v1/getLtpData", content);
 
-            if (!response.IsSuccessStatusCode) return;
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("VIX fetch failed: HTTP {Status}", response.StatusCode);
+                return;
+            }
 
             var body = await response.Content.ReadAsStringAsync();
             using var doc = System.Text.Json.JsonDocument.Parse(body);
@@ -506,13 +514,21 @@ public class AngelOneWebSocketService : BackgroundService
                 if (ltp > 0 && ltp < 100) // VIX sanity check (typically 8-50)
                 {
                     await _cacheService.SetVIXAsync(ltp);
-                    _logger.LogDebug("VIX fetched via REST: {VIX:F2}", ltp);
+                    _logger.LogInformation("VIX LIVE: {VIX:F2}", ltp);
                 }
+                else
+                {
+                    _logger.LogWarning("VIX fetch: invalid value {Value} (raw response: {Body})", ltp, body.Length > 200 ? body[..200] : body);
+                }
+            }
+            else
+            {
+                _logger.LogWarning("VIX fetch: no 'data' property in response");
             }
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "VIX REST fetch failed (non-critical)");
+            _logger.LogWarning(ex, "VIX REST fetch failed");
         }
     }
 

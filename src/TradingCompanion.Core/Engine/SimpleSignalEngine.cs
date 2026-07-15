@@ -550,6 +550,10 @@ public class SignalTrackerService
     private readonly Dictionary<string, DailySignalTracker> _trackers = new();
     private readonly object _lock = new();
 
+    // Shared state for SpecSignalEngine (persists across scopes)
+    public Dictionary<string, CompressionState> CompressionStates { get; } = new();
+    public Dictionary<string, DayClassification> DayClassifications { get; } = new();
+
     public DailySignalTracker GetOrCreateTracker(string dayKey)
     {
         lock (_lock)

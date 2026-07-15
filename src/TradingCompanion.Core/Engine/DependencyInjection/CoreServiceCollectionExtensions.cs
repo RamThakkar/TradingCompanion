@@ -101,6 +101,10 @@ public static class CoreServiceCollectionExtensions
         // Compression Detection Engine (Stage 5A — powers Setup 5 + PreMoveAlert)
         services.AddScoped<CompressionDetectionEngine>();
 
+        // Spec-based Signal Engine (replaces SimpleSignalEngine)
+        // Scoped (depends on scoped services) but state persists via SignalTrackerService (singleton)
+        services.AddScoped<SpecSignalEngine>();
+
         // Trailing Stop Manager
         services.AddScoped<Engine.TrailingStopManager>();
 

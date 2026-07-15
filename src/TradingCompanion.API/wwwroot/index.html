@@ -242,16 +242,11 @@ body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg)
 
     <!-- Side Column -->
     <div class="side-col">
-      <!-- Pre-Move Alert -->
-      <!-- Pre-Move Alert (PRIMARY — always visible on top) -->
+      <!-- Pre-Move Alert (ALL symbols stacked in one card) -->
       <div class="card" id="preMoveCard">
         <div class="card-h"><span class="card-t">⚡ Movement Radar</span><span class="badge badge-blue" id="preMoveLevel">NORMAL</span></div>
-        <div id="preMoveBody">
-          <div class="premove-score" id="preMoveScore">0</div>
-          <div class="premove-label" id="preMoveLabel">Market quiet — no big move building</div>
-          <div class="premove-direction" id="preMoveDir" style="font-size:14px;font-weight:800;text-align:center;margin:8px 0;min-height:20px"></div>
-          <div class="premove-signals" id="preMoveSignals" style="font-size:10px;color:var(--t3);text-align:center"></div>
-          <div class="premove-eta" id="preMoveEta" style="font-size:10px;color:var(--t2);text-align:center;margin-top:4px"></div>
+        <div id="preMoveAlerts" style="font-size:12px">
+          <div style="text-align:center;color:var(--t3);padding:12px 0">Market quiet — no big move building</div>
         </div>
       </div>
 
@@ -861,97 +856,86 @@ function renderPnL() {
 }
 
 // ===== PRE-MOVE ALERTS =====
+// ===== PRE-MOVE ALERTS (all symbols stacked in one card) =====
+const preMoveState = {};
+
 connection.on('ReceivePreMoveAlert', (alert) => {
   if (!alert) return;
-  console.log('[TC] PreMove received:', alert.symbol || alert.Symbol, 'Score:', alert.score || alert.Score, 'Level:', alert.level || alert.Level);
   const sym = alert.symbol || alert.Symbol || '';
-  if (sym && sym !== state.activeSymbol) return;
-  const card = document.getElementById('preMoveCard');
+  if (!sym) return;
   const score = alert.score || alert.Score || 0;
   const level = (alert.level || alert.Level || 'Normal').toString();
-  const shouldAlert = score >= 40;
-
-  // Always show card — update with current state
-  const levelStr = (alert.level || alert.Level || 'Normal').toString().toLowerCase();
-
-  if (levelStr === 'marketclosed' || levelStr === 'market_closed') {
-    card.className = 'card';
-    document.getElementById('preMoveScore').textContent = '--';
-    document.getElementById('preMoveScore').className = 'premove-score';
-    document.getElementById('preMoveLevel').textContent = 'CLOSED';
-    document.getElementById('preMoveLevel').className = 'badge badge-red';
-    document.getElementById('preMoveLabel').textContent = 'Market closed — radar active 9:30 AM - 3:30 PM';
-    document.getElementById('preMoveDir').textContent = '';
-    document.getElementById('preMoveDir').className = '';
-    document.getElementById('preMoveSignals').innerHTML = '';
-    document.getElementById('preMoveEta').textContent = '';
-    return;
-  }
-
-  if (!shouldAlert) {
-    card.className = 'card';
-    document.getElementById('preMoveScore').textContent = score;
-    document.getElementById('preMoveScore').className = 'premove-score';
-    document.getElementById('preMoveLevel').textContent = 'NORMAL';
-    document.getElementById('preMoveLevel').className = 'badge badge-blue';
-    document.getElementById('preMoveLabel').textContent = score > 20 ? 'Mild compression building...' : 'Market quiet — no big move building';
-    document.getElementById('preMoveDir').textContent = '';
-    document.getElementById('preMoveDir').className = '';
-    document.getElementById('preMoveSignals').innerHTML = '';
-    document.getElementById('preMoveEta').textContent = '';
-    return;
-  }
-
-  // Alert active — determine level
-  const lvl = level.toLowerCase().includes('imminent') ? 'imminent' : level.toLowerCase().includes('hot') ? 'hot' : 'warm';
-  card.className = 'card ' + lvl;
-
-  document.getElementById('preMoveScore').textContent = score;
-  document.getElementById('preMoveScore').className = 'premove-score ' + lvl;
-
-  const levelEl = document.getElementById('preMoveLevel');
-  levelEl.textContent = lvl === 'imminent' ? '🔴 IMMINENT' : lvl === 'hot' ? '🟠 HOT' : '🟡 WARM';
-  levelEl.className = 'badge ' + (lvl === 'imminent' ? 'badge-red' : 'badge-gold');
-
-  document.getElementById('preMoveLabel').textContent =
-    lvl === 'imminent' ? 'BIG MOVE IN 1-2 CANDLES!' : lvl === 'hot' ? 'MOVEMENT BUILDING!' : 'Compression detected';
-
-  // Direction with BLINKING when HOT/IMMINENT
   const dirHint = alert.directionHint || alert.DirectionHint || '';
-  const dirEl = document.getElementById('preMoveDir');
-  const isBearish = dirHint.includes('BEARISH');
-  const isBullish = dirHint.includes('BULLISH');
-
-  if ((lvl === 'hot' || lvl === 'imminent') && (isBearish || isBullish)) {
-    dirEl.textContent = isBearish ? '▼ LIKELY BEARISH — GET READY' : '▲ LIKELY BULLISH — GET READY';
-    dirEl.className = 'premove-dir-blink ' + (isBearish ? 'bearish' : 'bullish');
-  } else {
-    dirEl.textContent = dirHint || 'Direction unclear — wait for breakout';
-    dirEl.className = '';
-    dirEl.style.color = isBearish ? 'var(--red)' : isBullish ? 'var(--green)' : 'var(--t2)';
-  }
-
-  // Signals (conditions met)
-  const sigs = alert.signals || alert.Signals || [];
-  document.getElementById('preMoveSignals').innerHTML = sigs.slice(0, 3).map(s => `<div style="margin:2px 0">• ${s}</div>`).join('');
-
-  // ETA + Range levels + Warning
+  const signals = alert.signals || alert.Signals || [];
   const eta = alert.expectedIn || alert.ExpectedIn || '';
   const rangeHigh = alert.rangeHigh || alert.RangeHigh || 0;
   const rangeLow = alert.rangeLow || alert.RangeLow || 0;
-  const isBearDir = (alert.directionHint || alert.DirectionHint || '').includes('BEARISH');
 
-  let etaHtml = eta ? `<div>⏱ Expected: ${eta}</div>` : '';
-  if (rangeHigh > 0 && rangeLow > 0) {
-    etaHtml += `<div style="margin-top:6px;padding:6px;background:var(--bg);border-radius:4px;border:1px solid var(--brd)">`;
-    etaHtml += `<div style="font-size:9px;color:var(--t3);margin-bottom:3px">COMPRESSION RANGE</div>`;
-    etaHtml += `<div style="display:flex;justify-content:space-between;font-weight:700;font-size:12px">`;
-    etaHtml += `<span style="color:var(--red)">▼ ${rangeLow.toFixed(0)}</span>`;
-    etaHtml += `<span style="color:var(--green)">▲ ${rangeHigh.toFixed(0)}</span>`;
-    etaHtml += `</div></div>`;
-    etaHtml += `<div style="margin-top:6px;font-size:9px;color:var(--red);font-weight:600">⚠️ Don't trade yet. Wait for break ${isBearDir ? 'below ' + rangeLow.toFixed(0) : 'above ' + rangeHigh.toFixed(0)}.</div>`;
+  preMoveState[sym] = { score, level, dirHint, signals, eta, rangeHigh, rangeLow };
+
+  // Render all alerts stacked, highest score first
+  const sorted = Object.entries(preMoveState).sort((a,b) => b[1].score - a[1].score);
+  const maxScore = sorted[0]?.[1]?.score || 0;
+
+  // Update card-level badge
+  const card = document.getElementById('preMoveCard');
+  const levelEl = document.getElementById('preMoveLevel');
+  if (maxScore >= 80) { card.className = 'card imminent'; levelEl.textContent = '🔴 IMMINENT'; levelEl.className = 'badge badge-red'; }
+  else if (maxScore >= 60) { card.className = 'card hot'; levelEl.textContent = '🟠 HOT'; levelEl.className = 'badge badge-gold'; }
+  else if (maxScore >= 40) { card.className = 'card warm'; levelEl.textContent = '🟡 WARM'; levelEl.className = 'badge badge-gold'; }
+  else { card.className = 'card'; levelEl.textContent = 'NORMAL'; levelEl.className = 'badge badge-blue'; }
+
+  // Build stacked HTML — only show symbols with score > 0
+  const alertsEl = document.getElementById('preMoveAlerts');
+  const activeAlerts = sorted.filter(([,v]) => v.score >= 20);
+
+  if (activeAlerts.length === 0) {
+    alertsEl.innerHTML = '<div style="text-align:center;color:var(--t3);padding:12px 0">Market quiet — no big move building</div>';
+    return;
   }
-  document.getElementById('preMoveEta').innerHTML = etaHtml;
+
+  alertsEl.innerHTML = activeAlerts.map(([s, v], i) => {
+    const isBear = v.dirHint.includes('BEARISH');
+    const isBull = v.dirHint.includes('BULLISH');
+    const scoreColor = v.score >= 60 ? 'var(--red)' : v.score >= 40 ? 'var(--gold)' : 'var(--blue)';
+    const isHot = v.score >= 60;
+
+    let html = i > 0 ? '<div style="border-top:1px solid var(--brd);margin:10px 0"></div>' : '';
+    html += `<div style="margin-bottom:4px">`;
+    html += `<div style="display:flex;justify-content:space-between;align-items:center">`;
+    html += `<span style="font-weight:800;font-size:13px;color:var(--t1)">${s}</span>`;
+    html += `<span style="font-size:22px;font-weight:900;color:${scoreColor}">${v.score}</span>`;
+    html += `</div>`;
+
+    // Direction
+    if (v.dirHint) {
+      const dirColor = isBear ? 'var(--red)' : isBull ? 'var(--green)' : 'var(--t2)';
+      const blink = isHot ? ' class="premove-dir-blink ' + (isBear ? 'bearish' : 'bullish') + '"' : '';
+      html += `<div${blink} style="font-weight:700;font-size:${isHot ? '14px' : '12px'};color:${dirColor};margin:4px 0">${v.dirHint}</div>`;
+    }
+
+    // Signals
+    if (v.signals.length > 0) {
+      html += v.signals.slice(0, 3).map(sig => `<div style="font-size:10px;color:var(--t2);margin:2px 0">⚡ ${sig}</div>`).join('');
+    }
+
+    // ETA
+    if (v.eta) html += `<div style="font-size:10px;color:var(--t3);margin-top:4px">⏱ Expected: ${v.eta}</div>`;
+
+    // Range + Warning (only for score >= 40)
+    if (v.score >= 40 && v.rangeHigh > 0 && v.rangeLow > 0) {
+      html += `<div style="margin-top:6px;padding:6px;background:var(--bg);border-radius:4px;border:1px solid var(--brd)">`;
+      html += `<div style="font-size:9px;color:var(--t3);margin-bottom:3px">COMPRESSION RANGE</div>`;
+      html += `<div style="display:flex;justify-content:space-between;font-weight:700;font-size:12px">`;
+      html += `<span style="color:var(--red)">▼ ${v.rangeLow.toFixed(0)}</span>`;
+      html += `<span style="color:var(--green)">▲ ${v.rangeHigh.toFixed(0)}</span>`;
+      html += `</div></div>`;
+      html += `<div style="margin-top:4px;font-size:9px;color:var(--red);font-weight:600">⚠️ Wait for break ${isBear ? 'below ' + v.rangeLow.toFixed(0) : 'above ' + v.rangeHigh.toFixed(0)}</div>`;
+    }
+
+    html += `</div>`;
+    return html;
+  }).join('');
 });
 
 // ===== SUBSCRIPTION CONFIRMATION =====

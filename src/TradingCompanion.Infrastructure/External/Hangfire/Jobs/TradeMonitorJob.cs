@@ -64,17 +64,20 @@ public class TradeMonitorJob
         try
         {
             var currentPrice = await GetCurrentPriceAsync(trade.Symbol?.Code ?? string.Empty);
-            if (currentPrice == null || currentPrice == 0) return;
 
             // Auto-close at 3:15 PM IST — no overnight positions
             var istNow = DateTime.UtcNow.AddHours(5.5);
             if (istNow.TimeOfDay >= new TimeSpan(15, 15, 0))
             {
-                await CloseTradeAsync(trade, TradeStatus.ManuallyClosed, currentPrice.Value);
+                // If price cache expired, use entry price (close at breakeven rather than staying open)
+                var closePrice = (currentPrice != null && currentPrice > 0) ? currentPrice.Value : trade.EntryPrice;
+                await CloseTradeAsync(trade, TradeStatus.ManuallyClosed, closePrice);
                 _logger.LogInformation("Trade {Id} auto-closed at 3:15 PM: {Symbol} @ {Price}",
-                    trade.Id, trade.Symbol?.Code, currentPrice.Value);
+                    trade.Id, trade.Symbol?.Code, closePrice);
                 return;
             }
+
+            if (currentPrice == null || currentPrice == 0) return;
 
             // 45-min timeout: if trade open > 45 min and NOT in profit → close it
             var tradeAge = (DateTime.UtcNow - trade.EntryTime).TotalMinutes;

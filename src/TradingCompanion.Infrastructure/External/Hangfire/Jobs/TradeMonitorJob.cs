@@ -66,6 +66,16 @@ public class TradeMonitorJob
             var currentPrice = await GetCurrentPriceAsync(trade.Symbol?.Code ?? string.Empty);
             if (currentPrice == null || currentPrice == 0) return;
 
+            // Auto-close at 3:15 PM IST — no overnight positions
+            var istNow = DateTime.UtcNow.AddHours(5.5);
+            if (istNow.TimeOfDay >= new TimeSpan(15, 15, 0))
+            {
+                await CloseTradeAsync(trade, TradeStatus.ManuallyClosed, currentPrice.Value);
+                _logger.LogInformation("Trade {Id} auto-closed at 3:15 PM: {Symbol} @ {Price}",
+                    trade.Id, trade.Symbol?.Code, currentPrice.Value);
+                return;
+            }
+
         // Check SL hit
         if (trade.Direction == "Long" && currentPrice <= trade.StopLoss)
         {

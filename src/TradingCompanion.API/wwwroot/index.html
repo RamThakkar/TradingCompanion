@@ -523,6 +523,7 @@ function renderSignalCard(sig, isNew) {
       </span>
     </div>
     <div class="sig-meta">${tags.map(t => `<span class="sig-tag">${t}</span>`).join('')}</div>
+    ${sig.marketContext ? `<div style="font-size:10px;color:var(--gold);margin:4px 0;font-style:italic">💡 ${sig.marketContext}</div>` : ''}
     <div class="sig-levels">
       <div class="sig-lv entry"><label>Entry</label><span>${sig.entry ? sig.entry.toFixed(1) : '--'}</span></div>
       <div class="sig-lv sl"><label>SL</label><span>${sig.sl ? sig.sl.toFixed(1) : '--'}</span></div>
@@ -658,7 +659,8 @@ function parseSignal(signal) {
     fibLevel: null,
     candleStrength: null,
     mtfAligned: confidence >= 70,
-    time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })
+    time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }),
+    marketContext: signal.marketContext || signal.MarketContext || ''
   };
 }
 

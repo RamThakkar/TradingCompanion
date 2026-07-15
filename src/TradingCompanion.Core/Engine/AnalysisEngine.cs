@@ -71,14 +71,14 @@ public class AnalysisEngine
             // Calculate indicators
             report.Indicators = BuildIndicatorSnapshot(dailyData, dailyCandles, candles15m, currentPrice);
 
-            // Populate VIX from Redis cache (live) or database (today only)
+            // Populate VIX from Redis cache (live) or database (most recent)
             try
             {
                 decimal? vixValue = await _cacheService.GetVIXAsync();
                 if (vixValue == null || vixValue <= 0)
                 {
                     var latestVix = await _unitOfWork.VIXRepository.GetLatestAsync();
-                    if (latestVix != null && latestVix.Date >= DateTime.UtcNow.Date)
+                    if (latestVix != null && latestVix.Close > 0)
                         vixValue = latestVix.Close;
                 }
                 if (vixValue != null && vixValue > 0)

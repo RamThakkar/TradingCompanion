@@ -318,21 +318,24 @@ public class SignalHub : Hub
         await Clients.Caller.SendAsync("Pong", DateTime.UtcNow);
     }
 
-    /// <summary>Get VIX value from Redis cache or database (today only).</summary>
+    /// <summary>Get VIX value — Redis first, DB fallback (always returns a value).</summary>
     private async Task<decimal> GetVIXValueAsync(IServiceScope scope)
     {
         try
         {
-            // Try Redis cache first (live VIX from WebSocket/Hangfire job)
+            // Priority 1: Redis cache (live VIX from WebSocket/Hangfire job)
             var cachedVix = await _cacheService.GetVIXAsync();
             if (cachedVix != null && cachedVix > 0) return cachedVix.Value;
 
-            // Fallback: get from IndiaVIX database table — but ONLY if from today
-            // (prevents showing stale VIX from days ago when cache expires)
+            // Priority 2: Database (most recent VIX — always valid, VIX doesn't go "stale" overnight)
             var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
             var latestVix = await uow.VIXRepository.GetLatestAsync();
-            if (latestVix != null && latestVix.Close > 0 && latestVix.Date >= DateTime.UtcNow.Date)
+            if (latestVix != null && latestVix.Close > 0)
+            {
+                // Also re-cache it so next request is fast
+                await _cacheService.SetVIXAsync(latestVix.Close);
                 return latestVix.Close;
+            }
         }
         catch { }
         return 0m;

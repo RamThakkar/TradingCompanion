@@ -527,7 +527,7 @@ public class AngelOneWebSocketService : BackgroundService
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "VIX REST fetch failed (non-critical)");
+            _logger.LogWarning(ex, "VIX REST fetch failed");
         }
     }
 
@@ -672,7 +672,8 @@ public class AngelOneWebSocketService : BackgroundService
                     GeneratedAt = DateTime.UtcNow,
                     ExpiresAt = DateTime.UtcNow.AddMinutes(30),
                     IsRecommended = true,
-                    Rank = 1
+                    Rank = 1,
+                    MarketContext = simpleSignal.MarketContext
                 };
 
                 await _eventBroadcaster.BroadcastSignalAsync(symbolCode, signalResult);

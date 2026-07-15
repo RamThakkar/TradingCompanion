@@ -98,6 +98,9 @@ public static class CoreServiceCollectionExtensions
         // Day Classification Engine (Stage 0 — gates all setups)
         services.AddScoped<DayClassificationEngine>();
 
+        // Compression Detection Engine (Stage 5A — powers Setup 5 + PreMoveAlert)
+        services.AddScoped<CompressionDetectionEngine>();
+
         // Trailing Stop Manager
         services.AddScoped<Engine.TrailingStopManager>();
 

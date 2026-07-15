@@ -294,6 +294,127 @@ public class BacktestController : BaseApiController
             Signals = signals
         });
     }
+    /// <summary>
+    /// Backtest the PreMoveAlert Engine on historical data.
+    /// Shows when alerts would have fired and what happened AFTER.
+    /// Cross-check on TradingView to verify.
+    /// 
+    /// POST /api/backtest/premove
+    /// Body: { "symbol": "NIFTY", "daysBack": 10 }
+    /// </summary>
+    [HttpPost("premove")]
+    public async Task<IActionResult> RunPreMoveBacktest([FromBody] RunBacktestRequest? request = null)
+    {
+        var symbol = request?.Symbol?.ToUpper() ?? "NIFTY";
+        var daysBack = request?.DaysBack > 0 ? request.DaysBack : 10;
+
+        var endDate = DateTime.Now;
+        var startDate = endDate.AddDays(-daysBack);
+
+        var candles = await _unitOfWork.CandleRepository.GetCandlesAsync(
+            symbol, TimeFrame.FifteenMinute, startDate, endDate);
+
+        var dailyData = await _unitOfWork.DailyDataRepository.GetLatestAsync(symbol);
+
+        if (candles.Count < 30)
+            return Ok(new { Error = $"Not enough candles. Found: {candles.Count}" });
+
+        var preMoveEngine = HttpContext.RequestServices.GetRequiredService<PreMoveAlertEngine>();
+
+        var alerts = new List<object>();
+        var context = new MarketContext
+        {
+            Symbol = symbol,
+            ATR = dailyData?.ATR14 ?? 250,
+            ADX = dailyData?.ADX14 ?? 15,
+            VIX = 15
+        };
+
+        // Walk through candles with 20-candle lookback
+        for (int i = 20; i < candles.Count; i++)
+        {
+            var lookback = candles.Skip(i - 20).Take(21).ToList();
+            if (lookback.Count < 20) continue;
+
+            var alert = preMoveEngine.Analyze(symbol, lookback, dailyData!, context);
+
+            if (alert.Score >= 40) // Only record WARM+ alerts
+            {
+                // Check what happened in next 6 candles (90 min on 15-min TF)
+                var priceAtAlert = lookback.Last().Close;
+                var maxUp = 0m;
+                var maxDown = 0m;
+                var moveDirection = "NONE";
+                var moveSize = 0m;
+
+                for (int j = i + 1; j < Math.Min(i + 7, candles.Count); j++)
+                {
+                    var future = candles[j];
+                    var upMove = future.High - priceAtAlert;
+                    var downMove = priceAtAlert - future.Low;
+                    if (upMove > maxUp) maxUp = upMove;
+                    if (downMove > maxDown) maxDown = downMove;
+                }
+
+                if (maxUp > maxDown && maxUp > 30)
+                {
+                    moveDirection = "BULLISH";
+                    moveSize = maxUp;
+                }
+                else if (maxDown > maxUp && maxDown > 30)
+                {
+                    moveDirection = "BEARISH";
+                    moveSize = maxDown;
+                }
+
+                var predicted = alert.DirectionHint?.Contains("BULLISH") == true ? "BULLISH"
+                    : alert.DirectionHint?.Contains("BEARISH") == true ? "BEARISH" : "UNCLEAR";
+
+                var correct = (predicted == moveDirection) ||
+                              (moveDirection == "NONE"); // No big move = can't be wrong
+
+                alerts.Add(new
+                {
+                    Time = lookback.Last().Timestamp,
+                    TimeIST = lookback.Last().Timestamp.AddHours(5.5).ToString("dd-MMM HH:mm"),
+                    alert.Score,
+                    Level = alert.Level.ToString(),
+                    PredictedDirection = predicted,
+                    Signals = alert.Signals,
+                    PriceAtAlert = priceAtAlert,
+                    // What actually happened after
+                    ActualDirection = moveDirection,
+                    ActualMoveSize = Math.Round(moveSize, 1),
+                    MaxUp = Math.Round(maxUp, 1),
+                    MaxDown = Math.Round(maxDown, 1),
+                    DirectionCorrect = correct,
+                    alert.ExpectedIn
+                });
+
+                // Skip ahead to avoid duplicate alerts for same compression
+                i += 3;
+            }
+        }
+
+        // Calculate accuracy
+        var totalAlerts = alerts.Count;
+        var alertsWithMove = alerts.Count(a => ((dynamic)a).ActualDirection != "NONE");
+        var correctDirection = alerts.Count(a => ((dynamic)a).DirectionCorrect == true);
+        var hitRate = totalAlerts > 0 ? Math.Round((decimal)alertsWithMove / totalAlerts * 100, 1) : 0;
+        var dirAccuracy = alertsWithMove > 0 ? Math.Round((decimal)correctDirection / alertsWithMove * 100, 1) : 0;
+
+        return Ok(new
+        {
+            Symbol = symbol,
+            Period = $"Last {daysBack} days",
+            TotalCandles = candles.Count,
+            TotalAlerts = totalAlerts,
+            AlertsFollowedByBigMove = alertsWithMove,
+            HitRate = hitRate, // % of alerts that had a 30+ pt move after
+            DirectionAccuracy = dirAccuracy, // % of time predicted direction was correct
+            Alerts = alerts
+        });
+    }
 }
 
 /// <summary>

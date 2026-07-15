@@ -643,6 +643,71 @@ public class AngelOneWebSocketService : BackgroundService
             var dailyCandles = await unitOfWork.CandleRepository.GetLatestCandlesAsync(
                 symbolCode, TimeFrame.Daily, 30);
 
+            // ===== ALWAYS: Broadcast MTF + Indicators (runs on every candle close) =====
+            try
+            {
+                var currentPrice = candles.Last().Close;
+                var dailyBias = dailyData.EMA20 > 0 ? (currentPrice > dailyData.EMA20 ? "bullish" : "bearish") : "neutral";
+                var hourlyCandles = MultiTimeframeAnalyzer.Build1HourCandles(fifteenMinCandles);
+                var hourlyEma = hourlyCandles.Count >= 10 ? indicatorService.CalculateEMA(hourlyCandles, 10) : 0;
+                var hourlyBias = hourlyEma > 0 ? (currentPrice > hourlyEma ? "bullish" : "bearish") : "neutral";
+                var ema15m = fifteenMinCandles.Count >= 10 ? indicatorService.CalculateEMA(fifteenMinCandles, 10) : 0;
+                var bias15m = ema15m > 0 ? (currentPrice > ema15m ? "bullish" : "bearish") : "neutral";
+                var ema5m = candles.Count >= 10 ? indicatorService.CalculateEMA(candles, 10) : 0;
+                var bias5m = ema5m > 0 ? (currentPrice > ema5m ? "bullish" : "bearish") : "neutral";
+
+                await _eventBroadcaster.BroadcastMarketContextAsync(new
+                {
+                    Symbol = symbolCode,
+                    DailyBias = dailyBias,
+                    HourlyStructure = hourlyBias,
+                    Min15Bias = bias15m,
+                    Min5Bias = bias5m,
+                    ADX = dailyData.ADX14,
+                    ATR = dailyData.ATR14,
+                    RSI = dailyData.RSI14,
+                    EMA20 = dailyData.EMA20,
+                    VWAP = dailyData.VWAP,
+                    VIX = await _cacheService.GetVIXAsync() ?? 0m
+                });
+            }
+            catch { /* MTF broadcast failure is non-critical */ }
+
+            // ===== PRE-MOVE ALERT (detect big move building) =====
+            try
+            {
+                var preMoveEngine = sp.GetRequiredService<PreMoveAlertEngine>();
+                var vix = await _cacheService.GetVIXAsync() ?? 15m;
+                var context = new MarketContext
+                {
+                    Symbol = symbolCode,
+                    CurrentPrice = candles.Last().Close,
+                    ATR = dailyData.ATR14,
+                    ADX = dailyData.ADX14,
+                    VIX = vix
+                };
+
+                var alert = preMoveEngine.Analyze(symbolCode, candles, dailyData, context);
+                if (alert.ShouldAlert)
+                {
+                    await _eventBroadcaster.BroadcastPreMoveAlertAsync(new
+                    {
+                        Symbol = symbolCode,
+                        alert.Score,
+                        Level = alert.Level.ToString(),
+                        alert.Signals,
+                        alert.DirectionHint,
+                        alert.ExpectedIn,
+                        Timestamp = DateTime.UtcNow
+                    });
+
+                    _logger.LogInformation(
+                        "PRE-MOVE ALERT [{Level}] {Symbol}: Score {Score} | {Direction} | ETA: {ETA}",
+                        alert.Level, symbolCode, alert.Score, alert.DirectionHint, alert.ExpectedIn);
+                }
+            }
+            catch { /* PreMove alert failure is non-critical */ }
+
             // ===== SIMPLE ENGINE (Ram's style — fires FIRST) =====
             var simpleSignal = simpleEngine.Evaluate(symbolCode, candles, dailyData, candles.Last().Close);
             if (simpleSignal != null)

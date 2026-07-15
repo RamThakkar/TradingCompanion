@@ -129,6 +129,10 @@ body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg)
 #preMoveCard.hot{border-color:var(--gold);animation:alertPulse 1.5s infinite}
 #preMoveCard.imminent{border-color:var(--red);animation:alertPulse 0.8s infinite}
 @keyframes alertPulse{0%,100%{box-shadow:0 0 8px rgba(255,184,48,.2)}50%{box-shadow:0 0 24px rgba(255,184,48,.5)}}
+@keyframes blinkText{0%,100%{opacity:1}50%{opacity:0.3}}
+.premove-dir-blink{animation:blinkText 1s infinite;font-size:16px !important;font-weight:900 !important}
+.premove-dir-blink.bearish{color:var(--red) !important}
+.premove-dir-blink.bullish{color:var(--green) !important}
 .premove-score{font-size:32px;font-weight:900;text-align:center;margin-bottom:4px;font-variant-numeric:tabular-nums}
 .premove-score.warm{color:var(--gold)}.premove-score.hot{color:var(--gold)}.premove-score.imminent{color:var(--red)}
 .premove-label{text-align:center;font-size:11px;color:var(--t2);margin-bottom:10px;font-weight:600}
@@ -239,14 +243,15 @@ body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg)
     <!-- Side Column -->
     <div class="side-col">
       <!-- Pre-Move Alert -->
-      <div class="card" id="preMoveCard" style="display:none">
-        <div class="card-h"><span class="card-t">⚡ Movement Alert</span><span class="badge badge-gold" id="preMoveLevel">--</span></div>
+      <!-- Pre-Move Alert (PRIMARY — always visible on top) -->
+      <div class="card" id="preMoveCard">
+        <div class="card-h"><span class="card-t">⚡ Movement Radar</span><span class="badge badge-blue" id="preMoveLevel">NORMAL</span></div>
         <div id="preMoveBody">
           <div class="premove-score" id="preMoveScore">0</div>
-          <div class="premove-label" id="preMoveLabel">Analyzing...</div>
-          <div class="premove-signals" id="preMoveSignals"></div>
-          <div class="premove-direction" id="preMoveDir"></div>
-          <div class="premove-eta" id="preMoveEta"></div>
+          <div class="premove-label" id="preMoveLabel">Market quiet — no big move building</div>
+          <div class="premove-direction" id="preMoveDir" style="font-size:14px;font-weight:800;text-align:center;margin:8px 0;min-height:20px"></div>
+          <div class="premove-signals" id="preMoveSignals" style="font-size:10px;color:var(--t3);text-align:center"></div>
+          <div class="premove-eta" id="preMoveEta" style="font-size:10px;color:var(--t2);text-align:center;margin-top:4px"></div>
         </div>
       </div>
 
@@ -861,15 +866,29 @@ connection.on('ReceivePreMoveAlert', (alert) => {
   const sym = alert.symbol || alert.Symbol || '';
   if (sym && sym !== state.activeSymbol) return;
   const card = document.getElementById('preMoveCard');
-  const shouldAlert = alert.shouldAlert ?? alert.ShouldAlert ?? false;
-  if (!shouldAlert) { card.style.display = 'none'; card.className = 'card'; return; }
+  const score = alert.score || alert.Score || 0;
+  const level = (alert.level || alert.Level || 'Normal').toString();
+  const shouldAlert = score >= 40;
 
-  card.style.display = 'block';
-  const level = alert.level || alert.Level || 1;
-  const lvl = level >= 4 ? 'imminent' : level >= 3 ? 'hot' : 'warm';
+  // Always show card — update with current state
+  if (!shouldAlert) {
+    card.className = 'card';
+    document.getElementById('preMoveScore').textContent = score;
+    document.getElementById('preMoveScore').className = 'premove-score';
+    document.getElementById('preMoveLevel').textContent = 'NORMAL';
+    document.getElementById('preMoveLevel').className = 'badge badge-blue';
+    document.getElementById('preMoveLabel').textContent = score > 20 ? 'Mild compression building...' : 'Market quiet — no big move building';
+    document.getElementById('preMoveDir').textContent = '';
+    document.getElementById('preMoveDir').className = '';
+    document.getElementById('preMoveSignals').innerHTML = '';
+    document.getElementById('preMoveEta').textContent = '';
+    return;
+  }
+
+  // Alert active — determine level
+  const lvl = level.toLowerCase().includes('imminent') ? 'imminent' : level.toLowerCase().includes('hot') ? 'hot' : 'warm';
   card.className = 'card ' + lvl;
 
-  const score = alert.score || alert.Score || 0;
   document.getElementById('preMoveScore').textContent = score;
   document.getElementById('preMoveScore').className = 'premove-score ' + lvl;
 
@@ -878,16 +897,28 @@ connection.on('ReceivePreMoveAlert', (alert) => {
   levelEl.className = 'badge ' + (lvl === 'imminent' ? 'badge-red' : 'badge-gold');
 
   document.getElementById('preMoveLabel').textContent =
-    lvl === 'imminent' ? 'Big move in 1-2 candles!' : lvl === 'hot' ? 'Movement building!' : 'Compression detected';
+    lvl === 'imminent' ? 'BIG MOVE IN 1-2 CANDLES!' : lvl === 'hot' ? 'MOVEMENT BUILDING!' : 'Compression detected';
 
-  const sigs = alert.signals || alert.Signals || [];
-  document.getElementById('preMoveSignals').innerHTML = sigs.map(s => `<div>${s}</div>`).join('');
-
+  // Direction with BLINKING when HOT/IMMINENT
   const dirHint = alert.directionHint || alert.DirectionHint || '';
   const dirEl = document.getElementById('preMoveDir');
-  dirEl.textContent = dirHint;
-  dirEl.style.color = dirHint.includes('BULLISH') ? 'var(--green)' : dirHint.includes('BEARISH') ? 'var(--red)' : 'var(--t2)';
+  const isBearish = dirHint.includes('BEARISH');
+  const isBullish = dirHint.includes('BULLISH');
 
+  if ((lvl === 'hot' || lvl === 'imminent') && (isBearish || isBullish)) {
+    dirEl.textContent = isBearish ? '▼ LIKELY BEARISH — GET READY' : '▲ LIKELY BULLISH — GET READY';
+    dirEl.className = 'premove-dir-blink ' + (isBearish ? 'bearish' : 'bullish');
+  } else {
+    dirEl.textContent = dirHint || 'Direction unclear — wait for breakout';
+    dirEl.className = '';
+    dirEl.style.color = isBearish ? 'var(--red)' : isBullish ? 'var(--green)' : 'var(--t2)';
+  }
+
+  // Signals (conditions met)
+  const sigs = alert.signals || alert.Signals || [];
+  document.getElementById('preMoveSignals').innerHTML = sigs.slice(0, 3).map(s => `<div style="margin:2px 0">• ${s}</div>`).join('');
+
+  // ETA
   const eta = alert.expectedIn || alert.ExpectedIn || '';
   document.getElementById('preMoveEta').textContent = eta ? '⏱ Expected: ' + eta : '';
 });

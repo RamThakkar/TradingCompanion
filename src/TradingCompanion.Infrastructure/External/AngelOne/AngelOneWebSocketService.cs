@@ -170,9 +170,6 @@ public class AngelOneWebSocketService : BackgroundService
         // Subscribe to all symbols in SnapQuote mode (mode=3 gives full OHLCV)
         await SubscribeAsync(ct);
 
-        // Fetch market data (PDC) for all indices on connect — ensures change values are correct immediately
-        _ = FetchMarketDataAsync();
-
         // Process binary messages
         await ProcessBinaryMessagesAsync(ct);
     }
@@ -308,7 +305,10 @@ public class AngelOneWebSocketService : BackgroundService
             var isMarketHours = now.TimeOfDay >= new TimeSpan(9, 15, 0) && now.TimeOfDay <= new TimeSpan(15, 31, 0)
                                 && now.DayOfWeek != DayOfWeek.Saturday && now.DayOfWeek != DayOfWeek.Sunday;
 
-            // === PDC + CHANGE (simple: cache has PDC, fetched once at market open via FetchMarketDataAsync) ===
+            // === PDC + CHANGE ===
+            // PDC = yesterday's close (from DailyDataFetcherJob, runs at 9:15 AM)
+            // Source: DailyData.PDC field (calculated from yesterday's daily candle)
+            // NOT from Angel One Market Data API (their 'close' field is unreliable during market hours)
             var pdc = await _cacheService.GetAsync<decimal?>($"pdc:{symbol}");
             if (pdc == null || pdc <= 0)
             {
@@ -373,13 +373,6 @@ public class AngelOneWebSocketService : BackgroundService
             {
                 _lastVixFetchTime = now;
                 _ = FetchVIXAsync(); // Fire and forget — don't block tick processing
-            }
-
-            // Refresh market data (PDC for all indices) every 5 minutes
-            if ((now - _lastMarketDataFetchTime).TotalSeconds >= 300)
-            {
-                _lastMarketDataFetchTime = now;
-                _ = FetchMarketDataAsync();
             }
         }
         catch (Exception ex)
@@ -573,15 +566,12 @@ public class AngelOneWebSocketService : BackgroundService
                 var token = item.TryGetProperty("symbolToken", out var tokenProp) ? tokenProp.GetString() : "";
                 if (string.IsNullOrEmpty(token) || !_tokenToSymbol.TryGetValue(token, out var sym)) continue;
 
-                // "close" = previous day close (official from exchange)
+                // DO NOT use "close" field for PDC — Angel One returns wrong value during market hours
+                // PDC comes ONLY from DailyDataFetcherJob (yesterday's daily candle close — always correct)
+                // This method now only logs for debugging
                 var close = item.TryGetProperty("close", out var closeProp) ? closeProp.GetDecimal() : 0;
-
-                if (close > 0)
-                {
-                    await _cacheService.SetAsync($"pdc:{sym}", close, TimeSpan.FromHours(12));
-                }
-
-                _logger.LogDebug("Market data: {Symbol} PDC={Close}", sym, close);
+                var ltpVal = item.TryGetProperty("ltp", out var ltpPropVal) ? ltpPropVal.GetDecimal() : 0;
+                _logger.LogDebug("Market data (debug): {Symbol} LTP={Ltp} close_field={Close}", sym, ltpVal, close);
             }
         }
         catch (Exception ex)

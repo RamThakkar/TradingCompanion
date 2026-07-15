@@ -40,15 +40,16 @@ public class DailySignalTracker
             _consecutiveLosses.TryGetValue(key, out var current);
             _consecutiveLosses[key] = current + 1;
 
-            // Stage 13: 2 consecutive losses in same setup → disable for rest of session
-            if (_consecutiveLosses[key] >= 2)
+            // Stage 13: 4 consecutive losses in same setup → disable for rest of session
+            // (Testing with 4; will reduce to 2 when going live)
+            if (_consecutiveLosses[key] >= 4)
             {
                 _disabledSetups.Add(key);
             }
         }
     }
 
-    /// <summary>Check if a setup is disabled due to 2 consecutive losses today.</summary>
+    /// <summary>Check if a setup is disabled due to 4 consecutive losses today.</summary>
     public bool IsSetupDisabled(string setupName) =>
         _disabledSetups.Contains(setupName.ToUpper());
 }

@@ -38,7 +38,7 @@ public class BacktestEngine
     // Configurable parameters
     private const int MaxHoldCandles = 6;           // Extended from 4 → 6 to let trailing stops work
     private const int MaxTradesPerDay = 4;          // Max trades per symbol per day
-    private const int MaxConsecutiveLosses = 2;     // Stop after N consecutive losses
+    private const int MaxConsecutiveLosses = 4;     // Stop after N consecutive losses (testing; reduce to 2 for live)
     private const int CooldownMinutes = 30;         // Minutes between trades
     private static readonly TimeSpan CooldownStartTime = new(10, 30, 0); // Cooldown only after this time
 

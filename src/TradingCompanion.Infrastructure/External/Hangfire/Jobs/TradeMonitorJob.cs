@@ -323,7 +323,7 @@ public class TradeMonitorJob
 
             if (tracker.IsSetupDisabled(setupName))
             {
-                _logger.LogWarning("Stage 13: Setup '{Setup}' DISABLED for {Symbol} today (2 consecutive losses)",
+                _logger.LogWarning("Stage 13: Setup '{Setup}' DISABLED for {Symbol} today (4 consecutive losses)",
                     setupName, symbolCode);
             }
         }

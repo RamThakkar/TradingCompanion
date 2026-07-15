@@ -871,6 +871,22 @@ connection.on('ReceivePreMoveAlert', (alert) => {
   const shouldAlert = score >= 40;
 
   // Always show card — update with current state
+  const levelStr = (alert.level || alert.Level || 'Normal').toString().toLowerCase();
+
+  if (levelStr === 'marketclosed' || levelStr === 'market_closed') {
+    card.className = 'card';
+    document.getElementById('preMoveScore').textContent = '--';
+    document.getElementById('preMoveScore').className = 'premove-score';
+    document.getElementById('preMoveLevel').textContent = 'CLOSED';
+    document.getElementById('preMoveLevel').className = 'badge badge-red';
+    document.getElementById('preMoveLabel').textContent = 'Market closed — radar active 9:30 AM - 3:30 PM';
+    document.getElementById('preMoveDir').textContent = '';
+    document.getElementById('preMoveDir').className = '';
+    document.getElementById('preMoveSignals').innerHTML = '';
+    document.getElementById('preMoveEta').textContent = '';
+    return;
+  }
+
   if (!shouldAlert) {
     card.className = 'card';
     document.getElementById('preMoveScore').textContent = score;
@@ -918,9 +934,23 @@ connection.on('ReceivePreMoveAlert', (alert) => {
   const sigs = alert.signals || alert.Signals || [];
   document.getElementById('preMoveSignals').innerHTML = sigs.slice(0, 3).map(s => `<div style="margin:2px 0">• ${s}</div>`).join('');
 
-  // ETA
+  // ETA + Range levels + Warning
   const eta = alert.expectedIn || alert.ExpectedIn || '';
-  document.getElementById('preMoveEta').textContent = eta ? '⏱ Expected: ' + eta : '';
+  const rangeHigh = alert.rangeHigh || alert.RangeHigh || 0;
+  const rangeLow = alert.rangeLow || alert.RangeLow || 0;
+  const isBearDir = (alert.directionHint || alert.DirectionHint || '').includes('BEARISH');
+
+  let etaHtml = eta ? `<div>⏱ Expected: ${eta}</div>` : '';
+  if (rangeHigh > 0 && rangeLow > 0) {
+    etaHtml += `<div style="margin-top:6px;padding:6px;background:var(--bg);border-radius:4px;border:1px solid var(--brd)">`;
+    etaHtml += `<div style="font-size:9px;color:var(--t3);margin-bottom:3px">COMPRESSION RANGE</div>`;
+    etaHtml += `<div style="display:flex;justify-content:space-between;font-weight:700;font-size:12px">`;
+    etaHtml += `<span style="color:var(--red)">▼ ${rangeLow.toFixed(0)}</span>`;
+    etaHtml += `<span style="color:var(--green)">▲ ${rangeHigh.toFixed(0)}</span>`;
+    etaHtml += `</div></div>`;
+    etaHtml += `<div style="margin-top:6px;font-size:9px;color:var(--red);font-weight:600">⚠️ Don't trade yet. Wait for break ${isBearDir ? 'below ' + rangeLow.toFixed(0) : 'above ' + rangeHigh.toFixed(0)}.</div>`;
+  }
+  document.getElementById('preMoveEta').innerHTML = etaHtml;
 });
 
 // ===== SUBSCRIPTION CONFIRMATION =====

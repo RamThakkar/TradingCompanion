@@ -57,6 +57,15 @@ public class PreMoveAlertEngine
 
         if (candles.Count < 20) return alert;
 
+        // Skip when market is closed (before 9:30 AM or after 3:30 PM IST)
+        var istNow = DateTime.UtcNow.AddHours(5.5);
+        if (istNow.TimeOfDay < new TimeSpan(9, 30, 0) || istNow.TimeOfDay > new TimeSpan(15, 30, 0)
+            || istNow.DayOfWeek == DayOfWeek.Saturday || istNow.DayOfWeek == DayOfWeek.Sunday)
+        {
+            alert.Level = PreMoveLevel.MarketClosed;
+            return alert;
+        }
+
         var currentCandle = candles.Last();
         var atr = _indicatorService.CalculateATR(candles, 14);
         if (atr < 5) return alert;
@@ -170,6 +179,11 @@ public class PreMoveAlertEngine
         // Set direction hint (which way the move might go)
         if (alert.Level >= PreMoveLevel.Warm)
         {
+            // Calculate compression range (last 5 candles high/low)
+            var rangeCandles = candles.TakeLast(5);
+            alert.RangeHigh = rangeCandles.Max(c => c.High);
+            alert.RangeLow = rangeCandles.Min(c => c.Low);
+
             var ema = _indicatorService.CalculateEMA(candles, 20);
             if (currentCandle.Close > ema)
                 alert.DirectionHint = "Likely BULLISH (price above EMA)";
@@ -198,6 +212,11 @@ public class PreMoveAlert
     public string? DirectionHint { get; set; }
     public string? ExpectedIn { get; set; }
 
+    /// <summary>Compression range high — breakout above this = bullish</summary>
+    public decimal RangeHigh { get; set; }
+    /// <summary>Compression range low — break below this = bearish</summary>
+    public decimal RangeLow { get; set; }
+
     /// <summary>Should we show alert on dashboard?</summary>
     public bool ShouldAlert => Level >= PreMoveLevel.Warm;
 }
@@ -209,5 +228,6 @@ public enum PreMoveLevel
     Mild = 1,      // Some compression (no visual)
     Warm = 2,      // Alert visible — amber icon on dashboard
     Hot = 3,       // Flashing amber — "Get ready!"
-    Imminent = 4   // Flashing bright — "Move in 1-2 candles!"
+    Imminent = 4,  // Flashing bright — "Move in 1-2 candles!"
+    MarketClosed = 5 // Market not open — show "Market Closed"
 }

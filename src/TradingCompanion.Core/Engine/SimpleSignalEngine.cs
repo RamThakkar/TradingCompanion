@@ -521,11 +521,13 @@ public class SimpleSignalEngine
 }
 
 /// <summary>
-/// Tracks signals fired per day for duplicate detection, caps, and cooldown.
+/// Tracks signals fired per day for duplicate detection, caps, cooldown, and consecutive losses.
 /// </summary>
 public class DailySignalTracker
 {
     private readonly HashSet<string> _firedSetups = new();
+    private readonly Dictionary<string, int> _consecutiveLosses = new();
+    private readonly HashSet<string> _disabledSetups = new();
 
     public int TotalSignals { get; set; }
     public int EmaBounceCount { get; set; }
@@ -539,6 +541,31 @@ public class DailySignalTracker
         LastTradeCloseTime != DateTime.MinValue && (now - LastTradeCloseTime).TotalMinutes < 15;
 
     public void RecordTradeClose(DateTime closeTime) => LastTradeCloseTime = closeTime;
+
+    /// <summary>Record a trade result. If loss, increment consecutive count. If win, reset.</summary>
+    public void RecordTradeResult(string setupName, bool isWin)
+    {
+        var key = setupName.ToUpper();
+        if (isWin)
+        {
+            _consecutiveLosses[key] = 0;
+        }
+        else
+        {
+            _consecutiveLosses.TryGetValue(key, out var current);
+            _consecutiveLosses[key] = current + 1;
+
+            // Stage 13: 2 consecutive losses in same setup → disable for rest of session
+            if (_consecutiveLosses[key] >= 2)
+            {
+                _disabledSetups.Add(key);
+            }
+        }
+    }
+
+    /// <summary>Check if a setup is disabled due to 2 consecutive losses today.</summary>
+    public bool IsSetupDisabled(string setupName) =>
+        _disabledSetups.Contains(setupName.ToUpper());
 }
 
 /// <summary>

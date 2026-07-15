@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using TradingCompanion.Core.Engine;
 using TradingCompanion.Domain.Entities;
 using TradingCompanion.Domain.Enums;
 using TradingCompanion.Domain.Interfaces;
@@ -19,6 +20,7 @@ public class TradeMonitorJob
     private readonly IRedisCacheService _cacheService;
     private readonly IProbabilityEngine _probabilityEngine;
     private readonly IEventBroadcaster _eventBroadcaster;
+    private readonly SignalTrackerService _trackerService;
     private readonly ILogger<TradeMonitorJob> _logger;
 
     public TradeMonitorJob(
@@ -26,12 +28,14 @@ public class TradeMonitorJob
         IRedisCacheService cacheService,
         IProbabilityEngine probabilityEngine,
         IEventBroadcaster eventBroadcaster,
+        SignalTrackerService trackerService,
         ILogger<TradeMonitorJob> logger)
     {
         _unitOfWork = unitOfWork;
         _cacheService = cacheService;
         _probabilityEngine = probabilityEngine;
         _eventBroadcaster = eventBroadcaster;
+        _trackerService = trackerService;
         _logger = logger;
     }
 
@@ -166,6 +170,26 @@ public class TradeMonitorJob
         }
 
         _unitOfWork.TradeJournalRepository.Update(trade);
+
+        // Stage 13: Record trade result for consecutive-loss tracking
+        try
+        {
+            var symbolCode = trade.Symbol?.Code ?? "";
+            var setupName = trade.SetupUsed ?? "";
+            var isWin = status == TradeStatus.T1Hit || status == TradeStatus.T2Hit;
+            var dayKey = $"{symbolCode}_{DateTime.UtcNow:yyyy-MM-dd}";
+
+            var tracker = _trackerService.GetOrCreateTracker(dayKey);
+            tracker.RecordTradeResult(setupName, isWin);
+            tracker.RecordTradeClose(DateTime.UtcNow);
+
+            if (tracker.IsSetupDisabled(setupName))
+            {
+                _logger.LogWarning("Stage 13: Setup '{Setup}' DISABLED for {Symbol} today (2 consecutive losses)",
+                    setupName, symbolCode);
+            }
+        }
+        catch { }
 
         // 2. ALSO update the Signal table (so performance.html shows correct status)
         try

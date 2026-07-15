@@ -902,10 +902,10 @@ public class AngelOneWebSocketService : BackgroundService
             {
                 var grader = new SignalQualityGrader();
                 var nearestSR = srEngine.GetNearestLevel(result.BestSignal.EntryPrice, srLevels);
-                var isExpiry = context.IsExpiryDay || context.IsMonthlyExpiry;
+                var isExpiryForGrade = context.IsExpiryDay || context.IsMonthlyExpiry;
 
                 var gradeResult = grader.Grade(
-                    result.BestSignal, mtfAnalysis, nearestSR, context, context.TradesToday, isExpiry);
+                    result.BestSignal, mtfAnalysis, nearestSR, context, context.TradesToday, isExpiryForGrade);
 
                 if (gradeResult.ShouldBroadcast)
                 {

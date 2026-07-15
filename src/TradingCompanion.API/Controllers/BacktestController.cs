@@ -415,6 +415,89 @@ public class BacktestController : BaseApiController
             Alerts = alerts
         });
     }
+
+    /// <summary>
+    /// Backtest Compression Detection (Stage 5A) — shows when compression was detected
+    /// and what happened after (breakout direction + size).
+    /// POST /api/backtest/compression
+    /// </summary>
+    [HttpPost("compression")]
+    public async Task<IActionResult> RunCompressionBacktest([FromBody] RunBacktestRequest? request = null)
+    {
+        var symbol = request?.Symbol?.ToUpper() ?? "NIFTY";
+        var daysBack = request?.DaysBack > 0 ? request.DaysBack : 20;
+
+        var endDate = DateTime.Now;
+        var startDate = endDate.AddDays(-daysBack);
+
+        var candles = await _unitOfWork.CandleRepository.GetCandlesAsync(
+            symbol, TimeFrame.FiveMinute, startDate, endDate);
+
+        if (candles.Count < 30)
+            return Ok(new { Error = $"Not enough candles. Found: {candles.Count}" });
+
+        var compressionEngine = HttpContext.RequestServices.GetRequiredService<CompressionDetectionEngine>();
+
+        var detections = new List<object>();
+        var totalArmed = 0;
+        var breakoutsFollowed = 0;
+
+        for (int i = 24; i < candles.Count - 6; i++)
+        {
+            var lookback = candles.Skip(i - 24).Take(25).ToList();
+            var state = compressionEngine.Detect(symbol, lookback);
+
+            if (!state.IsArmed) continue;
+            totalArmed++;
+
+            // Check what happened in next 6 candles
+            var priceAtDetection = lookback.Last().Close;
+            var maxUp = 0m;
+            var maxDown = 0m;
+
+            for (int j = i + 1; j < Math.Min(i + 7, candles.Count); j++)
+            {
+                var fut = candles[j];
+                if (fut.High - priceAtDetection > maxUp) maxUp = fut.High - priceAtDetection;
+                if (priceAtDetection - fut.Low > maxDown) maxDown = priceAtDetection - fut.Low;
+            }
+
+            var actualDirection = maxUp > maxDown ? "UP" : "DOWN";
+            var actualMove = Math.Max(maxUp, maxDown);
+            if (actualMove > state.RangeWidth) breakoutsFollowed++;
+
+            detections.Add(new
+            {
+                Time = lookback.Last().Timestamp,
+                TimeIST = lookback.Last().Timestamp.AddHours(5.5).ToString("dd-MMM HH:mm"),
+                RangeHigh = Math.Round(state.RangeHigh, 0),
+                RangeLow = Math.Round(state.RangeLow, 0),
+                RangeWidth = Math.Round(state.RangeWidth, 0),
+                state.AtrContraction,
+                state.TouchesHigh,
+                state.TouchesLow,
+                state.VolumeDeclining,
+                ActualDirection = actualDirection,
+                ActualMove = Math.Round(actualMove, 0),
+                MoveExceededRange = actualMove > state.RangeWidth,
+                PriceAtDetection = Math.Round(priceAtDetection, 0)
+            });
+
+            i += 5; // Skip ahead
+        }
+
+        return Ok(new
+        {
+            Symbol = symbol,
+            Period = $"Last {daysBack} days",
+            TotalCandles = candles.Count,
+            CompressionsDetected = totalArmed,
+            BreakoutsFollowed = breakoutsFollowed,
+            HitRate = totalArmed > 0 ? Math.Round((decimal)breakoutsFollowed / totalArmed * 100, 1) : 0,
+            Detections = detections
+        });
+    }
+
     /// <summary>
     /// Backtest Day Classification — shows what each day would have been classified as.
     /// Cross-check against actual market behavior on TradingView.

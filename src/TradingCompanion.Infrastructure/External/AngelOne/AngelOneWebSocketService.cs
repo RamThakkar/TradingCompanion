@@ -688,6 +688,7 @@ public class AngelOneWebSocketService : BackgroundService
                 };
 
                 var alert = preMoveEngine.Analyze(symbolCode, candles, dailyData, preMoveContext);
+
                 _logger.LogDebug("PreMove {Symbol}: Score={Score} Level={Level} Candles={Count}",
                     symbolCode, alert.Score, alert.Level, candles.Count);
 

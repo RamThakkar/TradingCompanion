@@ -9,33 +9,27 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
 <style>
 :root{
-/* Light Theme (Default) — easy on eyes, professional like Zerodha Kite */
 --bg:#f5f7fa;--bg2:#ffffff;--card:#ffffff;--brd:#e2e8f0;--t1:#1a202c;--t2:#4a5568;--t3:#718096;
 --green:#0d9488;--gbg:rgba(13,148,136,.06);--red:#dc2626;--rbg:rgba(220,38,38,.06);
 --gold:#d97706;--goldbg:rgba(217,119,6,.06);--blue:#2563eb;--bbg:rgba(37,99,235,.06);
 --purple:#7c3aed;--pbg:rgba(124,58,237,.06);--r:8px;--rs:4px;
 --shadow:0 1px 3px rgba(0,0,0,.08)}
-
 [data-theme="dark"]{
 --bg:#1b2131;--bg2:#232d3f;--card:#2a3545;--brd:#374151;--t1:#e8edf5;--t2:#94a3b8;--t3:#64748b;
 --green:#26a69a;--gbg:rgba(38,166,154,.08);--red:#ef5350;--rbg:rgba(239,83,80,.08);
 --gold:#f59e0b;--goldbg:rgba(245,158,11,.08);--blue:#3b82f6;--bbg:rgba(59,130,246,.08);
 --purple:#8b5cf6;--pbg:rgba(139,92,246,.08);--r:8px;--rs:4px;
 --shadow:0 1px 3px rgba(0,0,0,.3)}
-
 *{margin:0;padding:0;box-sizing:border-box}
-body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--t1);min-height:100vh;overflow-x:hidden;font-size:13px;line-height:1.5}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--t1);min-height:100vh;font-size:13px;line-height:1.5}
 ::-webkit-scrollbar{width:5px}::-webkit-scrollbar-thumb{background:var(--brd);border-radius:3px}
 .dash{max-width:1520px;margin:0 auto;padding:12px 16px}
 </style>
-
 <style>
-/* Header */
 .hdr{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:var(--card);border:1px solid var(--brd);border-radius:var(--r);margin-bottom:10px;flex-wrap:wrap;gap:10px;box-shadow:var(--shadow)}
 .hdr-l{display:flex;align-items:center;gap:12px}
 .logo{font-size:17px;font-weight:700;color:var(--t1);letter-spacing:-.3px}
 .live-badge{font-size:9px;background:var(--gbg);color:var(--green);padding:3px 9px;border-radius:10px;font-weight:600}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
 .hdr-r{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .conn{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--t2)}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--red);transition:.3s}.dot.on{background:var(--green)}
@@ -45,22 +39,18 @@ body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg)
 .sess.closing{background:var(--rbg);color:var(--red)}.sess.closed{background:var(--bg);color:var(--t3)}
 .tcount{font-size:11px;color:var(--t2);font-weight:500}.tcount b{color:var(--gold)}
 .clock{font-size:11px;color:var(--t3);font-variant-numeric:tabular-nums;font-weight:500}
-/* Theme Toggle */
 .theme-btn{background:var(--bg);border:1px solid var(--brd);color:var(--t2);padding:4px 10px;border-radius:4px;font-size:10px;cursor:pointer;font-family:inherit;font-weight:500;transition:.15s}
 .theme-btn:hover{color:var(--t1);border-color:var(--t1)}
+</style>
 
-/* Tabs */
+<style>
 .tabs{display:flex;gap:0;background:var(--bg);padding:3px;border-radius:var(--rs);margin-bottom:10px;border:1px solid var(--brd)}
 .tab{padding:7px 22px;border:none;background:none;color:var(--t3);font-weight:500;font-size:12px;border-radius:var(--rs);cursor:pointer;font-family:inherit;transition:.15s}
 .tab:hover{color:var(--t1)}.tab.active{background:var(--card);color:var(--t1);border:1px solid var(--brd);box-shadow:var(--shadow)}
-
-/* Grid Layout */
 .grid{display:grid;grid-template-columns:1fr 320px;gap:10px}
 @media(max-width:1100px){.grid{grid-template-columns:1fr}}
 .main-col{display:flex;flex-direction:column;gap:10px}
 .side-col{display:flex;flex-direction:column;gap:10px}
-
-/* Cards */
 .card{background:var(--card);border:1px solid var(--brd);border-radius:var(--r);padding:14px;transition:.15s;box-shadow:var(--shadow)}
 .card-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--brd)}
 .card-t{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--t3)}
@@ -68,6 +58,13 @@ body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg)
 .badge-green{background:var(--gbg);color:var(--green)}.badge-red{background:var(--rbg);color:var(--red)}
 .badge-gold{background:var(--goldbg);color:var(--gold)}.badge-blue{background:var(--bbg);color:var(--blue)}
 .badge-purple{background:var(--pbg);color:var(--purple)}
+/* Engine State Bar */
+.engine-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+.engine-item{background:var(--card);border:1px solid var(--brd);border-radius:var(--rs);padding:10px 12px;box-shadow:var(--shadow)}
+.engine-label{font-size:8px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--t3);margin-bottom:4px}
+.engine-val{font-size:14px;font-weight:700}
+.engine-sub{font-size:9px;color:var(--t3);margin-top:2px}
+@media(max-width:800px){.engine-bar{grid-template-columns:repeat(2,1fr)}}
 
 /* Signal Card */
 .signal-card{border-left:3px solid var(--brd);padding:12px;margin-bottom:8px;border-radius:var(--rs);background:var(--bg);transition:.2s}
@@ -86,96 +83,43 @@ body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg)
 .sig-lv label{font-size:9px;color:var(--t3);text-transform:uppercase;display:block;margin-bottom:2px}
 .sig-lv span{font-size:14px;font-weight:600}
 .sig-lv.entry span{color:var(--blue)}.sig-lv.sl span{color:var(--red)}.sig-lv.tgt span{color:var(--green)}
-
-/* MTF Alignment */
-.mtf-row{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--brd)}
-.mtf-row:last-child{border-bottom:none}
-.mtf-tf{font-size:10px;font-weight:700;color:var(--t3);width:60px;text-transform:uppercase}
-.mtf-bar{flex:1;height:6px;background:var(--bg);border-radius:3px;overflow:hidden;position:relative}
-.mtf-fill{height:100%;border-radius:3px;transition:width .5s ease}
-.mtf-fill.bull{background:linear-gradient(90deg,var(--green),#00ffc8)}.mtf-fill.bear{background:linear-gradient(90deg,var(--red),#ff8a9e)}
-.mtf-label{font-size:10px;font-weight:600;width:50px;text-align:right}
-.mtf-label.bull{color:var(--green)}.mtf-label.bear{color:var(--red)}.mtf-label.neutral{color:var(--gold)}
-
-/* S/R Levels */
-.sr-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--brd)}
-.sr-row:last-child{border-bottom:none}
-.sr-price{font-size:12px;font-weight:700;width:70px;font-variant-numeric:tabular-nums}
-.sr-type{font-size:9px;font-weight:600;padding:2px 6px;border-radius:6px;width:28px;text-align:center}
-.sr-type.R{background:var(--rbg);color:var(--red)}.sr-type.S{background:var(--gbg);color:var(--green)}
-.sr-strength{flex:1;height:5px;background:var(--bg);border-radius:3px;overflow:hidden}
-.sr-str-fill{height:100%;border-radius:3px;background:var(--blue);transition:width .4s}
-.sr-touches{font-size:9px;color:var(--t3);width:30px;text-align:right}
-
-/* Fibonacci */
-.fib-row{display:flex;align-items:center;gap:6px;padding:5px 0}
-.fib-level{font-size:10px;color:var(--t3);width:40px}.fib-price{font-size:11px;font-weight:600;color:var(--t2)}
-.fib-bar{flex:1;height:3px;background:var(--bg);border-radius:2px;position:relative}
-.fib-mark{position:absolute;width:2px;height:10px;top:-3px;background:var(--gold);border-radius:1px}
-
-/* Daily P&L Widget */
-.pnl-grid{text-align:center}
-.pnl-main{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;margin-bottom:2px}
+/* Price */
+.price-row{display:flex;align-items:baseline;gap:10px;margin-bottom:3px}
+.price-val{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.price-chg{font-size:12px;font-weight:500;padding:3px 8px;border-radius:4px}
+.price-chg.up{background:var(--gbg);color:var(--green)}.price-chg.down{background:var(--rbg);color:var(--red)}
+.price-sub{font-size:11px;color:var(--t3)}
+/* P&L */
+.pnl-main{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;margin-bottom:2px}
 .pnl-main.profit{color:var(--green)}.pnl-main.loss{color:var(--red)}.pnl-main.flat{color:var(--t2)}
-.pnl-amount{font-size:11px;color:var(--t2);margin-bottom:8px}
-.pnl-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:8px}
-.pnl-stat{text-align:center;padding:4px 2px;background:var(--bg2);border-radius:var(--rs)}
-.pnl-stat-val{display:block;font-size:13px;font-weight:600;color:var(--t1)}
+.pnl-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
+.pnl-stat{text-align:center;padding:6px 4px;background:var(--bg2);border-radius:var(--rs)}
+.pnl-stat-val{display:block;font-size:14px;font-weight:700;color:var(--t1)}
 .pnl-stat-val.pnl-win{color:var(--green)}.pnl-stat-val.pnl-loss{color:var(--red)}
-.pnl-stat-lbl{font-size:7px;color:var(--t3);text-transform:uppercase;letter-spacing:.3px}
-.pnl-risk{font-size:8px;color:var(--t3);padding-top:4px;border-top:1px solid var(--brd)}
-#preMoveCard{transition:.3s}
+.pnl-stat-lbl{font-size:8px;color:var(--t3);text-transform:uppercase;letter-spacing:.5px}
+
+/* PreMove */
 #preMoveCard.warm{border-color:var(--gold);box-shadow:0 0 12px rgba(255,184,48,.15)}
 #preMoveCard.hot{border-color:var(--gold);animation:alertPulse 1.5s infinite}
 #preMoveCard.imminent{border-color:var(--red);animation:alertPulse 0.8s infinite}
 @keyframes alertPulse{0%,100%{box-shadow:0 0 8px rgba(255,184,48,.2)}50%{box-shadow:0 0 24px rgba(255,184,48,.5)}}
 @keyframes blinkText{0%,100%{opacity:1}50%{opacity:0.3}}
 .premove-dir-blink{animation:blinkText 1s infinite;font-size:16px !important;font-weight:900 !important}
-.premove-dir-blink.bearish{color:var(--red) !important}
-.premove-dir-blink.bullish{color:var(--green) !important}
+.premove-dir-blink.bearish{color:var(--red) !important}.premove-dir-blink.bullish{color:var(--green) !important}
 .premove-score{font-size:32px;font-weight:900;text-align:center;margin-bottom:4px;font-variant-numeric:tabular-nums}
 .premove-score.warm{color:var(--gold)}.premove-score.hot{color:var(--gold)}.premove-score.imminent{color:var(--red)}
-.premove-label{text-align:center;font-size:11px;color:var(--t2);margin-bottom:10px;font-weight:600}
-.premove-signals{font-size:11px;color:var(--t2);line-height:1.8}
-.premove-signals div{padding:3px 0;border-bottom:1px solid var(--brd)}
-.premove-signals div:last-child{border-bottom:none}
-.premove-signals div::before{content:"⚡ ";opacity:.6}
-.premove-direction{margin-top:10px;font-size:12px;font-weight:700;text-align:center;padding:6px;border-radius:8px;background:var(--bg2)}
-.premove-eta{text-align:center;font-size:10px;color:var(--t3);margin-top:6px}
-.pnl-main{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;margin-bottom:2px}
-.pnl-main.profit{color:var(--green)}.pnl-main.loss{color:var(--red)}.pnl-main.flat{color:var(--t2)}
-.pnl-amount{font-size:12px;color:var(--t2);margin-bottom:10px}
-.pnl-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
-.pnl-stat{text-align:center;padding:6px 4px;background:var(--bg2);border-radius:var(--rs)}
-.pnl-stat-val{display:block;font-size:14px;font-weight:700;color:var(--t1)}
-.pnl-stat-val.pnl-win{color:var(--green)}.pnl-stat-val.pnl-loss{color:var(--red)}
-.pnl-stat-lbl{font-size:8px;color:var(--t3);text-transform:uppercase;letter-spacing:.5px}
-.pnl-risk{font-size:9px;color:var(--t3);padding-top:6px;border-top:1px solid var(--brd)}
-
-/* Price Display */
-.price-row{display:flex;align-items:baseline;gap:10px;margin-bottom:3px}
-.price-val{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
-.price-chg{font-size:12px;font-weight:500;padding:3px 8px;border-radius:4px}
-.price-chg.up{background:var(--gbg);color:var(--green)}.price-chg.down{background:var(--rbg);color:var(--red)}
-.price-sub{font-size:11px;color:var(--t3)}
-
-/* Empty State */
+/* Empty & Animations */
 .empty{text-align:center;padding:30px 16px;color:var(--t3)}
 .empty-icon{font-size:28px;margin-bottom:8px;opacity:.4}
 .empty-msg{font-size:12px}
-
-/* Animations */
 @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 .fade-in{animation:fadeIn .4s ease}
-@keyframes slideIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:translateX(0)}}
-.slide-in{animation:slideIn .3s ease}
-
-/* Expiry Alert */
-.expiry-alert{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px;background:linear-gradient(135deg,rgba(255,184,48,.12),rgba(255,77,106,.08));border:1px solid var(--gold);border-radius:var(--rs);margin-bottom:12px;animation:expiryPulse 2s infinite}
-@keyframes expiryPulse{0%,100%{border-color:var(--gold);box-shadow:0 0 8px rgba(255,184,48,.2)}50%{border-color:var(--red);box-shadow:0 0 16px rgba(255,77,106,.3)}}
-.expiry-blink{animation:blink 1s step-end infinite;font-size:14px}
-@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
-#expiryText{font-size:11px;font-weight:700;color:var(--gold);letter-spacing:.5px;text-align:center}
+/* Compression indicator */
+.comp-bar{height:6px;background:var(--bg);border-radius:3px;overflow:hidden;margin-top:6px}
+.comp-fill{height:100%;border-radius:3px;transition:width .5s}
+.comp-fill.armed{background:linear-gradient(90deg,var(--gold),var(--red))}
+.comp-fill.compressed{background:var(--gold)}
+.comp-fill.none{background:var(--brd)}
 </style>
 </head>
 
@@ -188,11 +132,11 @@ body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg)
       <span class="live-badge">● LIVE</span>
     </div>
     <div class="hdr-r">
-      <a href="/analysis.html" style="font-size:11px;color:var(--t2);text-decoration:none;padding:4px 10px;border:1px solid var(--brd);border-radius:8px;transition:.2s" onmouseover="this.style.color='var(--t1)';this.style.borderColor='var(--t1)'" onmouseout="this.style.color='var(--t2)';this.style.borderColor='var(--brd)'">📊 Analysis</a>
-      <button class="theme-btn" onclick="toggleTheme()" id="themeBtn">🌙 Dark</button>
+      <a href="/analysis.html" style="font-size:11px;color:var(--t2);text-decoration:none;padding:4px 10px;border:1px solid var(--brd);border-radius:8px;transition:.2s" onmouseover="this.style.color='var(--t1)'" onmouseout="this.style.color='var(--t2)'">Analysis</a>
+      <button class="theme-btn" onclick="toggleTheme()" id="themeBtn">Dark</button>
       <div class="conn"><div class="dot" id="connDot"></div><span id="connText">Connecting...</span></div>
       <div class="sess closed" id="sessionBadge">CLOSED</div>
-      <div class="tcount">Trades: <b id="tradeCount">0</b>/4</div>
+      <div class="tcount">Trades: <b id="tradeCount">0</b>/3</div>
       <div class="clock" id="clock">--:--:--</div>
     </div>
   </div>
@@ -204,12 +148,30 @@ body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg)
     <button class="tab" data-sym="SENSEX" onclick="switchSymbol('SENSEX')">SENSEX</button>
   </div>
 
-  <!-- Expiry Alert Banner (shown only on expiry day for active symbol) -->
-  <div class="expiry-alert" id="expiryAlert" style="display:none">
-    <span class="expiry-blink">⚠️</span>
-    <span id="expiryText">EXPIRY DAY</span>
-    <span class="expiry-blink">⚠️</span>
+  <!-- Engine State Bar (NEW — Day Classification + Compression + Setups) -->
+  <div class="engine-bar">
+    <div class="engine-item" id="engineDayType">
+      <div class="engine-label">Day Type</div>
+      <div class="engine-val" id="dayTypeVal">Pending</div>
+      <div class="engine-sub" id="dayTypeSub">Classified after 9:45 AM</div>
+    </div>
+    <div class="engine-item" id="engineCompression">
+      <div class="engine-label">Compression</div>
+      <div class="engine-val" id="compVal">None</div>
+      <div class="comp-bar"><div class="comp-fill none" id="compFill" style="width:0%"></div></div>
+    </div>
+    <div class="engine-item" id="engineSetups">
+      <div class="engine-label">Active Setups</div>
+      <div class="engine-val" id="setupsVal">--</div>
+      <div class="engine-sub" id="setupsSub">Waiting for classification</div>
+    </div>
+    <div class="engine-item" id="engineCooldown">
+      <div class="engine-label">Status</div>
+      <div class="engine-val" id="statusVal">Ready</div>
+      <div class="engine-sub" id="statusSub">0/3 signals today</div>
+    </div>
   </div>
+
 
   <!-- Main Grid -->
   <div class="grid">
@@ -242,761 +204,444 @@ body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg)
 
     <!-- Side Column -->
     <div class="side-col">
-      <!-- Pre-Move Alert -->
-      <!-- Pre-Move Alert (PRIMARY — always visible on top) -->
+      <!-- Movement Radar (PreMove — kept as-is) -->
       <div class="card" id="preMoveCard">
-        <div class="card-h"><span class="card-t">⚡ Movement Radar</span><span class="badge badge-blue" id="preMoveLevel">NORMAL</span></div>
+        <div class="card-h"><span class="card-t">Movement Radar</span><span class="badge badge-blue" id="preMoveLevel">NORMAL</span></div>
         <div id="preMoveBody">
           <div class="premove-score" id="preMoveScore">0</div>
-          <div class="premove-label" id="preMoveLabel">Market quiet — no big move building</div>
-          <div class="premove-direction" id="preMoveDir" style="font-size:14px;font-weight:800;text-align:center;margin:8px 0;min-height:20px"></div>
-          <div class="premove-signals" id="preMoveSignals" style="font-size:10px;color:var(--t3);text-align:center"></div>
-          <div class="premove-eta" id="preMoveEta" style="font-size:10px;color:var(--t2);text-align:center;margin-top:4px"></div>
+          <div style="text-align:center;font-size:11px;color:var(--t2);margin-bottom:8px" id="preMoveLabel">Market quiet</div>
+          <div style="font-size:14px;font-weight:800;text-align:center;margin:6px 0" id="preMoveDir"></div>
+          <div style="font-size:10px;color:var(--t3);text-align:center" id="preMoveSignals"></div>
+          <div style="font-size:10px;color:var(--t2);text-align:center;margin-top:4px" id="preMoveEta"></div>
         </div>
       </div>
 
       <!-- Daily P&L -->
-      <div class="card" id="pnlCard">
+      <div class="card">
         <div class="card-h"><span class="card-t">Today's P&L</span><span class="badge badge-green" id="pnlStatus">Active</span></div>
-        <div class="pnl-grid">
+        <div>
           <div class="pnl-main" id="pnlMain">+0 pts</div>
-          <div class="pnl-amount" id="pnlAmount">₹0</div>
+          <div style="font-size:12px;color:var(--t2);margin-bottom:8px" id="pnlAmount">₹0</div>
           <div class="pnl-stats">
             <div class="pnl-stat"><span class="pnl-stat-val pnl-win" id="pnlWins">0</span><span class="pnl-stat-lbl">Wins</span></div>
             <div class="pnl-stat"><span class="pnl-stat-val pnl-loss" id="pnlLosses">0</span><span class="pnl-stat-lbl">Losses</span></div>
-            <div class="pnl-stat"><span class="pnl-stat-val" id="pnlRemaining">4</span><span class="pnl-stat-lbl">Left</span></div>
+            <div class="pnl-stat"><span class="pnl-stat-val" id="pnlRemaining">3</span><span class="pnl-stat-lbl">Left</span></div>
             <div class="pnl-stat"><span class="pnl-stat-val" id="pnlWinRate">0%</span><span class="pnl-stat-lbl">Win Rate</span></div>
           </div>
-          <div class="pnl-risk" id="pnlRisk">Risk: 1% per trade | Capital: ₹5,00,000</div>
         </div>
       </div>
 
-      <!-- MTF Alignment -->
+      <!-- Live Indicators (compact) -->
       <div class="card">
-        <div class="card-h"><span class="card-t">MTF Alignment</span><span class="badge badge-gold" id="mtfStatus">--</span></div>
-        <div id="mtfPanel">
-          <div class="mtf-row"><span class="mtf-tf">Daily</span><div class="mtf-bar"><div class="mtf-fill bull" id="mtfDaily" style="width:50%"></div></div><span class="mtf-label neutral" id="mtfDailyLbl">--</span></div>
-          <div class="mtf-row"><span class="mtf-tf">1 Hour</span><div class="mtf-bar"><div class="mtf-fill bull" id="mtf1H" style="width:50%"></div></div><span class="mtf-label neutral" id="mtf1HLbl">--</span></div>
-          <div class="mtf-row"><span class="mtf-tf">15 Min</span><div class="mtf-bar"><div class="mtf-fill bull" id="mtf15M" style="width:50%"></div></div><span class="mtf-label neutral" id="mtf15MLbl">--</span></div>
-          <div class="mtf-row"><span class="mtf-tf">5 Min</span><div class="mtf-bar"><div class="mtf-fill bull" id="mtf5M" style="width:50%"></div></div><span class="mtf-label neutral" id="mtf5MLbl">--</span></div>
-        </div>
-      </div>
-
-      <!-- Live Indicators -->
-      <div class="card">
-        <div class="card-h"><span class="card-t">Indicators (Live)</span><span class="badge badge-blue" id="indStatus">--</span></div>
-        <div id="indicatorsPanel">
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-            <div style="padding:6px;background:var(--bg);border-radius:var(--rs);border-left:2px solid var(--brd)" id="indEMA">
-              <div style="font-size:8px;color:var(--t3);text-transform:uppercase">EMA 20</div>
-              <div style="font-size:14px;font-weight:600" id="indEMAVal">--</div>
-            </div>
-            <div style="padding:6px;background:var(--bg);border-radius:var(--rs);border-left:2px solid var(--brd)" id="indATR">
-              <div style="font-size:8px;color:var(--t3);text-transform:uppercase">ATR 14</div>
-              <div style="font-size:14px;font-weight:600" id="indATRVal">--</div>
-            </div>
-            <div style="padding:6px;background:var(--bg);border-radius:var(--rs);border-left:2px solid var(--brd)" id="indADX">
-              <div style="font-size:8px;color:var(--t3);text-transform:uppercase">ADX</div>
-              <div style="font-size:14px;font-weight:600" id="indADXVal">--</div>
-            </div>
-            <div style="padding:6px;background:var(--bg);border-radius:var(--rs);border-left:2px solid var(--brd)" id="indRSI">
-              <div style="font-size:8px;color:var(--t3);text-transform:uppercase">RSI 14</div>
-              <div style="font-size:14px;font-weight:600" id="indRSIVal">--</div>
-            </div>
-            <div style="padding:6px;background:var(--bg);border-radius:var(--rs);border-left:2px solid var(--brd)" id="indVWAP">
-              <div style="font-size:8px;color:var(--t3);text-transform:uppercase">VWAP</div>
-              <div style="font-size:14px;font-weight:600" id="indVWAPVal">--</div>
-            </div>
-            <div style="padding:6px;background:var(--bg);border-radius:var(--rs);border-left:2px solid var(--brd)" id="indVIX">
-              <div style="font-size:8px;color:var(--t3);text-transform:uppercase">India VIX</div>
-              <div style="font-size:14px;font-weight:600" id="indVIXVal">--</div>
-            </div>
+        <div class="card-h"><span class="card-t">Indicators</span><span class="badge badge-blue" id="indStatus">--</span></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+          <div style="padding:6px;background:var(--bg);border-radius:var(--rs);border-left:2px solid var(--brd)" id="indATR">
+            <div style="font-size:8px;color:var(--t3);text-transform:uppercase">ATR 14</div>
+            <div style="font-size:14px;font-weight:600" id="indATRVal">--</div>
           </div>
-        </div>
-      </div>
-
-      <!-- Support & Resistance -->
-      <div class="card">
-        <div class="card-h"><span class="card-t">Key S/R Levels</span><span class="badge badge-green" id="srCount">0</span></div>
-        <div id="srPanel">
-          <div class="empty"><div class="empty-msg">S/R levels load at market open</div></div>
-        </div>
-      </div>
-
-      <!-- Fibonacci -->
-      <div class="card">
-        <div class="card-h"><span class="card-t">Fibonacci (Prev Day)</span></div>
-        <div id="fibPanel">
-          <div class="empty"><div class="empty-msg">Fibonacci levels calculated from previous day range</div></div>
+          <div style="padding:6px;background:var(--bg);border-radius:var(--rs);border-left:2px solid var(--brd)" id="indVIX">
+            <div style="font-size:8px;color:var(--t3);text-transform:uppercase">India VIX</div>
+            <div style="font-size:14px;font-weight:600" id="indVIXVal">--</div>
+          </div>
+          <div style="padding:6px;background:var(--bg);border-radius:var(--rs);border-left:2px solid var(--brd)" id="indADX">
+            <div style="font-size:8px;color:var(--t3);text-transform:uppercase">ADX</div>
+            <div style="font-size:14px;font-weight:600" id="indADXVal">--</div>
+          </div>
+          <div style="padding:6px;background:var(--bg);border-radius:var(--rs);border-left:2px solid var(--brd)" id="indRSI">
+            <div style="font-size:8px;color:var(--t3);text-transform:uppercase">RSI 14</div>
+            <div style="font-size:14px;font-weight:600" id="indRSIVal">--</div>
+          </div>
         </div>
       </div>
     </div>
   </div>
 </div>
 
+
 <script>
-// Theme toggle (Light default, Dark optional)
-function toggleTheme() {
-  const html = document.documentElement;
-  const btn = document.getElementById('themeBtn');
-  if (html.getAttribute('data-theme') === 'dark') {
-    html.removeAttribute('data-theme');
-    btn.textContent = '🌙 Dark';
-    localStorage.setItem('tc-theme', 'light');
-  } else {
-    html.setAttribute('data-theme', 'dark');
-    btn.textContent = '☀️ Light';
-    localStorage.setItem('tc-theme', 'dark');
-  }
-}
-// Load saved theme preference
-(function() {
-  const saved = localStorage.getItem('tc-theme');
-  if (saved === 'dark') {
-    document.documentElement.setAttribute('data-theme', 'dark');
-    document.getElementById('themeBtn').textContent = '☀️ Light';
-  }
-})();
+// Theme
+function toggleTheme(){const h=document.documentElement,b=document.getElementById('themeBtn');if(h.getAttribute('data-theme')==='dark'){h.removeAttribute('data-theme');b.textContent='Dark';localStorage.setItem('tc-theme','light')}else{h.setAttribute('data-theme','dark');b.textContent='Light';localStorage.setItem('tc-theme','dark')}}
+(function(){if(localStorage.getItem('tc-theme')==='dark'){document.documentElement.setAttribute('data-theme','dark');document.getElementById('themeBtn').textContent='Light'}})();
 
 // State
 const state = {
-  activeSymbol: 'NIFTY',
-  signals: { NIFTY: [], BANKNIFTY: [], SENSEX: [] },
-  prices: { NIFTY: { ltp: 0, change: 0, pct: 0 }, BANKNIFTY: { ltp: 0, change: 0, pct: 0 }, SENSEX: { ltp: 0, change: 0, pct: 0 } },
-  mtf: { NIFTY: {}, BANKNIFTY: {}, SENSEX: {} },
-  sr: { NIFTY: [], BANKNIFTY: [], SENSEX: [] },
-  fib: { NIFTY: [], BANKNIFTY: [], SENSEX: [] },
-  pnl: { netPoints: 0, netAmount: 0, wins: 0, losses: 0, remaining: 4, winRate: 0, canTrade: true },
-  tradeCount: 0,
-  connected: false,
-  indicators: { NIFTY: {}, BANKNIFTY: {}, SENSEX: {} },
-  expiryData: {} // Dynamic expiry dates from API: { NIFTY: "2026-07-15", ... }
+  activeSymbol:'NIFTY',
+  signals:{NIFTY:[],BANKNIFTY:[],SENSEX:[]},
+  prices:{NIFTY:{ltp:0,change:0,pct:0},BANKNIFTY:{ltp:0,change:0,pct:0},SENSEX:{ltp:0,change:0,pct:0}},
+  pnl:{netPoints:0,netAmount:0,wins:0,losses:0,remaining:3,winRate:0,canTrade:true},
+  engine:{NIFTY:{},BANKNIFTY:{},SENSEX:{}},
+  tradeCount:0,connected:false
 };
 
 // Clock
-function updateClock() {
-  const now = new Date();
-  document.getElementById('clock').textContent = now.toLocaleTimeString('en-IN', { hour12: false, timeZone: 'Asia/Kolkata' });
-  updateSession(now);
+function updateClock(){
+  const now=new Date();
+  document.getElementById('clock').textContent=now.toLocaleTimeString('en-IN',{hour12:false,timeZone:'Asia/Kolkata'});
+  const ist=new Date(now.toLocaleString('en-US',{timeZone:'Asia/Kolkata'}));
+  const h=ist.getHours(),m=ist.getMinutes(),t=h*60+m;
+  const badge=document.getElementById('sessionBadge');
+  const day=ist.getDay();
+  if(day===0||day===6){badge.className='sess closed';badge.textContent='WEEKEND';return}
+  if(t<555){badge.className='sess pre';badge.textContent='PRE-MARKET'}
+  else if(t<630){badge.className='sess morning';badge.textContent='MORNING'}
+  else if(t<645){badge.className='sess main';badge.textContent='MAIN'}
+  else if(t<780){badge.className='sess lunch';badge.textContent='DEAD ZONE'}
+  else if(t<930){badge.className='sess main';badge.textContent='MAIN'}
+  else if(t<=945){badge.className='sess closing';badge.textContent='CLOSING'}
+  else{badge.className='sess closed';badge.textContent='CLOSED'}
 }
-setInterval(updateClock, 1000);
-updateClock();
-updateExpiryAlert(); // Check expiry on page load
+setInterval(updateClock,1000);updateClock();
 
-// Session detection
-function updateSession(now) {
-  const ist = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
-  const h = ist.getHours(), m = ist.getMinutes(), t = h * 60 + m;
-  const badge = document.getElementById('sessionBadge');
-  const day = ist.getDay();
-  if (day === 0 || day === 6) { badge.className = 'sess closed'; badge.textContent = 'WEEKEND'; return; }
-  if (t < 555) { badge.className = 'sess pre'; badge.textContent = 'PRE-MARKET'; }
-  else if (t < 630) { badge.className = 'sess morning'; badge.textContent = '⚡ MORNING'; }
-  else if (t < 660) { badge.className = 'sess main'; badge.textContent = 'MAIN SESSION'; }
-  else if (t < 780) { badge.className = 'sess lunch'; badge.textContent = 'LUNCH ZONE'; }
-  else if (t < 930) { badge.className = 'sess main'; badge.textContent = 'MAIN SESSION'; }
-  else if (t <= 945) { badge.className = 'sess closing'; badge.textContent = 'CLOSING'; }
-  else { badge.className = 'sess closed'; badge.textContent = 'CLOSED'; }
-}
-
-// Symbol switching
-function switchSymbol(sym) {
-  state.activeSymbol = sym;
-  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.sym === sym));
-  renderPrice();
-  renderSignals();
-  renderMTF();
-  renderSR();
-  renderFib();
-  renderIndicators();
-  updateExpiryAlert();
+function switchSymbol(sym){
+  state.activeSymbol=sym;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.sym===sym));
+  renderPrice();renderSignals();renderEngine();
 }
 
-// Expiry Alert — shows blinking warning on expiry day for active symbol
-function updateExpiryAlert() {
-  const el = document.getElementById('expiryAlert');
-  const textEl = document.getElementById('expiryText');
-  const sym = state.activeSymbol;
-  const now = new Date();
-  const day = now.getDay(); // 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
-
-  // Expiry schedule: NIFTY=Tuesday(2), SENSEX=Thursday(4), BANKNIFTY=last Wednesday
-  let isExpiry = false;
-  let msg = '';
-
-  if (sym === 'NIFTY' && day === 2) {
-    isExpiry = true;
-    msg = 'NIFTY WEEKLY EXPIRY TODAY — Expect range-bound action. High premium decay. Avoid directional trades after 1:30 PM. Trade with reduced size.';
-  } else if (sym === 'SENSEX' && day === 4) {
-    isExpiry = true;
-    msg = 'SENSEX WEEKLY EXPIRY TODAY — Expect pin to max-pain level. Avoid fresh positions after 2 PM. Watch for last-hour short covering.';
-  } else if (sym === 'BANKNIFTY' && day === 3) {
-    // Check if last Wednesday of month
-    const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-    let lastWed = lastDay;
-    while (lastWed.getDay() !== 3) lastWed.setDate(lastWed.getDate() - 1);
-    if (now.getDate() === lastWed.getDate()) {
-      isExpiry = true;
-      msg = 'BANKNIFTY MONTHLY EXPIRY TODAY — High volatility expected. Institutional unwinding 1-3 PM. Be cautious with position sizes.';
-    }
-  }
-
-  // Also check if ExpiryService has dynamic data (via API response)
-  if (state.expiryData && state.expiryData[sym]) {
-    const expiryDate = state.expiryData[sym];
-    const today = now.toISOString().split('T')[0];
-    if (expiryDate === today) {
-      isExpiry = true;
-      if (!msg) msg = `${sym} EXPIRY TODAY — Market likely range-bound. Reduce position size. Avoid trading last 1 hour.`;
-    }
-  }
-
-  if (isExpiry) {
-    el.style.display = 'flex';
-    textEl.textContent = msg;
-  } else {
-    el.style.display = 'none';
-  }
-}
 
 // Render price
-function renderPrice() {
-  const p = state.prices[state.activeSymbol];
-  const ltpEl = document.getElementById('ltp');
-  const chgEl = document.getElementById('chg');
-  const subEl = document.getElementById('priceSub');
-  if (!p || !p.ltp) { ltpEl.textContent = '--'; chgEl.textContent = '0.00%'; chgEl.className = 'price-chg'; return; }
-  ltpEl.textContent = p.ltp.toFixed(2);
-  const pct = p.pct || 0;
-  chgEl.textContent = (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%';
-  chgEl.className = 'price-chg ' + (pct >= 0 ? 'up' : 'down');
-  const changeColor = p.change >= 0 ? 'var(--green)' : 'var(--red)';
-  subEl.textContent = `Change: ${(p.change >= 0 ? '+' : '')}${p.change.toFixed(2)} pts`;
-  subEl.style.color = changeColor;
+function renderPrice(){
+  const p=state.prices[state.activeSymbol];
+  const ltpEl=document.getElementById('ltp'),chgEl=document.getElementById('chg'),subEl=document.getElementById('priceSub');
+  if(!p||!p.ltp){ltpEl.textContent='--';chgEl.textContent='0.00%';chgEl.className='price-chg';return}
+  ltpEl.textContent=p.ltp.toFixed(2);
+  const pct=p.pct||0;
+  chgEl.textContent=(pct>=0?'+':'')+pct.toFixed(2)+'%';
+  chgEl.className='price-chg '+(pct>=0?'up':'down');
+  subEl.textContent=`Change: ${(p.change>=0?'+':'')}${p.change.toFixed(2)} pts`;
+  subEl.style.color=p.change>=0?'var(--green)':'var(--red)';
 }
+
+// Render Engine State Bar
+function renderEngine(){
+  const e=state.engine[state.activeSymbol]||{};
+  // Day Type
+  const dtVal=document.getElementById('dayTypeVal');
+  const dtSub=document.getElementById('dayTypeSub');
+  const dayType=e.dayType||'Pending';
+  dtVal.textContent=dayType.replace('Day','');
+  dtVal.style.color=dayType==='TrendDay'?'var(--green)':dayType==='RangeDay'?'var(--gold)':dayType==='VolatileEventDay'?'var(--red)':dayType==='LowVolatilityDay'?'var(--t3)':'var(--t2)';
+  dtSub.textContent=e.dayConfidence?`${e.dayConfidence}% confidence`:'Classified after 9:45 AM';
+
+  // Compression
+  const compVal=document.getElementById('compVal');
+  const compFill=document.getElementById('compFill');
+  if(e.isArmed){compVal.textContent='ARMED';compVal.style.color='var(--red)';compFill.style.width='100%';compFill.className='comp-fill armed'}
+  else if(e.isCompressed){compVal.textContent='Compressing';compVal.style.color='var(--gold)';compFill.style.width='70%';compFill.className='comp-fill compressed'}
+  else{compVal.textContent='None';compVal.style.color='var(--t3)';compFill.style.width='0%';compFill.className='comp-fill none'}
+
+  // Active Setups
+  const setupsVal=document.getElementById('setupsVal');
+  const setupsSub=document.getElementById('setupsSub');
+  const setups=[];
+  if(e.setupORBActive&&!e.isORBDisabled)setups.push('ORB');
+  if(e.setupCompressionActive&&!e.isCompressionDisabled)setups.push('Compression');
+  setupsVal.textContent=setups.length?setups.join(' + '):'None';
+  const disabled=[];
+  if(e.isORBDisabled)disabled.push('ORB(2L)');
+  if(e.isCompressionDisabled)disabled.push('Comp(2L)');
+  setupsSub.textContent=disabled.length?`Disabled: ${disabled.join(', ')}`:(setups.length?'Ready to fire':'Waiting for day type');
+
+  // Status
+  const statusVal=document.getElementById('statusVal');
+  const statusSub=document.getElementById('statusSub');
+  if(e.isCooldown){statusVal.textContent='Cooldown';statusVal.style.color='var(--gold)';statusSub.textContent='15-min wait after last trade'}
+  else if((e.signalsToday||0)>=3){statusVal.textContent='Done';statusVal.style.color='var(--t3)';statusSub.textContent='3/3 signals reached'}
+  else{statusVal.textContent='Ready';statusVal.style.color='var(--green)';statusSub.textContent=`${e.signalsToday||0}/3 signals today`}
+}
+
 
 // Render signals
-function renderSignals() {
-  const sigs = state.signals[state.activeSymbol] || [];
-  const box = document.getElementById('signalBox');
-  const hist = document.getElementById('signalHistory');
-  document.getElementById('sigCount').textContent = sigs.length;
-  if (!sigs.length) {
-    box.innerHTML = '<div class="empty"><div class="empty-icon">📡</div><div class="empty-msg">No signals yet. Engine active during market hours.</div></div>';
-    hist.innerHTML = '<div class="empty"><div class="empty-msg">Signals will appear here during market hours</div></div>';
+function renderSignals(){
+  const sigs=state.signals[state.activeSymbol]||[];
+  const box=document.getElementById('signalBox');
+  const hist=document.getElementById('signalHistory');
+  document.getElementById('sigCount').textContent=sigs.length;
+  if(!sigs.length){
+    box.innerHTML='<div class="empty"><div class="empty-icon">📡</div><div class="empty-msg">No signals yet. Engine active during market hours.</div></div>';
+    hist.innerHTML='<div class="empty"><div class="empty-msg">Signals will appear here during market hours</div></div>';
     return;
   }
-  // Latest
-  const latest = sigs[0];
-  box.innerHTML = renderSignalCard(latest, true);
-  document.getElementById('signalTime').textContent = latest.time || '--';
-  // History
-  if (sigs.length > 1) {
-    hist.innerHTML = sigs.slice(1, 6).map(s => renderSignalCard(s, false)).join('');
-  } else {
-    hist.innerHTML = '<div class="empty"><div class="empty-msg">More signals will appear here</div></div>';
-  }
+  box.innerHTML=renderSignalCard(sigs[0],true);
+  document.getElementById('signalTime').textContent=sigs[0].time||'--';
+  if(sigs.length>1){hist.innerHTML=sigs.slice(1,6).map(s=>renderSignalCard(s,false)).join('')}
+  else{hist.innerHTML='<div class="empty"><div class="empty-msg">More signals will appear here</div></div>'}
 }
 
-function renderSignalCard(sig, isNew) {
-  const dir = sig.direction || 'BUY CALL';
-  const isCall = dir.includes('CALL');
-  const dirClass = isCall ? 'buy' : 'sell';
-  const gradeClass = sig.grade === 'A+' ? 'grade-a-plus' : sig.grade === 'A' ? 'grade-a' : 'grade-b';
-  const tags = [];
-  if (sig.setup) tags.push(sig.setup);
-  if (sig.fibLevel) tags.push('Fib ' + sig.fibLevel);
-  if (sig.candleStrength) tags.push(sig.candleStrength);
-  if (sig.mtfAligned) tags.push('MTF ✓');
+function renderSignalCard(sig,isNew){
+  const dir=sig.direction||'BUY CALL';
+  const isCall=dir.includes('CALL');
+  const dirClass=isCall?'buy':'sell';
+  const gradeClass=sig.grade==='A+'?'grade-a-plus':sig.grade==='A'?'grade-a':'grade-b';
+  // Tags: Setup name, Volume, Confirmation, Day type
+  const tags=[];
+  if(sig.setup)tags.push(sig.setup);
+  if(sig.volumeConfirmed)tags.push('Vol ✓');
+  if(sig.confirmationPassed)tags.push('Confirm ✓');
+  if(sig.dayType)tags.push(sig.dayType.replace('Day',''));
 
-  // Show result badge if signal hit T1 or SL or timeout
-  const resultBadge = sig.result === 'T1' ? `<span class="badge badge-green">T1 HIT +${sig.pnl?.toFixed(1) || ''}pts</span>`
-    : sig.result === 'SL' ? `<span class="badge badge-red">SL HIT ${sig.pnl?.toFixed(1) || ''}pts</span>`
-    : sig.result === 'TIMEOUT' ? `<span class="badge badge-gold">CLOSED ${sig.pnl?.toFixed(1) || '0'}pts</span>`
-    : sig.result === 'CLOSED' ? `<span class="badge badge-gold">CLOSED ${sig.pnl?.toFixed(1) || '0'}pts</span>`
-    : '';
-  const closedClass = sig.result ? 'signal-closed' : '';
-  const timeStr = sig.time || '';
-  const exitTimeStr = sig.exitTime || '';
+  const resultBadge=sig.result==='T1'?`<span class="badge badge-green">T1 +${(sig.pnl||0).toFixed(1)}pts</span>`
+    :sig.result==='SL'?`<span class="badge badge-red">SL ${(sig.pnl||0).toFixed(1)}pts</span>`
+    :sig.result==='TIMEOUT'||sig.result==='CLOSED'?`<span class="badge badge-gold">CLOSED ${(sig.pnl||0).toFixed(1)}pts</span>`:'';
+  const closedClass=sig.result?'signal-closed':'';
+  const timeDisplay=sig.exitTime?`${sig.time} → ${sig.exitTime}`:sig.time||'';
 
-  // Time display: "09:45 am" for open, "09:45 → 10:12" for closed
-  const timeDisplay = exitTimeStr ? `${timeStr} → ${exitTimeStr}` : timeStr;
-
-  return `<div class="signal-card ${dirClass} ${closedClass} ${isNew ? 'new-signal fade-in' : ''}" >
+  return `<div class="signal-card ${dirClass} ${closedClass} ${isNew?'new-signal fade-in':''}">
     <div class="sig-top">
-      <span class="sig-dir ${dirClass}">${isCall ? '▲ BUY CALL' : '▼ BUY PUT'}</span>
+      <span class="sig-dir ${dirClass}">${isCall?'▲ BUY CALL':'▼ BUY PUT'}</span>
       <span style="display:flex;gap:6px;align-items:center">
-        ${timeDisplay ? `<span style="font-size:10px;color:var(--t3)">${timeDisplay}</span>` : ''}
-        ${resultBadge || `<span class="sig-grade ${gradeClass}">${sig.grade || 'B'}</span>`}
+        ${timeDisplay?`<span style="font-size:10px;color:var(--t3)">${timeDisplay}</span>`:''}
+        ${resultBadge||`<span class="sig-grade ${gradeClass}">${sig.grade||'B'}</span>`}
       </span>
     </div>
-    <div class="sig-meta">${tags.map(t => `<span class="sig-tag">${t}</span>`).join('')}</div>
-    ${sig.marketContext ? `<div style="font-size:10px;color:var(--gold);margin:4px 0;font-style:italic">\u{1F4A1} ${sig.marketContext}</div>` : ''}
+    <div class="sig-meta">${tags.map(t=>`<span class="sig-tag">${t}</span>`).join('')}</div>
+    ${sig.marketContext?`<div style="font-size:10px;color:var(--gold);margin:4px 0;font-style:italic">${sig.marketContext}</div>`:''}
     <div class="sig-levels">
-      <div class="sig-lv entry"><label>Entry</label><span>${sig.entry ? sig.entry.toFixed(1) : '--'}</span></div>
-      <div class="sig-lv sl"><label>SL</label><span>${sig.sl ? sig.sl.toFixed(1) : '--'}</span></div>
-      <div class="sig-lv tgt"><label>Target</label><span>${sig.target ? sig.target.toFixed(1) : '--'}</span></div>
+      <div class="sig-lv entry"><label>Entry</label><span>${sig.entry?sig.entry.toFixed(1):'--'}</span></div>
+      <div class="sig-lv sl"><label>SL</label><span>${sig.sl?sig.sl.toFixed(1):'--'}</span></div>
+      <div class="sig-lv tgt"><label>Target</label><span>${sig.target?sig.target.toFixed(1):'--'}</span></div>
     </div>
   </div>`;
 }
 
-// Render MTF
-function renderMTF() {
-  const m = state.mtf[state.activeSymbol] || {};
-  const statusEl = document.getElementById('mtfStatus');
-  const tfs = ['Daily', '1H', '15M', '5M'];
-  const keys = ['daily', 'hourly', 'min15', 'min5'];
-  let aligned = 0, dir = null;
-  keys.forEach((k, i) => {
-    const val = m[k] || 'neutral';
-    const fillEl = document.getElementById('mtf' + tfs[i].replace(' ', ''));
-    const lblEl = document.getElementById('mtf' + tfs[i].replace(' ', '') + 'Lbl');
-    if (!fillEl) return;
-    const isBull = val === 'bullish';
-    const isBear = val === 'bearish';
-    fillEl.className = 'mtf-fill ' + (isBull ? 'bull' : isBear ? 'bear' : 'bull');
-    fillEl.style.width = (isBull || isBear) ? '75%' : '50%';
-    lblEl.textContent = isBull ? 'BULL' : isBear ? 'BEAR' : 'FLAT';
-    lblEl.className = 'mtf-label ' + (isBull ? 'bull' : isBear ? 'bear' : 'neutral');
-    if (isBull) aligned++; if (isBear) aligned++;
-    if (i === 0) dir = val;
-  });
-  if (aligned >= 3) { statusEl.textContent = 'ALIGNED'; statusEl.className = 'badge badge-green'; }
-  else if (aligned >= 2) { statusEl.textContent = 'PARTIAL'; statusEl.className = 'badge badge-gold'; }
-  else { statusEl.textContent = 'MIXED'; statusEl.className = 'badge badge-red'; }
+
+// P&L render
+function renderPnL(){
+  const p=state.pnl;
+  document.getElementById('pnlMain').textContent=(p.netPoints>=0?'+':'')+p.netPoints.toFixed(0)+' pts';
+  document.getElementById('pnlMain').className='pnl-main '+(p.netPoints>0?'profit':p.netPoints<0?'loss':'flat');
+  document.getElementById('pnlAmount').textContent=(p.netAmount>=0?'+':'-')+'₹'+Math.abs(p.netAmount).toLocaleString('en-IN',{maximumFractionDigits:0});
+  document.getElementById('pnlWins').textContent=p.wins;
+  document.getElementById('pnlLosses').textContent=p.losses;
+  document.getElementById('pnlRemaining').textContent=p.remaining;
+  document.getElementById('pnlWinRate').textContent=p.winRate.toFixed(0)+'%';
+  const st=document.getElementById('pnlStatus');
+  if(!p.canTrade){st.textContent='STOPPED';st.className='badge badge-red'}
+  else if(p.netPoints>0){st.textContent='PROFIT';st.className='badge badge-green'}
+  else if(p.netPoints<0){st.textContent='LOSS';st.className='badge badge-red'}
+  else{st.textContent='Active';st.className='badge badge-blue'}
 }
 
-// Render S/R Levels
-function renderSR() {
-  const levels = state.sr[state.activeSymbol] || [];
-  const panel = document.getElementById('srPanel');
-  document.getElementById('srCount').textContent = levels.length;
-  if (!levels.length) { panel.innerHTML = '<div class="empty"><div class="empty-msg">S/R levels load at market open</div></div>'; return; }
-  const sorted = [...levels].sort((a, b) => b.price - a.price);
-  panel.innerHTML = sorted.slice(0, 8).map(lv => {
-    const strength = Math.min(100, (lv.touches || 1) * 25);
-    return `<div class="sr-row slide-in">
-      <span class="sr-type ${lv.type}">${lv.type}</span>
-      <span class="sr-price">${lv.price.toFixed(0)}</span>
-      <div class="sr-strength"><div class="sr-str-fill" style="width:${strength}%"></div></div>
-      <span class="sr-touches">${lv.touches || 1}x</span>
-    </div>`;
-  }).join('');
-}
-
-// Render Fibonacci
-function renderFib() {
-  const fibs = state.fib[state.activeSymbol] || [];
-  const panel = document.getElementById('fibPanel');
-  if (!fibs.length) { panel.innerHTML = '<div class="empty"><div class="empty-msg">Fibonacci levels calculated from previous day range</div></div>'; return; }
-  panel.innerHTML = fibs.map(f => `<div class="fib-row">
-    <span class="fib-level">${f.level}</span>
-    <span class="fib-price">${f.price.toFixed(1)}</span>
-    <div class="fib-bar"><div class="fib-mark" style="left:${f.pct || 50}%"></div></div>
-  </div>`).join('');
-}
-
-// Render Indicators (ADX, ATR, RSI, VWAP, VIX, EMA20)
-function renderIndicators() {
-  const ind = state.indicators ? state.indicators[state.activeSymbol] : null;
-  if (!ind) return;
-  const setVal = (id, val, color) => {
-    const el = document.getElementById(id);
-    if (el) { el.textContent = val; if (color) el.style.color = color; }
+// Parse signal from backend
+function parseSignal(signal){
+  const sym=signal.symbol||signal.Symbol||'';
+  const sigType=signal.signalType??signal.SignalType??0;
+  const isBuyCall=(sigType===0||sigType==='BuyCall');
+  const confidence=signal.confidenceScore??signal.ConfidenceScore??60;
+  const grade=confidence>=80?'A+':confidence>=70?'A':confidence>=60?'B':'C';
+  const genAt=signal.generatedAt||signal.GeneratedAt||'';
+  let timeStr;
+  if(genAt){const u=genAt.endsWith('Z')?genAt:genAt+'Z';timeStr=new Date(u).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'})}
+  else{timeStr=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'})}
+  let exitTimeStr='',result=null,pnl=null;
+  const exitAt=signal.exitTime||signal.ExitTime||'';
+  if(exitAt){const u=exitAt.endsWith('Z')?exitAt:exitAt+'Z';exitTimeStr=new Date(u).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'})}
+  const exitReason=signal.exitReason||signal.ExitReason||'';
+  if(exitReason){result=exitReason.includes('T1')?'T1':exitReason.includes('SL')?'SL':'CLOSED';pnl=signal.profitPoints??signal.ProfitPoints??0}
+  // Parse MarketContext for setup info
+  const mc=signal.marketContext||signal.MarketContext||'';
+  const dayMatch=mc.match(/Day:\s*(\w+)/);
+  const volMatch=mc.includes('Vol ✓');
+  return {
+    symbol:sym,direction:isBuyCall?'BUY CALL':'BUY PUT',
+    entry:signal.entryPrice??signal.EntryPrice??0,
+    sl:signal.stopLoss??signal.StopLoss??0,
+    target:signal.target1??signal.Target1??0,
+    grade:grade,
+    setup:signal.setupName??signal.SetupName??'',
+    time:timeStr,exitTime:exitTimeStr,result:result,pnl:pnl,
+    marketContext:mc,
+    dayType:dayMatch?dayMatch[1]:'',
+    volumeConfirmed:volMatch,
+    confirmationPassed:mc.includes('With trend')||mc.includes('Confirm')
   };
-  const setBorder = (id, color) => {
-    const el = document.getElementById(id);
-    if (el) el.style.borderLeftColor = color;
-  };
-
-  if (ind.ema20) { setVal('indEMAVal', ind.ema20.toFixed(0)); }
-  if (ind.atr) { setVal('indATRVal', ind.atr.toFixed(1) + ' pts'); }
-  if (ind.adx) {
-    const adxColor = ind.adx >= 25 ? 'var(--green)' : ind.adx < 18 ? 'var(--red)' : 'var(--gold)';
-    setVal('indADXVal', ind.adx.toFixed(0), adxColor);
-    setBorder('indADX', adxColor);
-  }
-  if (ind.rsi) {
-    const rsiColor = ind.rsi >= 70 ? 'var(--red)' : ind.rsi <= 30 ? 'var(--green)' : 'var(--t1)';
-    setVal('indRSIVal', ind.rsi.toFixed(0), rsiColor);
-    setBorder('indRSI', rsiColor);
-  }
-  if (ind.vwap) { setVal('indVWAPVal', ind.vwap.toFixed(0)); }
-  if (ind.vix) {
-    const vixColor = ind.vix > 20 ? 'var(--red)' : ind.vix < 13 ? 'var(--green)' : 'var(--gold)';
-    setVal('indVIXVal', ind.vix.toFixed(1), vixColor);
-    setBorder('indVIX', vixColor);
-  }
-
-  // Update indicator status badge
-  const status = document.getElementById('indStatus');
-  if (ind.adx >= 25) { status.textContent = 'TRENDING'; status.className = 'badge badge-green'; }
-  else if (ind.adx >= 18) { status.textContent = 'ACTIVE'; status.className = 'badge badge-blue'; }
-  else { status.textContent = 'WEAK'; status.className = 'badge badge-red'; }
 }
 
-// SignalR Connection — connects to /signalhub (must match Program.cs MapHub)
-const connection = new signalR.HubConnectionBuilder()
+
+// ===== SignalR Connection =====
+const connection=new signalR.HubConnectionBuilder()
   .withUrl('/signalhub')
-  .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
+  .withAutomaticReconnect([0,2000,5000,10000,30000])
   .configureLogging(signalR.LogLevel.Warning)
   .build();
 
-// Helper: parse signal from backend SignalResult model into frontend format
-function parseSignal(signal) {
-  const sym = signal.symbol || signal.Symbol || '';
-  const sigType = signal.signalType ?? signal.SignalType ?? 0;
-  const isBuyCall = (sigType === 0 || sigType === 'BuyCall');
-  const direction = isBuyCall ? 'BUY CALL' : 'BUY PUT';
-  const confidence = signal.confidenceScore ?? signal.ConfidenceScore ?? 60;
-  const grade = confidence >= 80 ? 'A+' : confidence >= 70 ? 'A' : confidence >= 60 ? 'B' : 'C';
-
-  // Time from DB GeneratedAt (UTC→IST), fallback to current time for live signals
-  const genAt = signal.generatedAt || signal.GeneratedAt || '';
-  let timeStr;
-  if (genAt) {
-    const utcStr = genAt.endsWith('Z') ? genAt : genAt + 'Z';
-    timeStr = new Date(utcStr).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
-  } else {
-    timeStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
-  }
-
-  // Exit data from DB (for already-closed signals loaded on page refresh)
-  let exitTimeStr = '';
-  let result = null;
-  let pnl = null;
-  const exitAt = signal.exitTime || signal.ExitTime || '';
-  if (exitAt) {
-    const utcExit = exitAt.endsWith('Z') ? exitAt : exitAt + 'Z';
-    exitTimeStr = new Date(utcExit).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
-  }
-  const exitReason = signal.exitReason || signal.ExitReason || '';
-  if (exitReason) {
-    result = exitReason.includes('T1') ? 'T1' : exitReason.includes('SL') ? 'SL' : 'CLOSED';
-    pnl = signal.profitPoints ?? signal.ProfitPoints ?? 0;
-  }
-
-  return {
-    symbol: sym,
-    direction: direction,
-    entry: signal.entryPrice ?? signal.EntryPrice ?? 0,
-    sl: signal.stopLoss ?? signal.StopLoss ?? 0,
-    target: signal.target1 ?? signal.Target1 ?? 0,
-    target2: signal.target2 ?? signal.Target2 ?? 0,
-    grade: grade,
-    setup: signal.setupName ?? signal.SetupName ?? '',
-    reason: signal.reason ?? signal.Reason ?? '',
-    confidence: confidence,
-    rr: signal.riskRewardRatio ?? signal.RiskRewardRatio ?? 0,
-    fibLevel: null,
-    candleStrength: null,
-    mtfAligned: confidence >= 70,
-    time: timeStr,
-    exitTime: exitTimeStr,
-    result: result,
-    pnl: pnl,
-    marketContext: signal.marketContext || signal.MarketContext || ''
-  };
-}
-
-// ===== SIGNAL EVENTS =====
-// Backend broadcasts "NewSignal" to symbol group (from BroadcastSignalAsync)
-connection.on('NewSignal', (signal) => {
-  if (!signal) return;
-  const parsed = parseSignal(signal);
-  const sym = parsed.symbol;
-  if (!sym || !state.signals[sym]) return;
-  // Dedup: skip if same entry price + direction already exists (within last 5 seconds)
-  const isDup = state.signals[sym].some(s =>
-    s.direction === parsed.direction && Math.abs(s.entry - parsed.entry) < 1);
-  if (isDup) return;
-  state.signals[sym] = [parsed, ...(state.signals[sym] || [])].slice(0, 10);
-  state.tradeCount = Math.min(4, state.tradeCount + 1);
-  document.getElementById('tradeCount').textContent = state.tradeCount;
-  if (sym === state.activeSymbol) renderSignals();
-  console.log('[TC] Signal received:', parsed.direction, sym, parsed.entry);
+// Signal events
+connection.on('NewSignal',(signal)=>{
+  if(!signal)return;
+  const parsed=parseSignal(signal);
+  const sym=parsed.symbol;
+  if(!sym||!state.signals[sym])return;
+  const isDup=state.signals[sym].some(s=>s.direction===parsed.direction&&Math.abs(s.entry-parsed.entry)<1);
+  if(isDup)return;
+  state.signals[sym]=[parsed,...(state.signals[sym]||[])].slice(0,10);
+  state.tradeCount=Math.min(3,state.tradeCount+1);
+  document.getElementById('tradeCount').textContent=state.tradeCount;
+  if(sym===state.activeSymbol)renderSignals();
 });
 
-// Handle trade timeout/close updates from TradeMonitorJob
-connection.on('TradeUpdate', (data) => {
-  if (!data || !data.symbol) return;
-  const sym = data.symbol || data.Symbol;
-  if (data.status === 'TimeoutClosed' || data.Status === 'TimeoutClosed') {
-    // Mark the signal as closed with timeout message
-    if (state.signals[sym]) {
-      state.signals[sym].forEach(s => {
-        if (!s.result) {
-          s.result = 'TIMEOUT';
-          s.pnl = data.profitPoints || data.ProfitPoints || 0;
-          s.exitTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
-          s.marketContext = data.message || data.Message || 'Trade closed — 45 min, no profit.';
-        }
-      });
-      if (sym === state.activeSymbol) renderSignals();
-    }
-  }
-});
-
-// ===== TICK / PRICE EVENTS =====
-// Backend broadcasts "TickUpdate" to symbol group (from BroadcastTickAsync)
-connection.on('TickUpdate', (data) => {
-  if (!data) return;
-  const sym = data.symbol || data.Symbol || '';
-  if (!sym) return;
-  const price = data.price || data.Price || data.ltp || data.LTP || 0;
-  const change = data.change || data.Change || 0;
-  const pct = data.changePercent || data.pctChange || data.ChangePercent || 0;
-  state.prices[sym] = { ltp: price, change: change, pct: pct };
-  if (sym === state.activeSymbol) renderPrice();
-
-  // Auto-close signals when price hits Target or SL
-  if (price > 0 && state.signals[sym]) {
-    let anyChanged = false;
-    const exitTimeStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
-    state.signals[sym].forEach(s => {
-      if (s.result) return; // Already closed
-      const isCall = s.direction && s.direction.includes('CALL');
-      if (isCall) {
-        if (price >= s.target) { s.result = 'T1'; s.exit = s.target; s.pnl = s.target - s.entry; s.exitTime = exitTimeStr; anyChanged = true; }
-        else if (price <= s.sl) { s.result = 'SL'; s.exit = s.sl; s.pnl = s.sl - s.entry; s.exitTime = exitTimeStr; anyChanged = true; }
-      } else {
-        if (price <= s.target) { s.result = 'T1'; s.exit = s.target; s.pnl = s.entry - s.target; s.exitTime = exitTimeStr; anyChanged = true; }
-        else if (price >= s.sl) { s.result = 'SL'; s.exit = s.sl; s.pnl = s.entry - s.sl; s.exitTime = exitTimeStr; anyChanged = true; }
+connection.on('TradeUpdate',(data)=>{
+  if(!data)return;
+  const sym=data.symbol||data.Symbol;
+  if(!sym||!state.signals[sym])return;
+  const status=data.status||data.Status||'';
+  if(status==='TimeoutClosed'||status==='T1Booked'||status==='TrailUpdate'){
+    state.signals[sym].forEach(s=>{
+      if(!s.result&&status==='TimeoutClosed'){
+        s.result='TIMEOUT';s.pnl=data.profitPoints||data.ProfitPoints||0;
+        s.exitTime=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'});
       }
     });
-    if (anyChanged && sym === state.activeSymbol) renderSignals();
+    if(sym===state.activeSymbol)renderSignals();
   }
 });
 
-// ===== MARKET CONTEXT EVENTS =====
-// Backend broadcasts "MarketContext" to all (from BroadcastMarketContextAsync)
-connection.on('MarketContext', (ctx) => {
-  if (!ctx) return;
-  const sym = ctx.symbol || ctx.Symbol || '';
-  if (!sym || !state.mtf[sym]) return;
-  if (ctx.regime || ctx.Regime || ctx.dailyBias) {
-    state.mtf[sym] = {
-      daily: ctx.dailyBias || ctx.DailyBias || 'neutral',
-      hourly: ctx.hourlyStructure || ctx.HourlyStructure || 'neutral',
-      min15: ctx.min15Bias || ctx.Min15Bias || 'neutral',
-      min5: ctx.min5Bias || ctx.Min5Bias || 'neutral'
-    };
-  }
-  if (ctx.srLevels || ctx.SRLevels) state.sr[sym] = ctx.srLevels || ctx.SRLevels;
-  if (ctx.fibLevels || ctx.FibLevels) state.fib[sym] = ctx.fibLevels || ctx.FibLevels;
-
-  // Update indicators (ADX, ATR, VIX, etc.)
-  // Note: .NET camelCase serializes EMA20→ema20 or emA20, ATR14→atr14 or atR14
-  const adxVal = ctx.adx || ctx.ADX || ctx.adx14 || ctx.ADX14 || 0;
-  if (adxVal || ctx.atr || ctx.ATR || ctx.ema20 || ctx.emA20 || ctx.EMA20) {
-    if (!state.indicators) state.indicators = {};
-    if (!state.indicators[sym]) state.indicators[sym] = {};
-    state.indicators[sym].adx = ctx.adx || ctx.ADX || ctx.adx14 || ctx.ADX14 || 0;
-    state.indicators[sym].atr = ctx.atr || ctx.ATR || ctx.atr14 || ctx.ATR14 || 0;
-    state.indicators[sym].vix = ctx.vix || ctx.VIX || 0;
-    state.indicators[sym].ema20 = ctx.ema20 || ctx.emA20 || ctx.EMA20 || 0;
-    state.indicators[sym].ema20 = ctx.ema20 || ctx.emA20 || ctx.EMA20 || ctx.ema || 0;
-    state.indicators[sym].rsi = ctx.rsi || ctx.RSI || ctx.rsi14 || ctx.RSI14 || 0;
-    state.indicators[sym].vwap = ctx.vwap || ctx.VWAP || 0;
-  }
-
-  if (sym === state.activeSymbol) { renderMTF(); renderSR(); renderFib(); renderIndicators(); }
+// Tick/Price events
+connection.on('TickUpdate',(data)=>{
+  if(!data)return;
+  const sym=data.symbol||data.Symbol||'';
+  if(!sym)return;
+  state.prices[sym]={ltp:data.price||data.Price||0,change:data.change||data.Change||0,pct:data.changePercent||data.ChangePercent||0};
+  if(sym===state.activeSymbol)renderPrice();
 });
 
-// ===== CACHED SIGNALS ON CONNECT (batch) =====
-// Hub sends "ReceiveSignals" when GetRecentSignals is invoked
-connection.on('ReceiveSignals', (signals) => {
-  if (!signals || !Array.isArray(signals)) return;
-  signals.forEach(signal => {
-    const parsed = parseSignal(signal);
-    const sym = parsed.symbol;
-    if (!sym || !state.signals[sym]) return;
-    // Avoid duplicates — only add if not already present at this entry price
-    const exists = state.signals[sym].some(s => Math.abs(s.entry - parsed.entry) < 1);
-    if (!exists) {
-      state.signals[sym] = [...(state.signals[sym] || []), parsed].slice(0, 10);
-    }
+// Market Context (includes engine state now)
+connection.on('MarketContext',(ctx)=>{
+  if(!ctx)return;
+  const sym=ctx.symbol||ctx.Symbol||'';
+  if(!sym)return;
+  // Engine state
+  state.engine[sym]={
+    dayType:ctx.dayType||ctx.DayType||'Pending',
+    dayConfidence:ctx.dayConfidence||ctx.DayConfidence||0,
+    isCompressed:ctx.isCompressed||ctx.IsCompressed||false,
+    isArmed:ctx.isArmed||ctx.IsArmed||false,
+    compressionScore:ctx.compressionScore||ctx.CompressionScore||0,
+    signalsToday:ctx.signalsToday||ctx.SignalsToday||0,
+    setupORBActive:ctx.setupORBActive??ctx.SetupORBActive??false,
+    setupCompressionActive:ctx.setupCompressionActive??ctx.SetupCompressionActive??true,
+    isORBDisabled:ctx.isORBDisabled||ctx.IsORBDisabled||false,
+    isCompressionDisabled:ctx.isCompressionDisabled||ctx.IsCompressionDisabled||false,
+    isCooldown:ctx.isCooldown||ctx.IsCooldown||false
+  };
+  // Indicators
+  const ind=document.getElementById('indATRVal');
+  if(ind){
+    const atr=ctx.atr||ctx.ATR||0;if(atr)document.getElementById('indATRVal').textContent=atr.toFixed(1)+' pts';
+    const vix=ctx.vix||ctx.VIX||0;if(vix)document.getElementById('indVIXVal').textContent=vix.toFixed(1);
+    const adx=ctx.adx||ctx.ADX||0;if(adx){document.getElementById('indADXVal').textContent=adx.toFixed(0);document.getElementById('indADXVal').style.color=adx>=25?'var(--green)':adx<18?'var(--red)':'var(--gold)'}
+    const rsi=ctx.rsi||ctx.RSI||0;if(rsi){document.getElementById('indRSIVal').textContent=rsi.toFixed(0);document.getElementById('indRSIVal').style.color=rsi>=70?'var(--red)':rsi<=30?'var(--green)':'var(--t1)'}
+    const st=document.getElementById('indStatus');
+    if(adx>=25){st.textContent='TRENDING';st.className='badge badge-green'}
+    else if(adx>=18){st.textContent='ACTIVE';st.className='badge badge-blue'}
+    else{st.textContent='WEAK';st.className='badge badge-red'}
+  }
+  if(sym===state.activeSymbol)renderEngine();
+});
+
+
+// Cached signals on connect
+connection.on('ReceiveSignals',(signals)=>{
+  if(!signals||!Array.isArray(signals))return;
+  signals.forEach(signal=>{
+    const parsed=parseSignal(signal);
+    const sym=parsed.symbol;
+    if(!sym||!state.signals[sym])return;
+    const exists=state.signals[sym].some(s=>Math.abs(s.entry-parsed.entry)<1);
+    if(!exists)state.signals[sym]=[...(state.signals[sym]||[]),parsed].slice(0,10);
   });
   renderSignals();
 });
 
-// ===== P&L UPDATES =====
-connection.on('ReceivePnLUpdate', (pnl) => {
-  if (!pnl) return;
-  state.pnl = {
-    netPoints: pnl.netPnLPoints || pnl.NetPnLPoints || 0,
-    netAmount: pnl.netPnLAmount || pnl.NetPnLAmount || 0,
-    wins: pnl.winningTrades || pnl.WinningTrades || 0,
-    losses: pnl.losingTrades || pnl.LosingTrades || 0,
-    remaining: pnl.remainingTrades ?? pnl.RemainingTrades ?? 4,
-    winRate: pnl.winRate || pnl.WinRate || 0,
-    canTrade: pnl.canTrade !== false && pnl.CanTrade !== false
+// P&L updates
+connection.on('ReceivePnLUpdate',(pnl)=>{
+  if(!pnl)return;
+  state.pnl={
+    netPoints:pnl.netPnLPoints||pnl.NetPnLPoints||0,
+    netAmount:pnl.netPnLAmount||pnl.NetPnLAmount||0,
+    wins:pnl.winningTrades||pnl.WinningTrades||0,
+    losses:pnl.losingTrades||pnl.LosingTrades||0,
+    remaining:pnl.remainingTrades??pnl.RemainingTrades??3,
+    winRate:pnl.winRate||pnl.WinRate||0,
+    canTrade:pnl.canTrade!==false&&pnl.CanTrade!==false
   };
-  state.tradeCount = (state.pnl.wins) + (state.pnl.losses);
-  document.getElementById('tradeCount').textContent = state.tradeCount;
+  state.tradeCount=state.pnl.wins+state.pnl.losses;
+  document.getElementById('tradeCount').textContent=state.tradeCount;
   renderPnL();
 });
 
-function renderPnL() {
-  const p = state.pnl;
-  const mainEl = document.getElementById('pnlMain');
-  const amtEl = document.getElementById('pnlAmount');
-  const statusEl = document.getElementById('pnlStatus');
+// Pre-Move Alerts
+connection.on('ReceivePreMoveAlert',(alert)=>{
+  if(!alert)return;
+  const sym=alert.symbol||alert.Symbol||'';
+  if(sym&&sym!==state.activeSymbol)return;
+  const card=document.getElementById('preMoveCard');
+  const score=alert.score||alert.Score||0;
+  const level=(alert.level||alert.Level||'Normal').toString().toLowerCase();
 
-  mainEl.textContent = (p.netPoints >= 0 ? '+' : '') + p.netPoints.toFixed(0) + ' pts';
-  mainEl.className = 'pnl-main ' + (p.netPoints > 0 ? 'profit' : p.netPoints < 0 ? 'loss' : 'flat');
-
-  amtEl.textContent = (p.netAmount >= 0 ? '+' : '') + '₹' + Math.abs(p.netAmount).toLocaleString('en-IN', {maximumFractionDigits:0});
-  if (p.netAmount < 0) amtEl.textContent = '-₹' + Math.abs(p.netAmount).toLocaleString('en-IN', {maximumFractionDigits:0});
-
-  document.getElementById('pnlWins').textContent = p.wins;
-  document.getElementById('pnlLosses').textContent = p.losses;
-  document.getElementById('pnlRemaining').textContent = p.remaining;
-  document.getElementById('pnlWinRate').textContent = p.winRate.toFixed(0) + '%';
-
-  if (!p.canTrade) { statusEl.textContent = 'STOPPED'; statusEl.className = 'badge badge-red'; }
-  else if (p.netPoints > 0) { statusEl.textContent = 'PROFIT'; statusEl.className = 'badge badge-green'; }
-  else if (p.netPoints < 0) { statusEl.textContent = 'LOSS'; statusEl.className = 'badge badge-red'; }
-  else { statusEl.textContent = 'Active'; statusEl.className = 'badge badge-blue'; }
-}
-
-// ===== PRE-MOVE ALERTS =====
-connection.on('ReceivePreMoveAlert', (alert) => {
-  if (!alert) return;
-  console.log('[TC] PreMove received:', alert.symbol || alert.Symbol, 'Score:', alert.score || alert.Score, 'Level:', alert.level || alert.Level);
-  const sym = alert.symbol || alert.Symbol || '';
-  if (sym && sym !== state.activeSymbol) return;
-  const card = document.getElementById('preMoveCard');
-  const score = alert.score || alert.Score || 0;
-  const level = (alert.level || alert.Level || 'Normal').toString();
-  const shouldAlert = score >= 40;
-
-  // Always show card — update with current state
-  const levelStr = (alert.level || alert.Level || 'Normal').toString().toLowerCase();
-
-  if (levelStr === 'marketclosed' || levelStr === 'market_closed') {
-    card.className = 'card';
-    document.getElementById('preMoveScore').textContent = '--';
-    document.getElementById('preMoveScore').className = 'premove-score';
-    document.getElementById('preMoveLevel').textContent = 'CLOSED';
-    document.getElementById('preMoveLevel').className = 'badge badge-red';
-    document.getElementById('preMoveLabel').textContent = 'Market closed — radar active 9:30 AM - 3:30 PM';
-    document.getElementById('preMoveDir').textContent = '';
-    document.getElementById('preMoveDir').className = '';
-    document.getElementById('preMoveSignals').innerHTML = '';
-    document.getElementById('preMoveEta').textContent = '';
+  if(level==='marketclosed'||level==='market_closed'){
+    card.className='card';
+    document.getElementById('preMoveScore').textContent='--';document.getElementById('preMoveScore').className='premove-score';
+    document.getElementById('preMoveLevel').textContent='CLOSED';document.getElementById('preMoveLevel').className='badge badge-red';
+    document.getElementById('preMoveLabel').textContent='Radar active 9:30-3:30';
+    document.getElementById('preMoveDir').textContent='';document.getElementById('preMoveSignals').innerHTML='';document.getElementById('preMoveEta').textContent='';
     return;
   }
-
-  if (!shouldAlert) {
-    card.className = 'card';
-    document.getElementById('preMoveScore').textContent = score;
-    document.getElementById('preMoveScore').className = 'premove-score';
-    document.getElementById('preMoveLevel').textContent = 'NORMAL';
-    document.getElementById('preMoveLevel').className = 'badge badge-blue';
-    document.getElementById('preMoveLabel').textContent = score > 20 ? 'Mild compression building...' : 'Market quiet — no big move building';
-    document.getElementById('preMoveDir').textContent = '';
-    document.getElementById('preMoveDir').className = '';
-    document.getElementById('preMoveSignals').innerHTML = '';
-    document.getElementById('preMoveEta').textContent = '';
+  if(score<40){
+    card.className='card';
+    document.getElementById('preMoveScore').textContent=score;document.getElementById('preMoveScore').className='premove-score';
+    document.getElementById('preMoveLevel').textContent='NORMAL';document.getElementById('preMoveLevel').className='badge badge-blue';
+    document.getElementById('preMoveLabel').textContent=score>20?'Mild compression...':'Market quiet';
+    document.getElementById('preMoveDir').textContent='';document.getElementById('preMoveSignals').innerHTML='';document.getElementById('preMoveEta').textContent='';
     return;
   }
-
-  // Alert active — determine level
-  const lvl = level.toLowerCase().includes('imminent') ? 'imminent' : level.toLowerCase().includes('hot') ? 'hot' : 'warm';
-  card.className = 'card ' + lvl;
-
-  document.getElementById('preMoveScore').textContent = score;
-  document.getElementById('preMoveScore').className = 'premove-score ' + lvl;
-
-  const levelEl = document.getElementById('preMoveLevel');
-  levelEl.textContent = lvl === 'imminent' ? '🔴 IMMINENT' : lvl === 'hot' ? '🟠 HOT' : '🟡 WARM';
-  levelEl.className = 'badge ' + (lvl === 'imminent' ? 'badge-red' : 'badge-gold');
-
-  document.getElementById('preMoveLabel').textContent =
-    lvl === 'imminent' ? 'BIG MOVE IN 1-2 CANDLES!' : lvl === 'hot' ? 'MOVEMENT BUILDING!' : 'Compression detected';
-
-  // Direction with BLINKING when HOT/IMMINENT
-  const dirHint = alert.directionHint || alert.DirectionHint || '';
-  const dirEl = document.getElementById('preMoveDir');
-  const isBearish = dirHint.includes('BEARISH');
-  const isBullish = dirHint.includes('BULLISH');
-
-  if ((lvl === 'hot' || lvl === 'imminent') && (isBearish || isBullish)) {
-    dirEl.textContent = isBearish ? '▼ LIKELY BEARISH — GET READY' : '▲ LIKELY BULLISH — GET READY';
-    dirEl.className = 'premove-dir-blink ' + (isBearish ? 'bearish' : 'bullish');
-  } else {
-    dirEl.textContent = dirHint || 'Direction unclear — wait for breakout';
-    dirEl.className = '';
-    dirEl.style.color = isBearish ? 'var(--red)' : isBullish ? 'var(--green)' : 'var(--t2)';
-  }
-
-  // Signals (conditions met)
-  const sigs = alert.signals || alert.Signals || [];
-  document.getElementById('preMoveSignals').innerHTML = sigs.slice(0, 3).map(s => `<div style="margin:2px 0">• ${s}</div>`).join('');
-
-  // ETA + Range levels + Warning
-  const eta = alert.expectedIn || alert.ExpectedIn || '';
-  const rangeHigh = alert.rangeHigh || alert.RangeHigh || 0;
-  const rangeLow = alert.rangeLow || alert.RangeLow || 0;
-  const isBearDir = (alert.directionHint || alert.DirectionHint || '').includes('BEARISH');
-
-  let etaHtml = eta ? `<div>⏱ Expected: ${eta}</div>` : '';
-  if (rangeHigh > 0 && rangeLow > 0) {
-    etaHtml += `<div style="margin-top:6px;padding:6px;background:var(--bg);border-radius:4px;border:1px solid var(--brd)">`;
-    etaHtml += `<div style="font-size:9px;color:var(--t3);margin-bottom:3px">COMPRESSION RANGE</div>`;
-    etaHtml += `<div style="display:flex;justify-content:space-between;font-weight:700;font-size:12px">`;
-    etaHtml += `<span style="color:var(--red)">▼ ${rangeLow.toFixed(0)}</span>`;
-    etaHtml += `<span style="color:var(--green)">▲ ${rangeHigh.toFixed(0)}</span>`;
-    etaHtml += `</div></div>`;
-    etaHtml += `<div style="margin-top:6px;font-size:9px;color:var(--red);font-weight:600">⚠️ Don't trade yet. Wait for break ${isBearDir ? 'below ' + rangeLow.toFixed(0) : 'above ' + rangeHigh.toFixed(0)}.</div>`;
-  }
-  document.getElementById('preMoveEta').innerHTML = etaHtml;
+  const lvl=level.includes('imminent')?'imminent':level.includes('hot')?'hot':'warm';
+  card.className='card '+lvl;
+  document.getElementById('preMoveScore').textContent=score;
+  document.getElementById('preMoveScore').className='premove-score '+lvl;
+  const levelEl=document.getElementById('preMoveLevel');
+  levelEl.textContent=lvl==='imminent'?'IMMINENT':lvl==='hot'?'HOT':'WARM';
+  levelEl.className='badge '+(lvl==='imminent'?'badge-red':'badge-gold');
+  document.getElementById('preMoveLabel').textContent=lvl==='imminent'?'BIG MOVE 1-2 CANDLES!':lvl==='hot'?'MOVEMENT BUILDING!':'Compression detected';
+  const dirHint=alert.directionHint||alert.DirectionHint||'';
+  const dirEl=document.getElementById('preMoveDir');
+  const isBear=dirHint.includes('BEARISH'),isBull=dirHint.includes('BULLISH');
+  if((lvl==='hot'||lvl==='imminent')&&(isBear||isBull)){
+    dirEl.textContent=isBear?'▼ LIKELY BEARISH':'▲ LIKELY BULLISH';
+    dirEl.className='premove-dir-blink '+(isBear?'bearish':'bullish');
+  }else{dirEl.textContent=dirHint||'Direction unclear';dirEl.className='';dirEl.style.color=isBear?'var(--red)':isBull?'var(--green)':'var(--t2)'}
+  const sigs=alert.signals||alert.Signals||[];
+  document.getElementById('preMoveSignals').innerHTML=sigs.slice(0,3).map(s=>`<div>• ${s}</div>`).join('');
+  const rH=alert.rangeHigh||alert.RangeHigh||0,rL=alert.rangeLow||alert.RangeLow||0;
+  let eta=alert.expectedIn||alert.ExpectedIn||'';
+  if(rH>0&&rL>0){eta+=`<div style="margin-top:4px;font-size:9px">Range: ${rL.toFixed(0)} — ${rH.toFixed(0)}</div>`}
+  document.getElementById('preMoveEta').innerHTML=eta;
 });
 
-// ===== SUBSCRIPTION CONFIRMATION =====
-connection.on('SubscriptionConfirmed', (msg) => {
-  console.log('[TC] Subscribed:', msg.Symbol || msg.symbol);
-});
 
-// ===== CONNECTION STATE =====
-connection.onreconnecting(() => { setConnState(false, 'Reconnecting...'); });
-connection.onreconnected(() => {
-  setConnState(true, 'Connected');
-  subscribeAllSymbols();
-});
-connection.onclose(() => { setConnState(false, 'Disconnected'); });
+// Connection state
+connection.onreconnecting(()=>{setConnState(false,'Reconnecting...')});
+connection.onreconnected(()=>{setConnState(true,'Connected');subscribeAll()});
+connection.onclose(()=>{setConnState(false,'Disconnected')});
+function setConnState(on,text){state.connected=on;document.getElementById('connDot').className='dot'+(on?' on':'');document.getElementById('connText').textContent=text}
 
-function setConnState(on, text) {
-  state.connected = on;
-  document.getElementById('connDot').className = 'dot' + (on ? ' on' : '');
-  document.getElementById('connText').textContent = text;
-}
-
-// Subscribe to all symbol groups + request cached data
-async function subscribeAllSymbols() {
-  try {
-    await connection.invoke('SubscribeToSymbol', 'NIFTY');
-    await connection.invoke('SubscribeToSymbol', 'BANKNIFTY');
-    await connection.invoke('SubscribeToSymbol', 'SENSEX');
+async function subscribeAll(){
+  try{
+    await connection.invoke('SubscribeToSymbol','NIFTY');
+    await connection.invoke('SubscribeToSymbol','BANKNIFTY');
+    await connection.invoke('SubscribeToSymbol','SENSEX');
     await connection.invoke('GetRecentSignals');
-    console.log('[TC] Subscribed to all symbols + requested cached data');
-  } catch (err) {
-    console.warn('[TC] Subscribe error:', err);
-  }
+  }catch(e){console.warn('[TC] Subscribe error:',e)}
 }
 
-async function startConnection() {
-  try {
+async function startConnection(){
+  try{
     await connection.start();
-    setConnState(true, 'Connected');
-    console.log('[TC] SignalR connected to /signalhub');
-    // Join all symbol groups so we receive group-targeted messages
-    await subscribeAllSymbols();
-  } catch (err) {
-    console.error('[TC] Connection failed:', err);
-    setConnState(false, 'Failed');
-    setTimeout(startConnection, 5000);
+    setConnState(true,'Connected');
+    await subscribeAll();
+  }catch(err){
+    console.error('[TC] Connection failed:',err);
+    setConnState(false,'Failed');
+    setTimeout(startConnection,5000);
   }
 }
 startConnection();

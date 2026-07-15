@@ -112,16 +112,19 @@ public class SpecSignalEngine
         _compressionStates[symbol] = compressionState;
 
         // === SETUP 5: Compression Breakout (primary — works on ALL day types) ===
-        var setup5Signal = EvaluateSetup5(symbol, candles5Min, compressionState, dailyData, dayClass, timeOfDay);
-        if (setup5Signal != null)
+        if (!tracker.IsSetupDisabled("COMPRESSION"))
         {
-            tracker.TotalSignals++;
-            tracker.RecordSignal("COMPRESSION_" + setup5Signal.Direction);
-            return setup5Signal;
+            var setup5Signal = EvaluateSetup5(symbol, candles5Min, compressionState, dailyData, dayClass, timeOfDay);
+            if (setup5Signal != null)
+            {
+                tracker.TotalSignals++;
+                tracker.RecordSignal("COMPRESSION_" + setup5Signal.Direction);
+                return setup5Signal;
+            }
         }
 
         // === SETUP 1: ORB (secondary — only Trend/Volatile-Event days) ===
-        if (dayClass != null && dayClass.AllowsBreakoutSetups)
+        if (dayClass != null && dayClass.AllowsBreakoutSetups && !tracker.IsSetupDisabled("ORB"))
         {
             if (timeOfDay >= new TimeSpan(9, 20, 0) && timeOfDay <= new TimeSpan(10, 30, 0))
             {

@@ -38,13 +38,20 @@ public class BacktestResult
     // Per-setup breakdown
     public List<SetupBacktestSummary> SetupBreakdown { get; set; } = new();
 
+    // Stage 16: Transaction cost summary
+    public decimal TotalBrokerageCost { get; set; }
+    public decimal TotalSlippageCost { get; set; }
+    public decimal TotalTransactionCosts { get; set; }
+    public decimal NetProfitAfterCosts { get; set; }
+    public decimal ProfitFactorAfterCosts { get; set; }
+
     public void CalculateStatistics()
     {
         TotalTrades = Trades.Count;
         if (TotalTrades == 0) return;
 
-        WinningTrades = Trades.Count(t => t.Status is BacktestTradeStatus.T1Hit or BacktestTradeStatus.T2Hit or BacktestTradeStatus.ExpiredProfit);
-        LosingTrades = Trades.Count(t => t.Status is BacktestTradeStatus.SLHit or BacktestTradeStatus.Expired);
+        WinningTrades = Trades.Count(t => t.NetProfitPoints > 0);
+        LosingTrades = Trades.Count(t => t.NetProfitPoints <= 0);
         T1Hits = Trades.Count(t => t.Status == BacktestTradeStatus.T1Hit);
         T2Hits = Trades.Count(t => t.Status == BacktestTradeStatus.T2Hit);
         SLHits = Trades.Count(t => t.Status == BacktestTradeStatus.SLHit);
@@ -52,36 +59,51 @@ public class BacktestResult
 
         WinRate = TotalTrades > 0 ? (decimal)WinningTrades / TotalTrades * 100 : 0;
 
-        var wins = Trades.Where(t => t.ProfitPoints > 0).ToList();
-        var losses = Trades.Where(t => t.ProfitPoints <= 0).ToList();
+        // Use NetProfitPoints (after costs) for all P&L calculations
+        var wins = Trades.Where(t => t.NetProfitPoints > 0).ToList();
+        var losses = Trades.Where(t => t.NetProfitPoints <= 0).ToList();
 
-        TotalProfitPoints = wins.Sum(t => t.ProfitPoints);
-        TotalLossPoints = Math.Abs(losses.Sum(t => t.ProfitPoints));
+        TotalProfitPoints = wins.Sum(t => t.NetProfitPoints);
+        TotalLossPoints = Math.Abs(losses.Sum(t => t.NetProfitPoints));
         NetProfitPoints = TotalProfitPoints - TotalLossPoints;
 
-        AvgWin = wins.Any() ? wins.Average(t => t.ProfitPoints) : 0;
-        AvgLoss = losses.Any() ? Math.Abs(losses.Average(t => t.ProfitPoints)) : 0;
+        AvgWin = wins.Any() ? wins.Average(t => t.NetProfitPoints) : 0;
+        AvgLoss = losses.Any() ? Math.Abs(losses.Average(t => t.NetProfitPoints)) : 0;
 
         ProfitFactor = TotalLossPoints > 0 ? TotalProfitPoints / TotalLossPoints : 0;
         AvgRiskReward = AvgLoss > 0 ? AvgWin / AvgLoss : 0;
 
-        // Max drawdown
+        // Stage 16: Transaction cost totals
+        TotalBrokerageCost = Trades.Sum(t => t.BrokerageCost);
+        TotalSlippageCost = Trades.Sum(t => t.SlippageCost);
+        TotalTransactionCosts = TotalBrokerageCost + TotalSlippageCost;
+        NetProfitAfterCosts = Trades.Sum(t => t.NetProfitPoints);
+
+        // Profit factor after costs
+        var grossWins = Trades.Where(t => t.ProfitPoints > 0).Sum(t => t.ProfitPoints);
+        var grossLosses = Math.Abs(Trades.Where(t => t.ProfitPoints <= 0).Sum(t => t.ProfitPoints));
+        var totalCosts = TotalTransactionCosts;
+        ProfitFactorAfterCosts = (grossLosses + totalCosts) > 0
+            ? (grossWins - totalCosts * (grossWins / (grossWins + grossLosses + 0.01m))) / (grossLosses + totalCosts * (grossLosses / (grossWins + grossLosses + 0.01m)))
+            : 0;
+
+        // Max drawdown (using net P&L after costs)
         decimal peak = 0, drawdown = 0, maxDd = 0;
         decimal runningPnl = 0;
         foreach (var trade in Trades.OrderBy(t => t.EntryTime))
         {
-            runningPnl += trade.ProfitPoints;
+            runningPnl += trade.NetProfitPoints;
             if (runningPnl > peak) peak = runningPnl;
             drawdown = peak - runningPnl;
             if (drawdown > maxDd) maxDd = drawdown;
         }
         MaxDrawdown = maxDd;
 
-        // Max consecutive wins/losses
+        // Max consecutive wins/losses (using net P&L)
         int consWins = 0, consLosses = 0, maxW = 0, maxL = 0;
         foreach (var trade in Trades.OrderBy(t => t.EntryTime))
         {
-            if (trade.ProfitPoints > 0) { consWins++; consLosses = 0; }
+            if (trade.NetProfitPoints > 0) { consWins++; consLosses = 0; }
             else { consLosses++; consWins = 0; }
             if (consWins > maxW) maxW = consWins;
             if (consLosses > maxL) maxL = consLosses;
@@ -89,7 +111,7 @@ public class BacktestResult
         MaxConsecutiveWins = maxW;
         MaxConsecutiveLosses = maxL;
 
-        // Per-setup breakdown
+        // Per-setup breakdown (with costs)
         SetupBreakdown = Trades
             .GroupBy(t => t.Setup)
             .Select(g => new SetupBacktestSummary
@@ -97,11 +119,13 @@ public class BacktestResult
                 Setup = g.Key,
                 SetupName = g.Key.ToString(),
                 TotalTrades = g.Count(),
-                Wins = g.Count(t => t.ProfitPoints > 0),
-                Losses = g.Count(t => t.ProfitPoints <= 0),
-                WinRate = g.Count() > 0 ? (decimal)g.Count(t => t.ProfitPoints > 0) / g.Count() * 100 : 0,
-                TotalProfit = g.Sum(t => t.ProfitPoints),
-                AvgProfit = g.Average(t => t.ProfitPoints)
+                Wins = g.Count(t => t.NetProfitPoints > 0),
+                Losses = g.Count(t => t.NetProfitPoints <= 0),
+                WinRate = g.Count() > 0 ? (decimal)g.Count(t => t.NetProfitPoints > 0) / g.Count() * 100 : 0,
+                TotalProfit = g.Sum(t => t.NetProfitPoints),
+                AvgProfit = g.Average(t => t.NetProfitPoints),
+                TotalCosts = g.Sum(t => t.TotalCost),
+                GrossProfitPoints = g.Sum(t => t.ProfitPoints)
             })
             .OrderByDescending(s => s.WinRate)
             .ToList();
@@ -127,6 +151,16 @@ public class BacktestTrade
     public BacktestTradeStatus Status { get; set; }
     public int HoldCandles { get; set; }
     public string? Reason { get; set; }
+
+    // Stage 16: Transaction costs
+    /// <summary>Brokerage cost in points (₹40 per trade converted to index points).</summary>
+    public decimal BrokerageCost { get; set; }
+    /// <summary>Slippage cost in points (0.1% of entry price).</summary>
+    public decimal SlippageCost { get; set; }
+    /// <summary>Total transaction cost (brokerage + slippage) in points.</summary>
+    public decimal TotalCost => BrokerageCost + SlippageCost;
+    /// <summary>Net P&L after transaction costs deducted.</summary>
+    public decimal NetProfitPoints => ProfitPoints - TotalCost;
 }
 
 /// <summary>
@@ -140,8 +174,10 @@ public class SetupBacktestSummary
     public int Wins { get; set; }
     public int Losses { get; set; }
     public decimal WinRate { get; set; }
-    public decimal TotalProfit { get; set; }
-    public decimal AvgProfit { get; set; }
+    public decimal TotalProfit { get; set; }      // Net (after costs)
+    public decimal AvgProfit { get; set; }        // Net per trade (after costs)
+    public decimal TotalCosts { get; set; }       // Total transaction costs for this setup
+    public decimal GrossProfitPoints { get; set; } // Gross P&L before costs
 }
 
 /// <summary>

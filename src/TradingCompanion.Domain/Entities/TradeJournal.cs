@@ -27,6 +27,14 @@ public class TradeJournal : BaseEntity
     public string? SetupUsed { get; set; }
     public string? Notes { get; set; }
 
+    // ===== TRAILING SL (Stage 6) =====
+    /// <summary>True after T1 hit and 50% booked — remainder trails via swing points.</summary>
+    public bool T1Booked { get; set; }
+    /// <summary>Current trailed SL (updated as new swing points confirm). Null = using original SL.</summary>
+    public decimal? TrailedStopLoss { get; set; }
+    /// <summary>Last confirmed swing point price used for trailing.</summary>
+    public decimal? LastSwingPoint { get; set; }
+
     // ===== P&L =====
     public decimal? ProfitPoints { get; set; }
     public decimal? ProfitAmount { get; set; }

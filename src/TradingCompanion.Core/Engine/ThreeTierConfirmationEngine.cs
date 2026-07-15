@@ -6,11 +6,11 @@ using TradingCompanion.Domain.Interfaces.Services;
 namespace TradingCompanion.Core.Engine;
 
 /// <summary>
-/// 3-Tier Confirmation Engine - Eliminates fakeouts
-/// Tier 1: Breakout Detection
-/// Tier 2: Decision Zone (Next 2 candles)
-/// Tier 3: Final Confirmation with indicators
+/// DEPRECATED — 3-Tier Confirmation Engine (old fakeout filter).
+/// Replaced by SpecSignalEngine's built-in confirmation candle logic.
+/// Kept registered in DI to avoid runtime errors but never called.
 /// </summary>
+[Obsolete("Replaced by SpecSignalEngine confirmation logic. Dead code.")]
 public class ThreeTierConfirmationEngine
 {
     private readonly ITechnicalIndicatorService _indicatorService;

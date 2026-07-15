@@ -6,27 +6,18 @@ using TradingCompanion.Domain.Interfaces.Services;
 namespace TradingCompanion.Core.Engine;
 
 /// <summary>
-/// SIMPLE Signal Engine v2 — Refined for higher win rate.
+/// LEGACY Signal Engine — DEPRECATED, replaced by SpecSignalEngine.
 /// 
-/// Changes from v1 (48% → target 60%+):
-/// - 2nd candle confirmation (fakeout filter)
-/// - With-trend-only filter (skip counter-trend unless A+ grade)
-/// - EMA Bounce capped at 2 per day
-/// - Server-side duplicate detection (same setup + direction = skip)
-/// - Tighter conditions: higher body ratio, volume confirmation via candle size
-/// - Better SL placement (swing-based, not just ATR)
+/// Still registered in DI for the /api/backtest/simple endpoint only.
+/// DO NOT use for live trading — SpecSignalEngine handles all live signals.
 /// 
-/// Ram's trading style:
-/// - 5-min candles till 10:30 (morning scalps)
-/// - 15-min candles after 10:30 (main session)
-/// - Trade with trend = full size, against = skip
-/// - Fakeout filter: 2nd candle must confirm direction
-/// - Max 4 trades/day, max 2 EMA bounces/day
+/// EMA Bounce setup REMOVED (was disabled, never fired with SpecEngine active).
+/// Remaining setups (ORB + Range Breakout) used only for legacy backtest comparison.
 /// 
 /// Setup A: Opening Range Breakout (5-min, 9:30-10:15)
-/// Setup B: EMA 20 Bounce (any time, max 2/day)
 /// Setup C: Range Breakout (15-min, after 10:30)
 /// </summary>
+[Obsolete("Use SpecSignalEngine for live trading. This is kept only for legacy backtest comparison.")]
 public class SimpleSignalEngine
 {
     private readonly ITechnicalIndicatorService _indicatorService;
@@ -142,12 +133,6 @@ public class SimpleSignalEngine
             signal = CheckORB(candles, dailyData, atr, isBullishBias, trendConfirmed, symbol);
         }
 
-        // ===== SETUP B: EMA 20 Bounce (any time, max 2 per day) =====
-        if (signal == null && tracker.EmaBounceCount < 2)
-        {
-            signal = CheckEMABounce(candles, ema20, atr, isBullishBias, trendConfirmed, symbol);
-        }
-
         // ===== SETUP C: Range Breakout (after 10:30, 15-min candles) =====
         if (signal == null && timeOfDay >= new TimeSpan(10, 30, 0))
         {
@@ -188,8 +173,6 @@ public class SimpleSignalEngine
 
             // All filters passed — record and return
             tracker.RecordSignal(setupKey);
-            if (signal.Setup.Contains("EMA"))
-                tracker.EmaBounceCount++;
             tracker.TotalSignals++;
 
             // Generate market context message for the trader
@@ -318,109 +301,6 @@ public class SimpleSignalEngine
     }
 
     /// <summary>
-    /// Setup B: EMA 20 Bounce (REFINED — max 2/day, tighter conditions)
-    /// Conditions:
-    /// 1. Price WICK touched EMA 20 (low within 0.15% for bullish)
-    /// 2. Candle closes on the RIGHT side with body > 35%
-    /// 3. Previous candle was in trend direction (momentum context)
-    /// 4. Price must not have crossed EMA in last 3 candles (true bounce, not chop)
-    /// </summary>
-    private SimpleSignal? CheckEMABounce(
-        IReadOnlyList<Candle> candles,
-        decimal ema20,
-        decimal atr,
-        bool isBullishBias,
-        bool trendConfirmed,
-        string symbol)
-    {
-        if (ema20 <= 0) return null;
-        if (candles.Count < 5) return null;
-
-        var current = candles.Last();
-        var prev = candles[candles.Count - 2];
-
-        // Condition 4: Check for chop — if price crossed EMA in last 3 candles, skip
-        var recentCrossCount = 0;
-        for (int k = candles.Count - 4; k < candles.Count - 1; k++)
-        {
-            if (k < 0) continue;
-            var c = candles[k];
-            var cPrev = k > 0 ? candles[k - 1] : c;
-            if ((c.Close > ema20 && cPrev.Close < ema20) || (c.Close < ema20 && cPrev.Close > ema20))
-                recentCrossCount++;
-        }
-        if (recentCrossCount >= 2) return null; // Too choppy
-
-        var tolerance = ema20 * 0.0015m; // 0.15% of EMA
-
-        // BULLISH BOUNCE: Low touched EMA, closed above with strong body
-        if (isBullishBias && current.Low <= ema20 + tolerance && current.Low >= ema20 - tolerance * 2)
-        {
-            if (current.Close > ema20 && current.IsBullish && current.BodyRatio > 0.35m)
-            {
-                if (prev.Close < ema20 - tolerance * 3) return null; // Not a bounce
-
-                var entry = current.Close;
-                var sl = Math.Min(current.Low - 5, entry - atr * 0.8m);
-
-                var confidence = 65;
-                if (trendConfirmed) confidence += 10;
-                if (current.BodyRatio > 0.50m) confidence += 5;
-                if (Math.Abs(current.Low - ema20) < tolerance * 0.5m) confidence += 5;
-
-                return new SimpleSignal
-                {
-                    Symbol = symbol,
-                    Setup = "EMA 20 Bounce (Bullish)",
-                    Direction = SignalType.BuyCall,
-                    Entry = Math.Round(entry, 2),
-                    StopLoss = Math.Round(sl, 2),
-                    Target1 = Math.Round(entry + (entry - sl) * 1.3m, 2),
-                    Target2 = Math.Round(entry + (entry - sl) * 2.0m, 2),
-                    Confidence = Math.Min(confidence, 95),
-                    Reason = $"EMA Bounce: Wick touched {ema20:F0}, closed {entry:F0}. Body: {current.BodyRatio:P0}. Trend confirmed.",
-                    WithTrend = true,
-                    Time = current.Timestamp
-                };
-            }
-        }
-
-        // BEARISH BOUNCE: High touched EMA, closed below with strong body
-        if (!isBullishBias && current.High >= ema20 - tolerance && current.High <= ema20 + tolerance * 2)
-        {
-            if (current.Close < ema20 && current.IsBearish && current.BodyRatio > 0.35m)
-            {
-                if (prev.Close > ema20 + tolerance * 3) return null;
-
-                var entry = current.Close;
-                var sl = Math.Max(current.High + 5, entry + atr * 0.8m);
-
-                var confidence = 65;
-                if (trendConfirmed) confidence += 10;
-                if (current.BodyRatio > 0.50m) confidence += 5;
-                if (Math.Abs(current.High - ema20) < tolerance * 0.5m) confidence += 5;
-
-                return new SimpleSignal
-                {
-                    Symbol = symbol,
-                    Setup = "EMA 20 Bounce (Bearish)",
-                    Direction = SignalType.BuyPut,
-                    Entry = Math.Round(entry, 2),
-                    StopLoss = Math.Round(sl, 2),
-                    Target1 = Math.Round(entry - (sl - entry) * 1.3m, 2),
-                    Target2 = Math.Round(entry - (sl - entry) * 2.0m, 2),
-                    Confidence = Math.Min(confidence, 95),
-                    Reason = $"EMA Rejection: Wick tested {ema20:F0}, closed {entry:F0}. Body: {current.BodyRatio:P0}. Trend confirmed.",
-                    WithTrend = true,
-                    Time = current.Timestamp
-                };
-            }
-        }
-
-        return null;
-    }
-
-    /// <summary>
     /// Setup C: Range Breakout (REFINED — tighter consolidation + expansion check)
     /// Conditions:
     /// 1. Last 3 candles formed a tight range (range < 50% of ATR)
@@ -514,87 +394,7 @@ public class SimpleSignalEngine
     private static string GetSetupCategory(string setupName)
     {
         if (setupName.Contains("ORB")) return "ORB";
-        if (setupName.Contains("EMA")) return "EMA";
         if (setupName.Contains("Range")) return "RANGE";
         return setupName;
     }
-}
-
-/// <summary>
-/// Tracks signals fired per day for duplicate detection, caps, and cooldown.
-/// </summary>
-public class DailySignalTracker
-{
-    private readonly HashSet<string> _firedSetups = new();
-
-    public int TotalSignals { get; set; }
-    public int EmaBounceCount { get; set; }
-    public DateTime LastTradeCloseTime { get; set; } = DateTime.MinValue;
-
-    public bool HasFired(string setupKey) => _firedSetups.Contains(setupKey);
-    public void RecordSignal(string setupKey) => _firedSetups.Add(setupKey);
-
-    /// <summary>15-min cooldown after last trade closes.</summary>
-    public bool IsInCooldown(DateTime now) =>
-        LastTradeCloseTime != DateTime.MinValue && (now - LastTradeCloseTime).TotalMinutes < 15;
-
-    public void RecordTradeClose(DateTime closeTime) => LastTradeCloseTime = closeTime;
-}
-
-/// <summary>
-/// Singleton service that maintains signal dedup state across scoped DI lifetimes.
-/// Used during live trading so that each candle-close scope sees the same day's tracker.
-/// </summary>
-public class SignalTrackerService
-{
-    private readonly Dictionary<string, DailySignalTracker> _trackers = new();
-    private readonly object _lock = new();
-
-    // Shared state for SpecSignalEngine (persists across scopes)
-    public Dictionary<string, CompressionState> CompressionStates { get; } = new();
-    public Dictionary<string, DayClassification> DayClassifications { get; } = new();
-
-    public DailySignalTracker GetOrCreateTracker(string dayKey)
-    {
-        lock (_lock)
-        {
-            if (!_trackers.TryGetValue(dayKey, out var tracker))
-            {
-                tracker = new DailySignalTracker();
-                _trackers[dayKey] = tracker;
-
-                // Clean old entries (keep last 9 — 3 symbols × 3 days)
-                if (_trackers.Count > 9)
-                {
-                    var oldest = _trackers.Keys.OrderBy(k => k).First();
-                    _trackers.Remove(oldest);
-                }
-            }
-            return tracker;
-        }
-    }
-}
-
-/// <summary>
-/// Simple signal result — clean, no bloat.
-/// </summary>
-public class SimpleSignal
-{
-    public string Symbol { get; set; } = string.Empty;
-    public string Setup { get; set; } = string.Empty;
-    public SignalType Direction { get; set; }
-    public decimal Entry { get; set; }
-    public decimal StopLoss { get; set; }
-    public decimal Target1 { get; set; }
-    public decimal Target2 { get; set; }
-    public int Confidence { get; set; }
-    public string Reason { get; set; } = string.Empty;
-    public bool WithTrend { get; set; }
-    public DateTime Time { get; set; }
-
-    public string Grade => Confidence >= 80 ? "A+" : Confidence >= 70 ? "A" : Confidence >= 60 ? "B" : "C";
-    public decimal RiskPoints => Math.Abs(Entry - StopLoss);
-    public decimal RewardPoints => Math.Abs(Target1 - Entry);
-    public decimal RiskReward => RiskPoints > 0 ? Math.Round(RewardPoints / RiskPoints, 1) : 0;
-    public string? MarketContext { get; set; }
 }

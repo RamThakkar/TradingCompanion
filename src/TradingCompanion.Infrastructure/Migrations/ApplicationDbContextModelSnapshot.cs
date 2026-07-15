@@ -791,6 +791,9 @@ namespace TradingCompanion.Infrastructure.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<decimal?>("LastSwingPoint")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
@@ -827,6 +830,9 @@ namespace TradingCompanion.Infrastructure.Migrations
                     b.Property<long>("SymbolId")
                         .HasColumnType("bigint");
 
+                    b.Property<bool>("T1Booked")
+                        .HasColumnType("bit");
+
                     b.Property<decimal>("Target1")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
@@ -834,6 +840,9 @@ namespace TradingCompanion.Infrastructure.Migrations
                     b.Property<decimal>("Target2")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal?>("TrailedStopLoss")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");

@@ -91,7 +91,9 @@ public class SignalHub : Hub
                                 Reason = s.Reason,
                                 IsRecommended = s.IsRecommended,
                                 Rank = 0,
-                                SetupName = s.Setup.ToString(),
+                                SetupName = s.Reason != null && s.Reason.StartsWith("[SIMPLE]")
+                                    ? s.Reason.Replace("[SIMPLE] ", "").Split(':')[0].Split('.')[0].Trim()
+                                    : s.Setup.ToString(),
                                 GeneratedAt = s.GeneratedAt,
                                 ExitTime = s.ExitTime,
                                 ExitPrice = s.ExitPrice,

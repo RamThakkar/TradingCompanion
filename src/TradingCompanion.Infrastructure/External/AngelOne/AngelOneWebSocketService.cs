@@ -735,7 +735,9 @@ public class AngelOneWebSocketService : BackgroundService
                 {
                     Symbol = symbolCode,
                     SignalType = simpleSignal.Direction,
-                    Setup = SetupType.Setup1_OpeningRangeBreakout, // Placeholder enum
+                    Setup = simpleSignal.Setup.Contains("ORB") ? SetupType.Setup1_OpeningRangeBreakout
+                        : simpleSignal.Setup.Contains("EMA") ? SetupType.Setup5_20EMAPullback
+                        : SetupType.Setup8_LunchBreakRange,
                     SetupName = simpleSignal.Setup,
                     EntryPrice = simpleSignal.Entry,
                     StopLoss = simpleSignal.StopLoss,
@@ -760,7 +762,9 @@ public class AngelOneWebSocketService : BackgroundService
                     var dbSignal = new Signal
                     {
                         SymbolId = symbolId,
-                        Setup = SetupType.Setup1_OpeningRangeBreakout,
+                        Setup = simpleSignal.Setup.Contains("ORB") ? SetupType.Setup1_OpeningRangeBreakout
+                            : simpleSignal.Setup.Contains("EMA") ? SetupType.Setup5_20EMAPullback
+                            : SetupType.Setup8_LunchBreakRange, // Range Breakout
                         SignalType = simpleSignal.Direction,
                         EntryPrice = simpleSignal.Entry,
                         StopLoss = simpleSignal.StopLoss,

@@ -92,7 +92,11 @@ public class SignalHub : Hub
                                 IsRecommended = s.IsRecommended,
                                 Rank = 0,
                                 SetupName = s.Setup.ToString(),
-                                GeneratedAt = s.GeneratedAt
+                                GeneratedAt = s.GeneratedAt,
+                                ExitTime = s.ExitTime,
+                                ExitPrice = s.ExitPrice,
+                                ProfitPoints = s.ProfitPoints,
+                                ExitReason = s.ExitReason
                             }));
                         }
                     }

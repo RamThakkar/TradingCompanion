@@ -57,6 +57,15 @@ public class PreMoveAlertEngine
 
         if (candles.Count < 20) return alert;
 
+        // Skip when market is closed (before 9:30 AM or after 3:30 PM IST)
+        var istNow = DateTime.UtcNow.AddHours(5.5);
+        if (istNow.TimeOfDay < new TimeSpan(9, 30, 0) || istNow.TimeOfDay > new TimeSpan(15, 30, 0)
+            || istNow.DayOfWeek == DayOfWeek.Saturday || istNow.DayOfWeek == DayOfWeek.Sunday)
+        {
+            alert.Level = PreMoveLevel.MarketClosed;
+            return alert;
+        }
+
         var currentCandle = candles.Last();
         var atr = _indicatorService.CalculateATR(candles, 14);
         if (atr < 5) return alert;
@@ -209,5 +218,6 @@ public enum PreMoveLevel
     Mild = 1,      // Some compression (no visual)
     Warm = 2,      // Alert visible — amber icon on dashboard
     Hot = 3,       // Flashing amber — "Get ready!"
-    Imminent = 4   // Flashing bright — "Move in 1-2 candles!"
+    Imminent = 4,  // Flashing bright — "Move in 1-2 candles!"
+    MarketClosed = 5 // Market not open — show "Market Closed"
 }

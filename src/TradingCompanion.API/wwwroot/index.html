@@ -871,6 +871,22 @@ connection.on('ReceivePreMoveAlert', (alert) => {
   const shouldAlert = score >= 40;
 
   // Always show card — update with current state
+  const levelStr = (alert.level || alert.Level || 'Normal').toString().toLowerCase();
+
+  if (levelStr === 'marketclosed' || levelStr === 'market_closed') {
+    card.className = 'card';
+    document.getElementById('preMoveScore').textContent = '--';
+    document.getElementById('preMoveScore').className = 'premove-score';
+    document.getElementById('preMoveLevel').textContent = 'CLOSED';
+    document.getElementById('preMoveLevel').className = 'badge badge-red';
+    document.getElementById('preMoveLabel').textContent = 'Market closed — radar active 9:30 AM - 3:30 PM';
+    document.getElementById('preMoveDir').textContent = '';
+    document.getElementById('preMoveDir').className = '';
+    document.getElementById('preMoveSignals').innerHTML = '';
+    document.getElementById('preMoveEta').textContent = '';
+    return;
+  }
+
   if (!shouldAlert) {
     card.className = 'card';
     document.getElementById('preMoveScore').textContent = score;

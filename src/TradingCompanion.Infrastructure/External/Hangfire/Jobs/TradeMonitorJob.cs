@@ -76,6 +76,34 @@ public class TradeMonitorJob
                 return;
             }
 
+            // 45-min timeout: if trade open > 45 min and NOT in profit → close it
+            var tradeAge = (DateTime.UtcNow - trade.EntryTime).TotalMinutes;
+            if (tradeAge >= 45)
+            {
+                var pnl = trade.Direction == "Long"
+                    ? currentPrice.Value - trade.EntryPrice
+                    : trade.EntryPrice - currentPrice.Value;
+
+                if (pnl <= 0) // Not in profit or breakeven
+                {
+                    await CloseTradeAsync(trade, TradeStatus.ManuallyClosed, currentPrice.Value);
+                    _logger.LogInformation(
+                        "Trade {Id} timeout-closed (45 min, no profit): {Symbol} P&L={PnL:F1}pts",
+                        trade.Id, trade.Symbol?.Code, pnl);
+
+                    // Broadcast message to dashboard
+                    await _eventBroadcaster.BroadcastTradeUpdateAsync(new
+                    {
+                        TradeId = trade.Id,
+                        Symbol = trade.Symbol?.Code,
+                        Status = "TimeoutClosed",
+                        Message = $"Trade closed — 45 min, no profit. Market in range.",
+                        ProfitPoints = pnl
+                    });
+                    return;
+                }
+            }
+
         // Check SL hit
         if (trade.Direction == "Long" && currentPrice <= trade.StopLoss)
         {

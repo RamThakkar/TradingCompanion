@@ -504,9 +504,12 @@ function renderSignalCard(sig, isNew) {
   if (sig.candleStrength) tags.push(sig.candleStrength);
   if (sig.mtfAligned) tags.push('MTF ✓');
 
-  // Show result badge if signal hit T1 or SL
+  // Show result badge if signal hit T1 or SL or timeout
   const resultBadge = sig.result === 'T1' ? `<span class="badge badge-green">T1 HIT +${sig.pnl?.toFixed(1) || ''}pts</span>`
-    : sig.result === 'SL' ? `<span class="badge badge-red">SL HIT ${sig.pnl?.toFixed(1) || ''}pts</span>` : '';
+    : sig.result === 'SL' ? `<span class="badge badge-red">SL HIT ${sig.pnl?.toFixed(1) || ''}pts</span>`
+    : sig.result === 'TIMEOUT' ? `<span class="badge badge-gold">CLOSED ${sig.pnl?.toFixed(1) || '0'}pts</span>`
+    : sig.result === 'CLOSED' ? `<span class="badge badge-gold">CLOSED ${sig.pnl?.toFixed(1) || '0'}pts</span>`
+    : '';
   const closedClass = sig.result ? 'signal-closed' : '';
   const timeStr = sig.time || '';
   const exitTimeStr = sig.exitTime || '';
@@ -707,6 +710,26 @@ connection.on('NewSignal', (signal) => {
   document.getElementById('tradeCount').textContent = state.tradeCount;
   if (sym === state.activeSymbol) renderSignals();
   console.log('[TC] Signal received:', parsed.direction, sym, parsed.entry);
+});
+
+// Handle trade timeout/close updates from TradeMonitorJob
+connection.on('TradeUpdate', (data) => {
+  if (!data || !data.symbol) return;
+  const sym = data.symbol || data.Symbol;
+  if (data.status === 'TimeoutClosed' || data.Status === 'TimeoutClosed') {
+    // Mark the signal as closed with timeout message
+    if (state.signals[sym]) {
+      state.signals[sym].forEach(s => {
+        if (!s.result) {
+          s.result = 'TIMEOUT';
+          s.pnl = data.profitPoints || data.ProfitPoints || 0;
+          s.exitTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+          s.marketContext = data.message || data.Message || 'Trade closed — 45 min, no profit.';
+        }
+      });
+      if (sym === state.activeSymbol) renderSignals();
+    }
+  }
 });
 
 // ===== TICK / PRICE EVENTS =====

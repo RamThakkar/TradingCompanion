@@ -509,12 +509,16 @@ function renderSignalCard(sig, isNew) {
     : sig.result === 'SL' ? `<span class="badge badge-red">SL HIT ${sig.pnl?.toFixed(1) || ''}pts</span>` : '';
   const closedClass = sig.result ? 'signal-closed' : '';
   const timeStr = sig.time || '';
+  const exitTimeStr = sig.exitTime || '';
+
+  // Time display: "09:45 am" for open, "09:45 → 10:12" for closed
+  const timeDisplay = exitTimeStr ? `${timeStr} → ${exitTimeStr}` : timeStr;
 
   return `<div class="signal-card ${dirClass} ${closedClass} ${isNew ? 'new-signal fade-in' : ''}" >
     <div class="sig-top">
       <span class="sig-dir ${dirClass}">${isCall ? '▲ BUY CALL' : '▼ BUY PUT'}</span>
       <span style="display:flex;gap:6px;align-items:center">
-        ${timeStr ? `<span style="font-size:10px;color:var(--t3)">${timeStr}</span>` : ''}
+        ${timeDisplay ? `<span style="font-size:10px;color:var(--t3)">${timeDisplay}</span>` : ''}
         ${resultBadge || `<span class="sig-grade ${gradeClass}">${sig.grade || 'B'}</span>`}
       </span>
     </div>
@@ -691,15 +695,16 @@ connection.on('TickUpdate', (data) => {
   // Auto-close signals when price hits Target or SL
   if (price > 0 && state.signals[sym]) {
     let anyChanged = false;
+    const exitTimeStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
     state.signals[sym].forEach(s => {
       if (s.result) return; // Already closed
       const isCall = s.direction && s.direction.includes('CALL');
       if (isCall) {
-        if (price >= s.target) { s.result = 'T1'; s.exit = s.target; s.pnl = s.target - s.entry; anyChanged = true; }
-        else if (price <= s.sl) { s.result = 'SL'; s.exit = s.sl; s.pnl = s.sl - s.entry; anyChanged = true; }
+        if (price >= s.target) { s.result = 'T1'; s.exit = s.target; s.pnl = s.target - s.entry; s.exitTime = exitTimeStr; anyChanged = true; }
+        else if (price <= s.sl) { s.result = 'SL'; s.exit = s.sl; s.pnl = s.sl - s.entry; s.exitTime = exitTimeStr; anyChanged = true; }
       } else {
-        if (price <= s.target) { s.result = 'T1'; s.exit = s.target; s.pnl = s.entry - s.target; anyChanged = true; }
-        else if (price >= s.sl) { s.result = 'SL'; s.exit = s.sl; s.pnl = s.entry - s.sl; anyChanged = true; }
+        if (price <= s.target) { s.result = 'T1'; s.exit = s.target; s.pnl = s.entry - s.target; s.exitTime = exitTimeStr; anyChanged = true; }
+        else if (price >= s.sl) { s.result = 'SL'; s.exit = s.sl; s.pnl = s.entry - s.sl; s.exitTime = exitTimeStr; anyChanged = true; }
       }
     });
     if (anyChanged && sym === state.activeSymbol) renderSignals();

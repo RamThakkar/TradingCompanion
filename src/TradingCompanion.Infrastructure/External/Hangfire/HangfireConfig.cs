@@ -43,6 +43,7 @@ public static class HangfireConfig
         services.AddScoped<TOTPRefreshJob>();
         services.AddScoped<SignalGeneratorJob>();
         services.AddScoped<VIXLiveRefreshJob>();
+        services.AddScoped<PerformanceDailyJob>();
 
         return services;
     }

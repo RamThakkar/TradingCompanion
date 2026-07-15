@@ -673,6 +673,41 @@ public class AngelOneWebSocketService : BackgroundService
             }
             catch { /* MTF broadcast failure is non-critical */ }
 
+            // ===== PRE-MOVE ALERT (detect big move building) =====
+            try
+            {
+                var preMoveEngine = sp.GetRequiredService<PreMoveAlertEngine>();
+                var vix = await _cacheService.GetVIXAsync() ?? 15m;
+                var context = new MarketContext
+                {
+                    Symbol = symbolCode,
+                    CurrentPrice = candles.Last().Close,
+                    ATR = dailyData.ATR14,
+                    ADX = dailyData.ADX14,
+                    VIX = vix
+                };
+
+                var alert = preMoveEngine.Analyze(symbolCode, candles, dailyData, context);
+                if (alert.ShouldAlert)
+                {
+                    await _eventBroadcaster.BroadcastPreMoveAlertAsync(new
+                    {
+                        Symbol = symbolCode,
+                        alert.Score,
+                        Level = alert.Level.ToString(),
+                        alert.Signals,
+                        alert.DirectionHint,
+                        alert.ExpectedIn,
+                        Timestamp = DateTime.UtcNow
+                    });
+
+                    _logger.LogInformation(
+                        "PRE-MOVE ALERT [{Level}] {Symbol}: Score {Score} | {Direction} | ETA: {ETA}",
+                        alert.Level, symbolCode, alert.Score, alert.DirectionHint, alert.ExpectedIn);
+                }
+            }
+            catch { /* PreMove alert failure is non-critical */ }
+
             // ===== SIMPLE ENGINE (Ram's style — fires FIRST) =====
             var simpleSignal = simpleEngine.Evaluate(symbolCode, candles, dailyData, candles.Last().Close);
             if (simpleSignal != null)

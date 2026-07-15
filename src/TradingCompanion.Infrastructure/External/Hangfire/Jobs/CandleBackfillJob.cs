@@ -6,6 +6,7 @@ using TradingCompanion.Domain.Entities;
 using TradingCompanion.Domain.Enums;
 using TradingCompanion.Domain.Interfaces;
 using TradingCompanion.Infrastructure.External.AngelOne;
+using TradingCompanion.Infrastructure.External.AngelOne;
 
 namespace TradingCompanion.Infrastructure.External.Hangfire.Jobs;
 
@@ -69,6 +70,29 @@ public class CandleBackfillJob
                 BackfillSymbolTimeframeAsync(symbol.Code, symbol.AngelOneToken, symbol.Exchange, symbol.Id, TimeFrame.OneMinute, 0, 3));
 
             _logger.LogInformation("CandleBackfillJob: Enqueued 4 backfill tasks for {Symbol}", symbol.Code);
+        }
+
+        // Also backfill FUTURES volume for last 60 days (updates Volume column on existing candles)
+        var expiryService = scope.ServiceProvider.GetRequiredService<ExpiryService>();
+        var futuresTokens = expiryService.GetFuturesTokens();
+
+        foreach (var symbol in symbols)
+        {
+            if (futuresTokens.TryGetValue(symbol.Code, out var futInfo) && !string.IsNullOrEmpty(futInfo.token))
+            {
+                // Futures volume backfill for 5-min and 15-min (most useful for signal engine)
+                _backgroundJobClient.Enqueue(() =>
+                    BackfillFuturesVolumeAsync(symbol.Code, futInfo.token, futInfo.exchange, symbol.Id, TimeFrame.FiveMinute, 60));
+
+                _backgroundJobClient.Enqueue(() =>
+                    BackfillFuturesVolumeAsync(symbol.Code, futInfo.token, futInfo.exchange, symbol.Id, TimeFrame.FifteenMinute, 60));
+
+                _backgroundJobClient.Enqueue(() =>
+                    BackfillFuturesVolumeAsync(symbol.Code, futInfo.token, futInfo.exchange, symbol.Id, TimeFrame.Daily, 60));
+
+                _logger.LogInformation("CandleBackfillJob: Enqueued futures volume backfill for {Symbol} (token: {Token})",
+                    symbol.Code, futInfo.token);
+            }
         }
     }
 
@@ -158,6 +182,65 @@ public class CandleBackfillJob
     }
 
     /// <summary>
+    /// <summary>
+    /// Backfill FUTURES VOLUME — fetches historical candles from futures contract
+    /// and updates Volume column on existing spot candles.
+    /// Only current month's contract available (~30-60 days back).
+    /// </summary>
+    [AutomaticRetry(Attempts = 3)]
+    [Queue("data-fetch")]
+    public async Task BackfillFuturesVolumeAsync(
+        string symbolCode,
+        string futuresToken,
+        string futuresExchange,
+        long symbolId,
+        TimeFrame timeFrame,
+        int daysBack)
+    {
+        _logger.LogInformation(
+            "FuturesVolumeBackfill: {Symbol} {TimeFrame} (last {Days} days, token: {Token})",
+            symbolCode, timeFrame, daysBack, futuresToken);
+
+        using var scope = _scopeFactory.CreateScope();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        var historicalService = scope.ServiceProvider.GetRequiredService<AngelOneHistoricalService>();
+
+        try
+        {
+            var fromDate = DateTime.Now.AddDays(-daysBack);
+            var toDate = DateTime.Now;
+            var totalUpdated = 0;
+
+            await historicalService.FetchCandlesInChunksAsync(
+                symbolId, futuresToken, futuresExchange, timeFrame, fromDate, toDate,
+                onChunkReceived: async (chunk) =>
+                {
+                    foreach (var futuresCandle in chunk)
+                    {
+                        if (futuresCandle.Volume <= 0) continue;
+
+                        // Update matching spot candle's Volume
+                        var updated = await unitOfWork.CandleRepository.UpdateVolumeAsync(
+                            symbolId, timeFrame, futuresCandle.Timestamp, futuresCandle.Volume);
+
+                        if (updated) totalUpdated++;
+                    }
+
+                    if (totalUpdated > 0)
+                        await unitOfWork.SaveChangesAsync();
+                });
+
+            _logger.LogInformation(
+                "FuturesVolumeBackfill: {Symbol} {TimeFrame} done — updated {Count} candles with volume",
+                symbolCode, timeFrame, totalUpdated);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "FuturesVolumeBackfill failed: {Symbol} {TimeFrame}", symbolCode, timeFrame);
+            throw;
+        }
+    }
+
     /// Store a chunk of candles with duplicate prevention.
     /// BUG 5 FIX: Uses batch GetExistingTimestampsAsync (1 query per chunk)
     /// instead of per-candle HasCandleAsync (N queries per chunk).

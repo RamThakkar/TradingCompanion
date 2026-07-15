@@ -689,6 +689,9 @@ public class AngelOneWebSocketService : BackgroundService
 
                 var alert = preMoveEngine.Analyze(symbolCode, candles, dailyData, preMoveContext);
 
+                _logger.LogDebug("PreMove {Symbol}: Score={Score} Level={Level} Candles={Count}",
+                    symbolCode, alert.Score, alert.Level, candles.Count);
+
                 // ALWAYS broadcast score so dashboard shows real-time value (even 0)
                 await _eventBroadcaster.BroadcastPreMoveAlertAsync(new
                 {
@@ -711,7 +714,10 @@ public class AngelOneWebSocketService : BackgroundService
                         alert.Level, symbolCode, alert.Score, alert.DirectionHint, alert.ExpectedIn);
                 }
             }
-            catch { /* PreMove alert failure is non-critical */ }
+            catch (Exception pmEx)
+            {
+                _logger.LogWarning(pmEx, "PreMove alert failed for {Symbol}", symbolCode);
+            }
 
             // ===== SIMPLE ENGINE (Ram's style — fires FIRST) =====
             var simpleSignal = simpleEngine.Evaluate(symbolCode, candles, dailyData, candles.Last().Close);

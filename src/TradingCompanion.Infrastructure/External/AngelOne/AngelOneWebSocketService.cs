@@ -755,57 +755,69 @@ public class AngelOneWebSocketService : BackgroundService
                 _logger.LogWarning(pmEx, "PreMove alert failed for {Symbol}", symbolCode);
             }
 
-            // ===== SIMPLE ENGINE (Ram's style — fires FIRST) =====
-            var simpleSignal = simpleEngine.Evaluate(symbolCode, candles, dailyData, candles.Last().Close);
-            if (simpleSignal != null)
+            // ===== SPEC ENGINE (Phase 4 — replaces SimpleSignalEngine) =====
+            var specEngine = sp.GetRequiredService<SpecSignalEngine>();
+            var vixForClassification = await _cacheService.GetVIXAsync() ?? 14m;
+            var isExpiry = _expiryService.IsExpiryDay(symbolCode);
+
+            // Get historical candles for day classification averages
+            var historicalCandles = await unitOfWork.CandleRepository.GetLatestCandlesAsync(
+                symbolCode, TimeFrame.FiveMinute, 500); // ~4 days of 5-min data for 20-day avg
+
+            var specSignal = specEngine.Evaluate(
+                symbolCode, candles, historicalCandles, dailyData, vixForClassification, vixForClassification * 0.97m, isExpiry);
+
+            if (specSignal != null)
             {
                 _logger.LogInformation(
-                    "SIMPLE SIGNAL [{Grade}] {Symbol} {Setup} {Dir} @ {Entry} | SL: {SL} | T1: {T1} | R:R {RR} | {Reason}",
-                    simpleSignal.Grade, symbolCode, simpleSignal.Setup,
-                    simpleSignal.Direction, simpleSignal.Entry,
-                    simpleSignal.StopLoss, simpleSignal.Target1,
-                    simpleSignal.RiskReward, simpleSignal.Reason);
+                    "SPEC SIGNAL [{Grade}] {Symbol} {Setup} {Dir} @ {Entry} | SL: {SL} | T1: {T1} | R:R {RR} | Vol: {Vol} | Day: {Day}",
+                    specSignal.Grade, symbolCode, specSignal.Setup,
+                    specSignal.Direction, specSignal.Entry,
+                    specSignal.StopLoss, specSignal.Target1,
+                    specSignal.RiskReward, specSignal.VolumeConfirmed, specSignal.DayType);
 
                 // Broadcast as SignalResult to dashboard
                 var signalResult = new Domain.Models.SignalResult
                 {
                     Symbol = symbolCode,
-                    SignalType = simpleSignal.Direction,
-                    Setup = SetupType.Setup1_OpeningRangeBreakout, // Placeholder enum
-                    SetupName = simpleSignal.Setup,
-                    EntryPrice = simpleSignal.Entry,
-                    StopLoss = simpleSignal.StopLoss,
-                    Target1 = simpleSignal.Target1,
-                    Target2 = simpleSignal.Target2,
-                    RiskRewardRatio = simpleSignal.RiskReward,
-                    ConfidenceScore = simpleSignal.Confidence,
-                    ProbabilityScore = simpleSignal.Confidence,
-                    Reason = simpleSignal.Reason,
+                    SignalType = specSignal.Direction,
+                    Setup = specSignal.Setup.Contains("ORB") ? SetupType.Setup1_OpeningRangeBreakout
+                        : SetupType.Setup8_LunchBreakRange, // Compression Breakout
+                    SetupName = specSignal.Setup,
+                    EntryPrice = specSignal.Entry,
+                    StopLoss = specSignal.StopLoss,
+                    Target1 = specSignal.Target1,
+                    Target2 = specSignal.Target2,
+                    RiskRewardRatio = specSignal.RiskReward,
+                    ConfidenceScore = specSignal.Grade == "A+" ? 90 : specSignal.Grade == "A" ? 80 : 70,
+                    ProbabilityScore = specSignal.VolumeConfirmed ? 85 : 70,
+                    Reason = specSignal.Reason,
                     GeneratedAt = DateTime.UtcNow,
                     ExpiresAt = DateTime.UtcNow.AddMinutes(30),
-                    IsRecommended = true,
+                    IsRecommended = specSignal.Grade == "A+" || specSignal.Grade == "A",
                     Rank = 1,
-                    MarketContext = simpleSignal.MarketContext
+                    MarketContext = $"Day: {specSignal.DayType} | R:R {specSignal.RiskReward} | {(specSignal.VolumeConfirmed ? "Vol ✓" : "Vol ?")} | {(specSignal.WithTrend ? "With trend" : "Counter")}"
                 };
 
                 await _eventBroadcaster.BroadcastSignalAsync(symbolCode, signalResult);
 
-                // Also save to DB for tracking
+                // Save to DB
                 try
                 {
                     var dbSignal = new Signal
                     {
                         SymbolId = symbolId,
-                        Setup = SetupType.Setup1_OpeningRangeBreakout,
-                        SignalType = simpleSignal.Direction,
-                        EntryPrice = simpleSignal.Entry,
-                        StopLoss = simpleSignal.StopLoss,
-                        Target1 = simpleSignal.Target1,
-                        Target2 = simpleSignal.Target2,
-                        RiskRewardRatio = simpleSignal.RiskReward,
-                        ConfidenceScore = simpleSignal.Confidence,
-                        ProbabilityScore = simpleSignal.Confidence,
-                        Reason = $"[SIMPLE] {simpleSignal.Reason}",
+                        Setup = specSignal.Setup.Contains("ORB") ? SetupType.Setup1_OpeningRangeBreakout
+                            : SetupType.Setup8_LunchBreakRange,
+                        SignalType = specSignal.Direction,
+                        EntryPrice = specSignal.Entry,
+                        StopLoss = specSignal.StopLoss,
+                        Target1 = specSignal.Target1,
+                        Target2 = specSignal.Target2,
+                        RiskRewardRatio = specSignal.RiskReward,
+                        ConfidenceScore = specSignal.Grade == "A+" ? 90 : specSignal.Grade == "A" ? 80 : 70,
+                        ProbabilityScore = specSignal.VolumeConfirmed ? 85 : 70,
+                        Reason = $"[SPEC] {specSignal.Reason}",
                         GeneratedAt = DateTime.UtcNow,
                         ExpiresAt = DateTime.UtcNow.AddMinutes(30),
                         IsRecommended = true,
@@ -817,36 +829,36 @@ public class AngelOneWebSocketService : BackgroundService
                     await unitOfWork.SignalRepository.AddAsync(dbSignal);
                     await unitOfWork.SaveChangesAsync();
 
-                    // Auto-create TradeJournal entry so TradeMonitorJob tracks SL/T1 hit
+                    // Auto-create TradeJournal
                     var existingTrade = await unitOfWork.TradeJournalRepository.GetActiveTradeAsync(symbolCode);
                     if (existingTrade == null)
                     {
-                        var direction = simpleSignal.Direction == SignalType.BuyCall ? "Long" : "Short";
+                        var direction = specSignal.Direction == SignalType.BuyCall ? "Long" : "Short";
                         var trade = new TradeJournal
                         {
                             SymbolId = symbolId,
                             SignalId = dbSignal.Id,
                             Direction = direction,
-                            EntryPrice = simpleSignal.Entry,
-                            StopLoss = simpleSignal.StopLoss,
-                            Target1 = simpleSignal.Target1,
-                            Target2 = simpleSignal.Target2,
-                            Quantity = 1, // Tracked for points, not quantity
+                            EntryPrice = specSignal.Entry,
+                            StopLoss = specSignal.StopLoss,
+                            Target1 = specSignal.Target1,
+                            Target2 = specSignal.Target2,
+                            Quantity = 1,
                             Status = TradeStatus.Open,
-                            SetupUsed = simpleSignal.Setup,
-                            Notes = $"[SIMPLE] {simpleSignal.Grade} | R:R {simpleSignal.RiskReward}",
+                            SetupUsed = specSignal.Setup,
+                            Notes = $"[SPEC] {specSignal.Grade} | R:R {specSignal.RiskReward} | Day: {specSignal.DayType}",
                             EntryTime = DateTime.UtcNow,
                             CreatedAt = DateTime.UtcNow
                         };
                         await unitOfWork.TradeJournalRepository.AddAsync(trade);
                         await unitOfWork.SaveChangesAsync();
-                        _logger.LogInformation("AUTO-TRADE: {Symbol} {Dir} @ {Entry} | SL: {SL} | T1: {T1}",
-                            symbolCode, direction, simpleSignal.Entry, simpleSignal.StopLoss, simpleSignal.Target1);
+                        _logger.LogInformation("SPEC-TRADE: {Symbol} {Dir} @ {Entry} | SL: {SL} | T1: {T1} | Setup: {Setup}",
+                            symbolCode, direction, specSignal.Entry, specSignal.StopLoss, specSignal.Target1, specSignal.Setup);
                     }
                 }
                 catch { /* Save failure is non-critical */ }
 
-                return; // Simple engine found a signal — don't run complex engine
+                return; // Spec engine found a signal — don't run complex engine
             }
 
             // ===== STEP 1: Multi-Timeframe Analysis =====

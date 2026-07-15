@@ -730,46 +730,83 @@ public class AngelOneWebSocketService : BackgroundService
             }
             catch { /* MTF broadcast failure is non-critical */ }
 
-            // ===== PRE-MOVE ALERT (detect big move building) =====
+            // ===== PRE-MOVE ALERT (now synced with CompressionDetectionEngine for consistency) =====
             try
             {
-                var preMoveEngine = sp.GetRequiredService<PreMoveAlertEngine>();
-                var preMoveVix = await _cacheService.GetVIXAsync() ?? 15m;
-                var preMoveContext = new MarketContext
+                // Use CompressionDetectionEngine state (same source as Engine State Bar)
+                // This ensures Movement Radar and Compression State Bar are ALWAYS in sync
+                var trackerForPreMove = sp.GetRequiredService<SignalTrackerService>();
+                var compState = trackerForPreMove.CompressionStates.GetValueOrDefault(symbolCode);
+
+                int preMoveScore = 0;
+                string preMoveLevel = "Normal";
+                var signals = new List<string>();
+                string directionHint = "";
+                decimal rangeHigh = 0, rangeLow = 0;
+
+                if (compState != null)
                 {
-                    Symbol = symbolCode,
-                    CurrentPrice = candles.Last().Close,
-                    ATR = dailyData.ATR14,
-                    ADX = dailyData.ADX14,
-                    VIX = preMoveVix
-                };
+                    rangeHigh = compState.RangeHigh;
+                    rangeLow = compState.RangeLow;
 
-                var alert = preMoveEngine.Analyze(symbolCode, candles, dailyData, preMoveContext);
+                    if (compState.IsArmed)
+                    {
+                        preMoveScore = 85;
+                        preMoveLevel = "Imminent";
+                        signals.Add($"Compression ARMED: {compState.RangeWidth:F0}pts range");
+                        signals.Add($"ATR ratio: {compState.AtrContraction:F2} (contracting)");
+                        signals.Add($"Touches: {compState.TouchesHigh}H / {compState.TouchesLow}L");
+                        if (compState.VolumeDeclining) signals.Add("Volume declining ✓");
+                    }
+                    else if (compState.IsCompressed)
+                    {
+                        preMoveScore = 55;
+                        preMoveLevel = "Warm";
+                        signals.Add($"Compressing: {compState.RangeWidth:F0}pts range");
+                        signals.Add($"ATR ratio: {compState.AtrContraction:F2}");
+                        if (compState.TouchesHigh >= 2 && compState.TouchesLow >= 2)
+                            signals.Add($"Touches: {compState.TouchesHigh}H / {compState.TouchesLow}L");
+                    }
+                    else if (compState.AtrContraction > 0 && compState.AtrContraction <= 0.80m)
+                    {
+                        preMoveScore = 25;
+                        preMoveLevel = "Mild";
+                        signals.Add($"ATR contracting: {compState.AtrContraction:F2}");
+                    }
 
-                _logger.LogDebug("PreMove {Symbol}: Score={Score} Level={Level} Candles={Count}",
-                    symbolCode, alert.Score, alert.Level, candles.Count);
+                    // Direction hint from EMA20
+                    var currentPrice = candles.Last().Close;
+                    var ema = dailyData.EMA20;
+                    if (ema > 0 && preMoveScore >= 40)
+                    {
+                        directionHint = currentPrice > ema
+                            ? "Likely BULLISH (price above EMA)"
+                            : "Likely BEARISH (price below EMA)";
+                    }
+                }
 
-                // ALWAYS broadcast score so dashboard shows real-time value (even 0)
+                // Check market hours
+                var istForPreMove = DateTime.UtcNow.AddHours(5.5);
+                if (istForPreMove.TimeOfDay < new TimeSpan(9, 30, 0) || istForPreMove.TimeOfDay > new TimeSpan(15, 30, 0)
+                    || istForPreMove.DayOfWeek == DayOfWeek.Saturday || istForPreMove.DayOfWeek == DayOfWeek.Sunday)
+                {
+                    preMoveLevel = "MarketClosed";
+                    preMoveScore = 0;
+                }
+
                 await _eventBroadcaster.BroadcastPreMoveAlertAsync(new
                 {
                     Symbol = symbolCode,
-                    alert.Score,
-                    Level = alert.Level.ToString(),
-                    alert.Signals,
-                    DirectionHint = alert.DirectionHint ?? "",
-                    ExpectedIn = alert.ExpectedIn ?? "",
-                    ShouldAlert = alert.ShouldAlert,
-                    alert.RangeHigh,
-                    alert.RangeLow,
+                    Score = preMoveScore,
+                    Level = preMoveLevel,
+                    Signals = signals,
+                    DirectionHint = directionHint,
+                    ExpectedIn = preMoveScore >= 80 ? "1-2 candles" : preMoveScore >= 40 ? "2-6 candles" : "",
+                    ShouldAlert = preMoveScore >= 40,
+                    RangeHigh = rangeHigh,
+                    RangeLow = rangeLow,
                     Timestamp = DateTime.UtcNow
                 });
-
-                if (alert.ShouldAlert)
-                {
-                    _logger.LogInformation(
-                        "PRE-MOVE ALERT [{Level}] {Symbol}: Score {Score} | {Direction} | ETA: {ETA}",
-                        alert.Level, symbolCode, alert.Score, alert.DirectionHint, alert.ExpectedIn);
-                }
             }
             catch (Exception pmEx)
             {

@@ -36,4 +36,10 @@ public interface ICandleRepository : IRepository<Candle>
     /// Much faster than calling HasCandleAsync per candle during backfill.
     /// </summary>
     Task<HashSet<DateTime>> GetExistingTimestampsAsync(long symbolId, TimeFrame timeframe, DateTime from, DateTime to);
+
+    /// <summary>
+    /// Update the Volume field on an existing candle (used for futures volume backfill).
+    /// Returns true if a matching candle was found and updated.
+    /// </summary>
+    Task<bool> UpdateVolumeAsync(long symbolId, TimeFrame timeFrame, DateTime timestamp, decimal volume);
 }

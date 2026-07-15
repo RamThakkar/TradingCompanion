@@ -62,6 +62,9 @@ public class AngelOneWebSocketService : BackgroundService
     // Reverse lookup: token → symbol code
     private readonly Dictionary<string, string> _tokenToSymbol;
 
+    // Track which tokens are FUTURES (for volume-only processing — price comes from spot)
+    private readonly HashSet<string> _futuresTokens = new();
+
     // Multi-timeframe candle builders per symbol
     private readonly Dictionary<string, MultiTimeframeCandleBuilder> _candleBuilders = new();
 
@@ -189,25 +192,47 @@ public class AngelOneWebSocketService : BackgroundService
         // BSE tokens (SENSEX)
         var bseTokens = new[] { "99919000" };
 
+        // NFO/BFO futures tokens — for VOLUME data (spot index doesn't have volume)
+        var futuresTokens = _expiryService.GetFuturesTokens();
+        var nfoTokens = futuresTokens
+            .Where(kv => kv.Value.exchange == "NFO")
+            .Select(kv => kv.Value.token)
+            .ToArray();
+        var bfoTokens = futuresTokens
+            .Where(kv => kv.Value.exchange == "BFO")
+            .Select(kv => kv.Value.token)
+            .ToArray();
+
+        // Map futures tokens back to symbol codes for volume routing
+        foreach (var (sym, (token, _)) in futuresTokens)
+        {
+            if (!string.IsNullOrEmpty(token) && !_tokenToSymbol.ContainsKey(token))
+            {
+                _tokenToSymbol[token] = sym;
+                _futuresTokens.Add(token); // Track which tokens are futures (for volume-only processing)
+            }
+        }
+
+        // Build token list for subscription
+        var tokenList = new List<object>
+        {
+            new Dictionary<string, object> { ["exchangeType"] = 1, ["tokens"] = nseTokens },  // NSE spot
+            new Dictionary<string, object> { ["exchangeType"] = 3, ["tokens"] = bseTokens }   // BSE spot
+        };
+
+        if (nfoTokens.Length > 0)
+            tokenList.Add(new Dictionary<string, object> { ["exchangeType"] = 2, ["tokens"] = nfoTokens }); // NFO futures
+
+        if (bfoTokens.Length > 0)
+            tokenList.Add(new Dictionary<string, object> { ["exchangeType"] = 4, ["tokens"] = bfoTokens }); // BFO futures
+
         var subscribeMsg = new Dictionary<string, object>
         {
             ["action"] = 1,
             ["params"] = new Dictionary<string, object>
             {
                 ["mode"] = 2,
-                ["tokenList"] = new object[]
-                {
-                    new Dictionary<string, object>
-                    {
-                        ["exchangeType"] = 1, // NSE
-                        ["tokens"] = nseTokens
-                    },
-                    new Dictionary<string, object>
-                    {
-                        ["exchangeType"] = 3, // BSE
-                        ["tokens"] = bseTokens
-                    }
-                }
+                ["tokenList"] = tokenList.ToArray()
             }
         };
 
@@ -215,9 +240,10 @@ public class AngelOneWebSocketService : BackgroundService
         var bytes = Encoding.UTF8.GetBytes(json);
         await _webSocket!.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, ct);
 
-        _logger.LogInformation("Subscribed to {Count} symbols: {Symbols} (NSE: {NSE}, BSE: {BSE})",
-            _symbolTokens.Count, string.Join(", ", _symbolTokens.Keys),
-            string.Join(",", nseTokens), string.Join(",", bseTokens));
+        _logger.LogInformation(
+            "Subscribed: Spot (NSE:{NSE}, BSE:{BSE}) + Futures (NFO:{NFO}, BFO:{BFO})",
+            string.Join(",", nseTokens), string.Join(",", bseTokens),
+            string.Join(",", nfoTokens), string.Join(",", bfoTokens));
     }
 
     /// <summary>
@@ -299,6 +325,16 @@ public class AngelOneWebSocketService : BackgroundService
             if (length >= 63)
             {
                 volume = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(59, 4));
+            }
+
+            // FUTURES tokens → only extract volume, feed to candle builder, don't process as price tick
+            if (_futuresTokens.Contains(token))
+            {
+                if (volume > 0 && _candleBuilders.TryGetValue(symbol, out var futBuilder))
+                {
+                    futBuilder.UpdateVolume(volume, DateTime.Now);
+                }
+                return; // Don't process futures tick as price/change — spot handles that
             }
 
             var now = DateTime.Now; // IST
@@ -1045,6 +1081,19 @@ internal class MultiTimeframeCandleBuilder
 
         return completed;
     }
+
+    /// <summary>
+    /// Update volume from futures tick (price comes from spot, volume from futures).
+    /// Called when a futures token tick is received — only updates volume counters.
+    /// </summary>
+    public void UpdateVolume(decimal cumulativeVolume, DateTime timestamp)
+    {
+        foreach (var (_, builder) in _builders)
+        {
+            builder.UpdateFuturesVolume(cumulativeVolume, timestamp);
+        }
+        _dailyBuilder.UpdateFuturesVolume(cumulativeVolume);
+    }
 }
 
 internal class SingleCandleBuilder
@@ -1119,6 +1168,29 @@ internal class SingleCandleBuilder
     {
         var mins = (ts.Minute / _intervalMinutes) * _intervalMinutes;
         return new DateTime(ts.Year, ts.Month, ts.Day, ts.Hour, mins, 0, ts.Kind);
+    }
+
+    /// <summary>
+    /// Update volume from futures tick (separate from spot price tick).
+    /// Futures volume is cumulative — compute delta same as spot volume.
+    /// </summary>
+    private decimal _lastFuturesCumulativeVolume;
+
+    public void UpdateFuturesVolume(decimal cumulativeVolume, DateTime timestamp)
+    {
+        if (cumulativeVolume <= 0) return;
+
+        decimal volumeDelta = 0;
+        if (_lastFuturesCumulativeVolume > 0 && cumulativeVolume >= _lastFuturesCumulativeVolume)
+        {
+            volumeDelta = cumulativeVolume - _lastFuturesCumulativeVolume;
+        }
+        _lastFuturesCumulativeVolume = cumulativeVolume;
+
+        if (_hasData && volumeDelta > 0)
+        {
+            _volume += volumeDelta;
+        }
     }
 }
 
@@ -1197,5 +1269,19 @@ internal class DailyCandleBuilder
         }
 
         return null;
+    }
+
+    /// <summary>Update volume from futures tick.</summary>
+    public void UpdateFuturesVolume(decimal cumulativeVolume)
+    {
+        if (cumulativeVolume <= 0 || !_hasData) return;
+
+        decimal volumeDelta = 0;
+        if (_lastCumulativeVolume > 0 && cumulativeVolume >= _lastCumulativeVolume)
+        {
+            volumeDelta = cumulativeVolume - _lastCumulativeVolume;
+        }
+
+        if (volumeDelta > 0) _volume += volumeDelta;
     }
 }

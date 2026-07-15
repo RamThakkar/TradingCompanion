@@ -100,4 +100,21 @@ public class CandleRepository : GenericRepository<Candle>, ICandleRepository
 
         return new HashSet<DateTime>(timestamps);
     }
+
+    /// <summary>
+    /// Update the Volume field on an existing candle matching symbolId + timeframe + timestamp.
+    /// Used by futures volume backfill to add real volume data to spot candles.
+    /// </summary>
+    public async Task<bool> UpdateVolumeAsync(long symbolId, TimeFrame timeFrame, DateTime timestamp, decimal volume)
+    {
+        var candle = await _context.Candles
+            .FirstOrDefaultAsync(c => c.SymbolId == symbolId
+                                   && c.TimeFrame == timeFrame
+                                   && c.Timestamp == timestamp);
+
+        if (candle == null) return false;
+
+        candle.Volume = volume;
+        return true;
+    }
 }

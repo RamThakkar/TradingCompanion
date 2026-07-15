@@ -210,5 +210,29 @@ public class TradeMonitorJob
             ProfitPoints = trade.ProfitPoints,
             RiskRewardAchieved = trade.RiskRewardAchieved
         });
+
+        // 4. Broadcast P&L update so dashboard card refreshes
+        try
+        {
+            var symbolCode = trade.Symbol?.Code ?? "";
+            var todayTrades = await _unitOfWork.TradeJournalRepository.GetOpenTradesAsync(symbolCode);
+            // Count today's closed trades
+            var allTrades = await _unitOfWork.SignalRepository.GetSignalsWithResultsAsync(DateTime.UtcNow.Date, DateTime.UtcNow);
+            var wins = allTrades.Count(s => s.ProfitPoints > 0);
+            var losses = allTrades.Count(s => s.ProfitPoints < 0);
+            var netPts = allTrades.Sum(s => s.ProfitPoints ?? 0);
+
+            await _eventBroadcaster.BroadcastPnLUpdateAsync(new
+            {
+                NetPnLPoints = netPts,
+                NetPnLAmount = netPts * 25, // Approx ₹ for NIFTY lot
+                WinningTrades = wins,
+                LosingTrades = losses,
+                RemainingTrades = Math.Max(0, 3 - wins - losses),
+                WinRate = (wins + losses) > 0 ? Math.Round((decimal)wins / (wins + losses) * 100, 0) : 0,
+                CanTrade = (wins + losses) < 3
+            });
+        }
+        catch { /* P&L broadcast failure is non-critical */ }
     }
 }

@@ -643,6 +643,39 @@ public class AngelOneWebSocketService : BackgroundService
             var dailyCandles = await unitOfWork.CandleRepository.GetLatestCandlesAsync(
                 symbolCode, TimeFrame.Daily, 30);
 
+            // ===== ALWAYS: Broadcast MTF + Market Context (regardless of signal) =====
+            try
+            {
+                var mtfAnalyzer = new MultiTimeframeAnalyzer(indicatorService);
+                var hourlyCandles = MultiTimeframeAnalyzer.Build1HourCandles(fifteenMinCandles);
+                var currentPrice = candles.Last().Close;
+
+                // Determine bias per timeframe
+                var dailyBias = dailyData.EMA20 > 0 ? (currentPrice > dailyData.EMA20 ? "bullish" : "bearish") : "neutral";
+                var hourlyEma = hourlyCandles.Count >= 10 ? indicatorService.CalculateEMA(hourlyCandles, 10) : 0;
+                var hourlyBias = hourlyEma > 0 ? (currentPrice > hourlyEma ? "bullish" : "bearish") : "neutral";
+                var ema15m = fifteenMinCandles.Count >= 10 ? indicatorService.CalculateEMA(fifteenMinCandles, 10) : 0;
+                var bias15m = ema15m > 0 ? (currentPrice > ema15m ? "bullish" : "bearish") : "neutral";
+                var ema5m = candles.Count >= 10 ? indicatorService.CalculateEMA(candles, 10) : 0;
+                var bias5m = ema5m > 0 ? (currentPrice > ema5m ? "bullish" : "bearish") : "neutral";
+
+                await _eventBroadcaster.BroadcastMarketContextAsync(new
+                {
+                    Symbol = symbolCode,
+                    DailyBias = dailyBias,
+                    HourlyStructure = hourlyBias,
+                    Min15Bias = bias15m,
+                    Min5Bias = bias5m,
+                    ADX = dailyData.ADX14,
+                    ATR = dailyData.ATR14,
+                    RSI = dailyData.RSI14,
+                    EMA20 = dailyData.EMA20,
+                    VWAP = dailyData.VWAP,
+                    VIX = await _cacheService.GetVIXAsync() ?? 0m
+                });
+            }
+            catch { /* MTF broadcast failure is non-critical */ }
+
             // ===== SIMPLE ENGINE (Ram's style — fires FIRST) =====
             var simpleSignal = simpleEngine.Evaluate(symbolCode, candles, dailyData, candles.Last().Close);
             if (simpleSignal != null)

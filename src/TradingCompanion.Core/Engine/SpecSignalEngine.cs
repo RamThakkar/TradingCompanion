@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using TradingCompanion.Core.Engine.MarketStructure;
 using TradingCompanion.Domain.Entities;
 using TradingCompanion.Domain.Enums;
 using TradingCompanion.Domain.Interfaces.Services;
@@ -28,6 +29,7 @@ public class SpecSignalEngine
     private readonly DayClassificationEngine _dayClassEngine;
     private readonly ITechnicalIndicatorService _indicatorService;
     private readonly SignalTrackerService _trackerService;
+    private readonly SupportResistanceEngine _srEngine;
     private readonly ILogger<SpecSignalEngine> _logger;
 
     // Per-symbol compression state (persists across candle closes via singleton)
@@ -47,12 +49,14 @@ public class SpecSignalEngine
         DayClassificationEngine dayClassEngine,
         ITechnicalIndicatorService indicatorService,
         SignalTrackerService trackerService,
+        SupportResistanceEngine srEngine,
         ILogger<SpecSignalEngine> logger)
     {
         _compressionEngine = compressionEngine;
         _dayClassEngine = dayClassEngine;
         _indicatorService = indicatorService;
         _trackerService = trackerService;
+        _srEngine = srEngine;
         _logger = logger;
     }
 
@@ -132,7 +136,10 @@ public class SpecSignalEngine
         // === SETUP 1: ORB (secondary — Trend/Volatile-Event days, or before classification) ===
         if ((dayClass == null || dayClass.AllowsBreakoutSetups) && !tracker.IsSetupDisabled("ORB"))
         {
-            if (timeOfDay >= new TimeSpan(9, 20, 0) && timeOfDay <= new TimeSpan(10, 30, 0))
+            // Condition 10: Time filter 9:20–10:30 AM or after 12:45 PM
+            var isOrbWindow = (timeOfDay >= new TimeSpan(9, 20, 0) && timeOfDay <= new TimeSpan(10, 30, 0))
+                           || (timeOfDay >= new TimeSpan(12, 45, 0) && timeOfDay <= new TimeSpan(14, 30, 0));
+            if (isOrbWindow)
             {
                 var orbSignal = EvaluateSetup1ORB(symbol, candles5Min, dailyData, dayClass, timeOfDay);
                 if (orbSignal != null)
@@ -319,6 +326,24 @@ public class SpecSignalEngine
         var ema20 = _indicatorService.CalculateEMA(candles, 20);
         bool withTrend = (breakAbove && confirmCandle.Close > ema20)
                       || (breakBelow && confirmCandle.Close < ema20);
+
+        // Condition 9: No conflicting S/R within 0.5×ATR of entry
+        var entry = confirmCandle.Close;
+        var srLevels = _srEngine.CalculateLevels(candles);
+        if (srLevels.Count > 0)
+        {
+            var srConflictZone = atr * 0.5m;
+            var conflictingSR = srLevels.FirstOrDefault(sr =>
+                Math.Abs(sr.Price - entry) <= srConflictZone
+                && ((breakAbove && sr.Type == SRType.Resistance) || (breakBelow && sr.Type == SRType.Support)));
+
+            if (conflictingSR != null && conflictingSR.TouchCount >= 3)
+            {
+                _logger.LogDebug("ORB rejected: conflicting S/R at {Level:F0} ({Touches} touches) within 0.5×ATR of entry",
+                    conflictingSR.Price, conflictingSR.TouchCount);
+                return null;
+            }
+        }
 
         // Build signal
         var direction = breakAbove ? SignalType.BuyCall : SignalType.BuyPut;

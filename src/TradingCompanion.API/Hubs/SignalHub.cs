@@ -245,6 +245,20 @@ public class SignalHub : Hub
                     });
                 }
             }
+
+            // Send cached PreMove scores for all symbols (so card shows last known value on page load)
+            foreach (var sym in AllSymbols)
+            {
+                try
+                {
+                    var cachedPreMove = await _cacheService.GetAsync<object>($"premove:{sym}");
+                    if (cachedPreMove != null)
+                    {
+                        await Clients.Caller.SendAsync("ReceivePreMoveAlert", cachedPreMove);
+                    }
+                }
+                catch { }
+            }
         }
         catch (Exception ex)
         {

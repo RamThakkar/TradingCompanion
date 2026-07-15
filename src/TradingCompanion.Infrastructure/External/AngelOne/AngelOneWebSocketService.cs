@@ -693,7 +693,7 @@ public class AngelOneWebSocketService : BackgroundService
                     symbolCode, alert.Score, alert.Level, candles.Count);
 
                 // ALWAYS broadcast score so dashboard shows real-time value (even 0)
-                await _eventBroadcaster.BroadcastPreMoveAlertAsync(new
+                var preMoveData = new
                 {
                     Symbol = symbolCode,
                     alert.Score,
@@ -705,7 +705,11 @@ public class AngelOneWebSocketService : BackgroundService
                     alert.RangeHigh,
                     alert.RangeLow,
                     Timestamp = DateTime.UtcNow
-                });
+                };
+                await _eventBroadcaster.BroadcastPreMoveAlertAsync(preMoveData);
+
+                // Cache last score so new page loads see it immediately
+                await _cacheService.SetAsync($"premove:{symbolCode}", preMoveData, TimeSpan.FromMinutes(20));
 
                 if (alert.ShouldAlert)
                 {

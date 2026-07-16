@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
 using TradingCompanion.Core.Engine;
+using TradingCompanion.Core.Engine.MarketStructure;
+using TradingCompanion.Domain.Entities;
 using TradingCompanion.Domain.Enums;
+using TradingCompanion.Domain.Interfaces;
 using TradingCompanion.Domain.Interfaces.Services;
 
 namespace TradingCompanion.API.Controllers;
@@ -23,15 +26,18 @@ public class DiagnosticController : ControllerBase
     private readonly IEventBroadcaster _broadcaster;
     private readonly IRedisCacheService _cacheService;
     private readonly SignalTrackerService _trackerService;
+    private readonly IServiceProvider _serviceProvider;
 
     public DiagnosticController(
         IEventBroadcaster broadcaster,
         IRedisCacheService cacheService,
-        SignalTrackerService trackerService)
+        SignalTrackerService trackerService,
+        IServiceProvider serviceProvider)
     {
         _broadcaster = broadcaster;
         _cacheService = cacheService;
         _trackerService = trackerService;
+        _serviceProvider = serviceProvider;
     }
 
     /// <summary>
@@ -208,6 +214,150 @@ public class DiagnosticController : ControllerBase
             Check = "Open https://sanra.click and verify: Price=24150.50, Change=+72.30 (+0.30%), Day=Trend, Compression=Compressing, ATR=42.3, Radar=WARM(55)"
         });
     }
+
+    /// <summary>
+    /// Backtest SpecEngine on today's 5-min candles.
+    /// Replays each candle close through the engine and reports what signals WOULD have fired.
+    /// 
+    /// POST /api/diagnostic/backtest-today
+    /// Body: { "symbol": "NIFTY", "daysBack": 1 }
+    /// </summary>
+    [HttpPost("backtest-today")]
+    public async Task<IActionResult> BacktestToday([FromBody] BacktestTodayRequest? req = null)
+    {
+        var symbol = req?.Symbol?.ToUpper() ?? "NIFTY";
+        var daysBack = req?.DaysBack > 0 ? req.DaysBack : 1;
+
+        using var scope = _serviceProvider.CreateScope();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        var indicatorService = scope.ServiceProvider.GetRequiredService<ITechnicalIndicatorService>();
+        var compressionEngine = scope.ServiceProvider.GetRequiredService<CompressionDetectionEngine>();
+        var dayClassEngine = scope.ServiceProvider.GetRequiredService<DayClassificationEngine>();
+
+        var endDate = DateTime.Now;
+        var startDate = endDate.AddDays(-daysBack);
+
+        // Get 5-min candles
+        var allCandles = await unitOfWork.CandleRepository.GetCandlesAsync(
+            symbol, TimeFrame.FiveMinute, startDate, endDate);
+
+        if (allCandles.Count < 24)
+        {
+            return Ok(new { Error = $"Not enough 5-min candles for {symbol}. Found: {allCandles.Count}. Need 24+." });
+        }
+
+        // Get daily data
+        var dailyData = await unitOfWork.DailyDataRepository.GetLatestAsync(symbol);
+        if (dailyData == null)
+        {
+            return Ok(new { Error = "DailyData not available. Run DailyDataFetcherJob first." });
+        }
+
+        // Get VIX
+        var vix = await _cacheService.GetVIXAsync() ?? 14m;
+
+        // Create a fresh SpecEngine with isolated tracker (won't affect live)
+        var testTracker = new SignalTrackerService();
+        var srEngine = new Core.Engine.MarketStructure.SupportResistanceEngine();
+        var specEngine = new SpecSignalEngine(
+            compressionEngine, dayClassEngine, indicatorService, testTracker, srEngine,
+            scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SpecSignalEngine>>());
+
+        // Historical candles for day classification
+        var historicalCandles = await unitOfWork.CandleRepository.GetLatestCandlesAsync(
+            symbol, TimeFrame.FiveMinute, 500);
+
+        var results = new List<object>();
+        var dayClassResult = (DayClassification?)null;
+        var signalsFired = 0;
+
+        // Walk through candles chronologically (need 24+ for compression detection)
+        var candles = allCandles.OrderBy(c => c.Timestamp).ToList();
+
+        for (int i = 24; i < candles.Count; i++)
+        {
+            var lookback = candles.Take(i + 1).ToList();
+            var currentCandle = candles[i];
+            var timeOfDay = currentCandle.Timestamp.TimeOfDay;
+
+            // Skip outside market hours
+            if (timeOfDay < new TimeSpan(9, 20, 0) || timeOfDay >= new TimeSpan(15, 15, 0))
+                continue;
+
+            var isExpiry = currentCandle.Timestamp.DayOfWeek == DayOfWeek.Tuesday; // NIFTY
+
+            var signal = specEngine.Evaluate(
+                symbol, lookback, historicalCandles, dailyData, vix, vix * 0.97m, isExpiry);
+
+            // Check day classification (happens once at 9:45)
+            var dayKey = $"{symbol}_{currentCandle.Timestamp:yyyy-MM-dd}";
+            var dc = testTracker.DayClassifications.GetValueOrDefault(dayKey);
+            if (dc != null && dayClassResult == null)
+            {
+                dayClassResult = dc;
+                results.Add(new
+                {
+                    Time = currentCandle.Timestamp.ToString("HH:mm"),
+                    Event = "DAY_CLASSIFIED",
+                    DayType = dc.DayType.ToString(),
+                    Confidence = dc.Confidence,
+                    Conditions = dc.Conditions
+                });
+            }
+
+            // Check compression state
+            var comp = testTracker.CompressionStates.GetValueOrDefault(symbol);
+
+            if (signal != null)
+            {
+                signalsFired++;
+                results.Add(new
+                {
+                    Time = currentCandle.Timestamp.ToString("HH:mm"),
+                    Event = "SIGNAL",
+                    signal.Setup,
+                    Direction = signal.Direction.ToString(),
+                    Entry = Math.Round(signal.Entry, 1),
+                    StopLoss = Math.Round(signal.StopLoss, 1),
+                    Target1 = Math.Round(signal.Target1, 1),
+                    RiskReward = signal.RiskReward,
+                    signal.Grade,
+                    signal.VolumeConfirmed,
+                    signal.WithTrend,
+                    DayType = signal.DayType,
+                    signal.Reason
+                });
+            }
+        }
+
+        // Final compression state
+        var finalComp = testTracker.CompressionStates.GetValueOrDefault(symbol);
+
+        return Ok(new
+        {
+            Symbol = symbol,
+            Period = $"Last {daysBack} day(s)",
+            TotalCandles = candles.Count,
+            DayClassification = dayClassResult != null ? new
+            {
+                DayType = dayClassResult.DayType.ToString(),
+                dayClassResult.Confidence
+            } : null,
+            FinalCompressionState = finalComp != null ? new
+            {
+                finalComp.IsCompressed,
+                finalComp.IsArmed,
+                finalComp.AtrContraction,
+                RangeHigh = Math.Round(finalComp.RangeHigh, 0),
+                RangeLow = Math.Round(finalComp.RangeLow, 0),
+                RangeWidth = Math.Round(finalComp.RangeWidth, 0),
+                finalComp.TouchesHigh,
+                finalComp.TouchesLow
+            } : null,
+            SignalsFired = signalsFired,
+            Events = results
+        });
+    }
 }
 
 public class SimulateStateRequest
@@ -240,4 +390,10 @@ public class SimulateRadarRequest
     public string? Symbol { get; set; }
     public int Score { get; set; }
     public string? Level { get; set; }
+}
+
+public class BacktestTodayRequest
+{
+    public string? Symbol { get; set; }
+    public int DaysBack { get; set; } = 1;
 }

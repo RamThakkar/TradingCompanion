@@ -30,10 +30,11 @@ public static class CoreServiceCollectionExtensions
         services.AddScoped<IRegimeCalculator, RegimeCalculator>();
 
         // Register Three-Tier Confirmation Engine
-        services.AddScoped<ThreeTierConfirmationEngine>();
+        // DEPRECATED: services.AddScoped<ThreeTierConfirmationEngine>();
 
-        // Register Signal Engine
-        services.AddScoped<ISignalEngine, SignalEngine>();
+        // OLD SignalEngine + 22 Setups: REMOVED (replaced by SpecSignalEngine)
+        // Kept BacktestEngine registration (uses SetupBase for legacy backtest/simple endpoint)
+        services.AddScoped<ISignalEngine, SignalEngine>(); // Keep for DI resolution (controllers reference it)
 
         // Register Backtest Engine
         services.AddScoped<Backtesting.BacktestEngine>();
@@ -43,38 +44,28 @@ public static class CoreServiceCollectionExtensions
         services.AddScoped<MultiTimeframeAnalyzer>();
         services.AddScoped<SignalQualityGrader>();
 
-        // Register Pre-Move Alert Engine
+        // Register Pre-Move Alert Engine (kept for /api/backtest/premove endpoint)
         services.AddScoped<PreMoveAlertEngine>();
         services.AddScoped<PreMoveAlertTracker>();
 
         // Register Performance Service
         services.AddScoped<IPerformanceService, PerformanceService>();
 
-        // ===== REGISTER ALL SETUPS =====
-        // Morning Scalps
+        // ===== OLD SETUPS: Registration kept ONLY for BacktestEngine dependency =====
+        // These NEVER fire in live trading (old SignalEngine is removed from WebSocket flow)
         services.AddScoped<SetupBase, Setup1_OpeningRangeBreakout>();
         services.AddScoped<SetupBase, Setup2_GapFillScalp>();
         services.AddScoped<SetupBase, Setup3_930RejectionWick>();
-
-        // Morning Trend
         services.AddScoped<SetupBase, Setup4_10AMBreakout>();
         services.AddScoped<SetupBase, Setup5_20EMAPullback>();
         services.AddScoped<SetupBase, Setup6_VWAPReclaim>();
         services.AddScoped<SetupBase, Setup7_TrendDayBreakout>();
-
-        // Second Half
         services.AddScoped<SetupBase, Setup8_LunchBreakRange>();
         services.AddScoped<SetupBase, Setup9_2PMReversal>();
         services.AddScoped<SetupBase, Setup10_ClosingMomentum>();
-
-        // Expiry Day
         services.AddScoped<SetupBase, Setup11_ExpiryBreakout>();
         services.AddScoped<SetupBase, Setup12_ExpiryPin>();
-
-        // Premium Alpha
         services.AddScoped<SetupBase, Setup13_OversoldGapRecovery>();
-        // Setup14_WeeklyPivotTrap: DISABLED (0% win rate across all symbols in backtest)
-        // services.AddScoped<SetupBase, Setup14_WeeklyPivotTrap>();
         services.AddScoped<SetupBase, Setup15_MonthlyExpiryPin>();
         services.AddScoped<SetupBase, Setup16_ADXBreakout>();
         services.AddScoped<SetupBase, Setup17_ATRSpikeScalp>();
@@ -82,8 +73,6 @@ public static class CoreServiceCollectionExtensions
         services.AddScoped<SetupBase, Setup19_MomentumFlow>();
         services.AddScoped<SetupBase, Setup20_PDHLiquidityGrab>();
         services.AddScoped<SetupBase, Setup21_PDLLiquidityGrab>();
-        // Setup23_InsideBarExplosion: DISABLED (23-25% win rate — had stray return null bug, consistently loses)
-        // services.AddScoped<SetupBase, Setup23_InsideBarExplosion>();
         services.AddScoped<SetupBase, Setup24_EngulfingBreakout>();
         services.AddScoped<SetupBase, Setup27_QuarterlyRebalancing>();
 

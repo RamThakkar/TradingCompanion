@@ -341,47 +341,15 @@ public class AngelOneWebSocketService : BackgroundService
             var isMarketHours = now.TimeOfDay >= new TimeSpan(9, 15, 0) && now.TimeOfDay <= new TimeSpan(15, 31, 0)
                                 && now.DayOfWeek != DayOfWeek.Saturday && now.DayOfWeek != DayOfWeek.Sunday;
 
-            // === PDC + CHANGE ===
-            // PDC source: DailyDataFetcherJob (runs 9:15 AM) → DailyData.PDC (yesterday's candle close)
-            // NOTHING else writes pdc:{symbol} — FetchMarketDataAsync 'close' field is WRONG during market hours
-            var pdc = await _cacheService.GetAsync<decimal?>($"pdc:{symbol}");
-            if (pdc == null || pdc <= 0)
-            {
-                // PDC not in cache yet — fetch from DB (DailyData has yesterday's close)
-                var dailyData = await _cacheService.GetDailyDataAsync(symbol);
-                if (dailyData != null && dailyData.PDC > 0)
-                {
-                    pdc = dailyData.PDC;
-                    await _cacheService.SetAsync($"pdc:{symbol}", pdc, TimeSpan.FromHours(24));
-                }
-                else
-                {
-                    try
-                    {
-                        using var dbScope = _scopeFactory.CreateScope();
-                        var uow = dbScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-                        var dbDaily = await uow.DailyDataRepository.GetLatestAsync(symbol);
-                        if (dbDaily != null && dbDaily.PDC > 0)
-                        {
-                            pdc = dbDaily.PDC;
-                            await _cacheService.SetAsync($"pdc:{symbol}", pdc, TimeSpan.FromHours(24));
-                        }
-                    }
-                    catch { }
-                }
-            }
-
-            decimal change = 0, pctChange = 0;
-            if (pdc != null && pdc > 0)
-            {
-                change = ltp - pdc.Value;
-                pctChange = Math.Round(change / pdc.Value * 100, 2);
-            }
+            // === CHANGE VALUES: Use Angel One's direct data from REST API (cached every 30s) ===
+            var changeData = await _cacheService.GetAsync<ChangeData>($"change:{symbol}");
+            decimal change = changeData?.Change ?? 0;
+            decimal pctChange = changeData?.ChangePercent ?? 0;
 
             // Update cache with latest price
             await _cacheService.SetAsync($"price:{symbol}", ltp, TimeSpan.FromMinutes(5));
 
-            // Broadcast tick to dashboard (with change and percentage)
+            // Broadcast tick to dashboard (change values direct from Angel One)
             await _eventBroadcaster.BroadcastTickAsync(symbol, new
             {
                 Symbol = symbol,
@@ -408,6 +376,13 @@ public class AngelOneWebSocketService : BackgroundService
             {
                 _lastVixFetchTime = now;
                 _ = FetchVIXAsync(); // Fire and forget — don't block tick processing
+            }
+
+            // Fetch market data (change/pct) from Angel One every 30 seconds
+            if ((now - _lastMarketDataFetchTime).TotalSeconds >= 30)
+            {
+                _lastMarketDataFetchTime = now;
+                _ = FetchMarketDataAsync();
             }
         }
         catch (Exception ex)
@@ -570,11 +545,9 @@ public class AngelOneWebSocketService : BackgroundService
     /// <summary>
     /// Fetch market data (LTP + close/PDC) for all indices from Angel One REST API.
     /// Called on startup + every 5 minutes during market hours.
-    /// 
-    /// API: POST /rest/secure/angelbroking/market/v1/quote/
-    /// Mode: FULL — returns ltp, close (=PDC), open, high, low, netChange, percentChange
-    /// 
-    /// This ensures change values on dashboard ALWAYS match the broker.
+    /// <summary>
+    /// Fetch market data (change, percentChange) directly from Angel One REST API.
+    /// Called every 30 seconds. Caches values so tick broadcasts use them.
     /// </summary>
     private async Task FetchMarketDataAsync()
     {
@@ -584,14 +557,13 @@ public class AngelOneWebSocketService : BackgroundService
 
             using var client = _authService.CreateAuthenticatedClient();
 
-            // Fetch all 3 indices in one call (NSE: NIFTY + BANKNIFTY, BSE: SENSEX)
             var payload = new
             {
                 mode = "FULL",
                 exchangeTokens = new Dictionary<string, string[]>
                 {
-                    ["NSE"] = new[] { "99926000", "99926009" },  // NIFTY, BANKNIFTY
-                    ["BSE"] = new[] { "99919000" }               // SENSEX
+                    ["NSE"] = new[] { "99926000", "99926009" },
+                    ["BSE"] = new[] { "99919000" }
                 }
             };
 
@@ -599,11 +571,7 @@ public class AngelOneWebSocketService : BackgroundService
             var content = new StringContent(json, Encoding.UTF8, "application/json");
 
             var response = await client.PostAsync("/rest/secure/angelbroking/market/v1/quote/", content);
-            if (!response.IsSuccessStatusCode)
-            {
-                _logger.LogDebug("Market data fetch failed: {Status}", response.StatusCode);
-                return;
-            }
+            if (!response.IsSuccessStatusCode) return;
 
             var body = await response.Content.ReadAsStringAsync();
             using var doc = JsonDocument.Parse(body);
@@ -617,16 +585,21 @@ public class AngelOneWebSocketService : BackgroundService
                 var token = item.TryGetProperty("symbolToken", out var tokenProp) ? tokenProp.GetString() : "";
                 if (string.IsNullOrEmpty(token) || !_tokenToSymbol.TryGetValue(token, out var sym)) continue;
 
-                // DO NOT use 'close' field for PDC — Angel One returns WRONG value during market hours
-                // PDC comes ONLY from DailyDataFetcherJob (yesterday's daily candle close)
+                var netChange = item.TryGetProperty("netChange", out var ncProp) ? ncProp.GetDecimal() : 0;
+                var pctChange = item.TryGetProperty("percentChange", out var pcProp) ? pcProp.GetDecimal() : 0;
                 var close = item.TryGetProperty("close", out var closeProp) ? closeProp.GetDecimal() : 0;
-                var ltpVal = item.TryGetProperty("ltp", out var ltpPropVal) ? ltpPropVal.GetDecimal() : 0;
-                _logger.LogDebug("Market data (debug only): {Symbol} LTP={Ltp} close_field={Close}", sym, ltpVal, close);
+
+                await _cacheService.SetAsync($"change:{sym}", new ChangeData
+                {
+                    Change = netChange,
+                    ChangePercent = Math.Round(pctChange, 2),
+                    PreviousClose = close
+                }, TimeSpan.FromMinutes(2));
             }
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "Market data fetch failed (non-critical)");
+            _logger.LogDebug(ex, "Market data fetch failed");
         }
     }
 
@@ -645,7 +618,6 @@ public class AngelOneWebSocketService : BackgroundService
     {
         try
         {
-            var signalEngine = sp.GetRequiredService<ISignalEngine>();
             var unitOfWork = sp.GetRequiredService<IUnitOfWork>();
             var indicatorService = sp.GetRequiredService<ITechnicalIndicatorService>();
 
@@ -698,6 +670,9 @@ public class AngelOneWebSocketService : BackgroundService
                 var compressionState = trackerService.CompressionStates.GetValueOrDefault(symbolCode);
                 var tracker = trackerService.GetOrCreateTracker(dayKey);
 
+                // Calculate intraday ATR from 5-min candles (not daily ATR which is 800+ pts)
+                var intradayAtr = candles.Count >= 14 ? indicatorService.CalculateATR(candles, 14) : 0;
+
                 await _eventBroadcaster.BroadcastMarketContextAsync(new
                 {
                     Symbol = symbolCode,
@@ -706,7 +681,7 @@ public class AngelOneWebSocketService : BackgroundService
                     Min15Bias = bias15m,
                     Min5Bias = bias5m,
                     ADX = dailyData.ADX14,
-                    ATR = dailyData.ATR14,
+                    ATR = intradayAtr,  // Intraday 5-min ATR (useful for trading)
                     RSI = dailyData.RSI14,
                     EMA20 = dailyData.EMA20,
                     VWAP = dailyData.VWAP,
@@ -818,12 +793,18 @@ public class AngelOneWebSocketService : BackgroundService
             var vixForClassification = await _cacheService.GetVIXAsync() ?? 14m;
             var isExpiry = _expiryService.IsExpiryDay(symbolCode);
 
+            // CRITICAL: Always use 5-min candles for SpecEngine regardless of trigger timeframe.
+            // Bug: was passing 15-min candles after 10:30 → DayClassification & Compression never worked.
+            var candles5MinForSpec = triggerTimeFrame == TimeFrame.FiveMinute
+                ? candles
+                : await unitOfWork.CandleRepository.GetLatestCandlesAsync(symbolCode, TimeFrame.FiveMinute, 50);
+
             // Get historical candles for day classification averages
             var historicalCandles = await unitOfWork.CandleRepository.GetLatestCandlesAsync(
                 symbolCode, TimeFrame.FiveMinute, 500); // ~4 days of 5-min data for 20-day avg
 
             var specSignal = specEngine.Evaluate(
-                symbolCode, candles, historicalCandles, dailyData, vixForClassification, vixForClassification * 0.97m, isExpiry);
+                symbolCode, candles5MinForSpec, historicalCandles, dailyData, vixForClassification, vixForClassification * 0.97m, isExpiry);
 
             if (specSignal != null)
             {
@@ -919,111 +900,8 @@ public class AngelOneWebSocketService : BackgroundService
                 return; // Spec engine found a signal — don't run complex engine
             }
 
-            // ===== STEP 1: Multi-Timeframe Analysis =====
-            var mtfAnalyzer = new MultiTimeframeAnalyzer(indicatorService);
-            var hourlyCandles = MultiTimeframeAnalyzer.Build1HourCandles(fifteenMinCandles);
-            var mtfAnalysis = mtfAnalyzer.Analyze(dailyCandles, hourlyCandles, candles.Last().Close);
-
-            // ===== STEP 2: Support/Resistance Levels =====
-            var srEngine = new SupportResistanceEngine();
-            var srLevels = srEngine.CalculateLevels(fifteenMinCandles);
-
-            // ===== STEP 3: Build Market Context =====
-            var regime = await _cacheService.GetRegimeAsync(symbolCode) ?? MarketRegime.Choppy;
-            var vix = await _cacheService.GetVIXAsync() ?? 20m;
-            var today = DateTime.Now;
-
-            var context = new MarketContext
-            {
-                Symbol = symbolCode,
-                CurrentDay = today.DayOfWeek,
-                CurrentTime = today.TimeOfDay,
-                IsExpiryDay = _expiryService.IsExpiryDay(symbolCode),
-                IsMonthlyExpiry = _expiryService.IsMonthlyExpiry(symbolCode),
-                IsQuarterlyExpiry = IsQuarterlyExpiry(today),
-                VIX = vix,
-                ATR = dailyData.ATR14,
-                ADX = dailyData.ADX14,
-                RSI = dailyData.RSI14,
-                VWAP = dailyData.VWAP,
-                CurrentPrice = candles.Last().Close,
-                Regime = regime,
-                TradesToday = 0,
-                HasActiveTrade = false
-            };
-
-            // ===== STEP 4: Run Signal Engine =====
-            var result = await signalEngine.GenerateSignalsAsync(symbolCode, candles, dailyData, context);
-
-            // ===== STEP 5: Grade each signal =====
-            if (result.HasSignals && result.BestSignal != null)
-            {
-                var grader = new SignalQualityGrader();
-                var nearestSR = srEngine.GetNearestLevel(result.BestSignal.EntryPrice, srLevels);
-                var isExpiryForGrade = context.IsExpiryDay || context.IsMonthlyExpiry;
-
-                var gradeResult = grader.Grade(
-                    result.BestSignal, mtfAnalysis, nearestSR, context, context.TradesToday, isExpiryForGrade);
-
-                if (gradeResult.ShouldBroadcast)
-                {
-                    // Enrich the signal with grade info
-                    result.BestSignal.ConfidenceScore = gradeResult.FinalConfidence;
-
-                    // Scale targets based on grade (higher confidence = bigger target)
-                    // SL stays fixed (1× ATR). Target scales with conviction.
-                    var atr = context.ATR > 0 ? context.ATR : 40m;
-                    var entry = result.BestSignal.EntryPrice;
-                    var isBuy = result.BestSignal.SignalType == SignalType.BuyCall;
-
-                    decimal t1Multiplier, t2Multiplier;
-                    if (gradeResult.Grade == SignalGrade.APlus)      // 80-100%: R:R 1:3 to 1:5
-                    { t1Multiplier = 3.0m; t2Multiplier = 5.0m; }
-                    else if (gradeResult.Grade == SignalGrade.A)     // 70-80%: R:R 1:2 to 1:3
-                    { t1Multiplier = 2.0m; t2Multiplier = 3.0m; }
-                    else                                             // 60-70% (B): R:R 1:1.5 to 1:2
-                    { t1Multiplier = 1.5m; t2Multiplier = 2.0m; }
-
-                    // Recalculate targets based on grade
-                    result.BestSignal.Target1 = isBuy
-                        ? Math.Round(entry + atr * t1Multiplier, 2)
-                        : Math.Round(entry - atr * t1Multiplier, 2);
-                    result.BestSignal.Target2 = isBuy
-                        ? Math.Round(entry + atr * t2Multiplier, 2)
-                        : Math.Round(entry - atr * t2Multiplier, 2);
-                    result.BestSignal.RiskReward = t1Multiplier;
-
-                    _logger.LogInformation(
-                        "SIGNAL [{Grade}] {Symbol} {Setup} {Type} @ {Price} | T1: {T1} ({RR}:1) | Score: {Score}%",
-                        gradeResult.Grade, symbolCode, result.BestSignal.Setup,
-                        result.BestSignal.SignalType, result.BestSignal.EntryPrice,
-                        result.BestSignal.Target1, t1Multiplier,
-                        gradeResult.FinalConfidence);
-                }
-                else
-                {
-                    _logger.LogDebug("Signal FILTERED for {Symbol}: {Reason}",
-                        symbolCode, gradeResult.FilterReason ?? gradeResult.Summary);
-                }
-            }
-
-            // ===== STEP 6: Broadcast market context =====
-            await _eventBroadcaster.BroadcastMarketContextAsync(new
-            {
-                Symbol = symbolCode,
-                Regime = regime.ToString(),
-                VIX = vix,
-                ADX = dailyData.ADX14,
-                ATR = dailyData.ATR14,
-                RSI = dailyData.RSI14,
-                EMA20 = dailyData.EMA20,
-                VWAP = dailyData.VWAP,
-                IsExpiryDay = context.IsExpiryDay,
-                TradesToday = 0,
-                DailyBias = mtfAnalysis.DailyBias.ToString(),
-                HourlyStructure = mtfAnalysis.HourlyStructure.ToString(),
-                SRLevels = srLevels.Take(5).Select(l => new { l.Price, l.Type, l.TouchCount, l.Strength })
-            });
+            // SpecEngine returned null — no setup conditions met. This is normal.
+            // Old 15-setup SignalEngine has been REMOVED (was generating wrong signals).
         }
         catch (Exception ex)
         {
@@ -1354,4 +1232,14 @@ internal class DailyCandleBuilder
 
         if (volumeDelta > 0) _volume += volumeDelta;
     }
+}
+
+
+
+/// <summary>Cached change data from Angel One REST API (fetched every 30s).</summary>
+public class ChangeData
+{
+    public decimal Change { get; set; }
+    public decimal ChangePercent { get; set; }
+    public decimal PreviousClose { get; set; }
 }

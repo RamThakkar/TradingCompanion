@@ -818,12 +818,18 @@ public class AngelOneWebSocketService : BackgroundService
             var vixForClassification = await _cacheService.GetVIXAsync() ?? 14m;
             var isExpiry = _expiryService.IsExpiryDay(symbolCode);
 
+            // Get 5-min candles for SpecEngine (ALWAYS 5-min regardless of trigger timeframe)
+            // Bug fix: was passing 15-min candles after 10:30 → Day Classification & Compression never worked
+            var candles5MinForSpec = triggerTimeFrame == TimeFrame.FiveMinute
+                ? candles
+                : await unitOfWork.CandleRepository.GetLatestCandlesAsync(symbolCode, TimeFrame.FiveMinute, 50);
+
             // Get historical candles for day classification averages
             var historicalCandles = await unitOfWork.CandleRepository.GetLatestCandlesAsync(
                 symbolCode, TimeFrame.FiveMinute, 500); // ~4 days of 5-min data for 20-day avg
 
             var specSignal = specEngine.Evaluate(
-                symbolCode, candles, historicalCandles, dailyData, vixForClassification, vixForClassification * 0.97m, isExpiry);
+                symbolCode, candles5MinForSpec, historicalCandles, dailyData, vixForClassification, vixForClassification * 0.97m, isExpiry);
 
             if (specSignal != null)
             {

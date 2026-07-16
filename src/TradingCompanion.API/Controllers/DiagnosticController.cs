@@ -272,12 +272,35 @@ public class DiagnosticController : ControllerBase
         var signalsFired = 0;
 
         // Walk through candles chronologically (need 24+ for compression detection)
+        // IMPORTANT: Candles stored in UTC, SpecEngine expects IST timestamps
         var candles = allCandles.OrderBy(c => c.Timestamp).ToList();
 
-        for (int i = 24; i < candles.Count; i++)
+        // Convert candle timestamps to IST for SpecEngine (it checks TimeOfDay for 9:20, 9:45, etc.)
+        var candlesIST = candles.Select(c => new Candle
         {
-            var lookback = candles.Take(i + 1).ToList();
-            var currentCandle = candles[i];
+            Id = c.Id,
+            SymbolId = c.SymbolId,
+            TimeFrame = c.TimeFrame,
+            Timestamp = c.Timestamp.AddHours(5.5), // UTC → IST
+            Open = c.Open,
+            High = c.High,
+            Low = c.Low,
+            Close = c.Close,
+            Volume = c.Volume,
+            CreatedAt = c.CreatedAt
+        }).ToList();
+
+        var historicalIST = historicalCandles.Select(c => new Candle
+        {
+            Id = c.Id, SymbolId = c.SymbolId, TimeFrame = c.TimeFrame,
+            Timestamp = c.Timestamp.AddHours(5.5),
+            Open = c.Open, High = c.High, Low = c.Low, Close = c.Close, Volume = c.Volume, CreatedAt = c.CreatedAt
+        }).ToList();
+
+        for (int i = 24; i < candlesIST.Count; i++)
+        {
+            var lookback = candlesIST.Take(i + 1).ToList();
+            var currentCandle = candlesIST[i];
             var timeOfDay = currentCandle.Timestamp.TimeOfDay;
 
             // Skip outside market hours
@@ -287,7 +310,7 @@ public class DiagnosticController : ControllerBase
             var isExpiry = currentCandle.Timestamp.DayOfWeek == DayOfWeek.Tuesday; // NIFTY
 
             var signal = specEngine.Evaluate(
-                symbol, lookback, historicalCandles, dailyData, vix, vix * 0.97m, isExpiry);
+                symbol, lookback, historicalIST, dailyData, vix, vix * 0.97m, isExpiry);
 
             // Check day classification (happens once at 9:45)
             var dayKey = $"{symbol}_{currentCandle.Timestamp:yyyy-MM-dd}";
@@ -337,7 +360,7 @@ public class DiagnosticController : ControllerBase
         {
             Symbol = symbol,
             Period = $"Last {daysBack} day(s)",
-            TotalCandles = candles.Count,
+            TotalCandles = candlesIST.Count,
             DayClassification = dayClassResult != null ? new
             {
                 DayType = dayClassResult.DayType.ToString(),

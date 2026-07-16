@@ -307,14 +307,15 @@ public class DiagnosticController : ControllerBase
             var signal = specEngine.Evaluate(
                 symbol, lookback, historicalIST, dailyData, vix, vix * 0.97m, isExpiry);
 
-            // Check day classification (happens once at 9:45)
+            // Check day classification (captures each day's classification)
             var dayKey = $"{symbol}_{currentCandle.Timestamp:yyyy-MM-dd}";
             var dc = testTracker.DayClassifications.GetValueOrDefault(dayKey);
-            if (dc != null && dayClassResult == null)
+            if (dc != null && (dayClassResult == null || dc != dayClassResult))
             {
                 dayClassResult = dc;
                 results.Add(new
                 {
+                    Date = currentCandle.Timestamp.ToString("yyyy-MM-dd"),
                     Time = currentCandle.Timestamp.ToString("HH:mm"),
                     Event = "DAY_CLASSIFIED",
                     DayType = dc.DayType.ToString(),

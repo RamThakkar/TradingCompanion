@@ -105,8 +105,12 @@ public class SpecSignalEngine
         // === STAGE 0: Day Classification (run once after first 30 min) ===
         if (!_dayClassifications.ContainsKey(dayKey) && timeOfDay >= new TimeSpan(9, 45, 0))
         {
+            // Filter to today's candles only (DayClassification expects TODAY's data)
+            var todayDate = now.Date;
+            var todayCandles = candles5Min.Where(c => c.Timestamp.Date == todayDate).ToList();
+
             var classification = _dayClassEngine.Classify(
-                symbol, candles5Min.ToList(), historicalCandles.ToList(),
+                symbol, todayCandles, historicalCandles.ToList(),
                 dailyData, currentVix, previousVix, isExpiryDay);
 
             _dayClassifications[dayKey] = classification;

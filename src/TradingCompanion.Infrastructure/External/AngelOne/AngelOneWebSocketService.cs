@@ -645,7 +645,6 @@ public class AngelOneWebSocketService : BackgroundService
     {
         try
         {
-            var signalEngine = sp.GetRequiredService<ISignalEngine>();
             var unitOfWork = sp.GetRequiredService<IUnitOfWork>();
             var indicatorService = sp.GetRequiredService<ITechnicalIndicatorService>();
 
@@ -818,12 +817,18 @@ public class AngelOneWebSocketService : BackgroundService
             var vixForClassification = await _cacheService.GetVIXAsync() ?? 14m;
             var isExpiry = _expiryService.IsExpiryDay(symbolCode);
 
+            // CRITICAL: Always use 5-min candles for SpecEngine regardless of trigger timeframe.
+            // Bug: was passing 15-min candles after 10:30 → DayClassification & Compression never worked.
+            var candles5MinForSpec = triggerTimeFrame == TimeFrame.FiveMinute
+                ? candles
+                : await unitOfWork.CandleRepository.GetLatestCandlesAsync(symbolCode, TimeFrame.FiveMinute, 50);
+
             // Get historical candles for day classification averages
             var historicalCandles = await unitOfWork.CandleRepository.GetLatestCandlesAsync(
                 symbolCode, TimeFrame.FiveMinute, 500); // ~4 days of 5-min data for 20-day avg
 
             var specSignal = specEngine.Evaluate(
-                symbolCode, candles, historicalCandles, dailyData, vixForClassification, vixForClassification * 0.97m, isExpiry);
+                symbolCode, candles5MinForSpec, historicalCandles, dailyData, vixForClassification, vixForClassification * 0.97m, isExpiry);
 
             if (specSignal != null)
             {
@@ -919,6 +924,12 @@ public class AngelOneWebSocketService : BackgroundService
                 return; // Spec engine found a signal — don't run complex engine
             }
 
+            // OLD ENGINE DISABLED — SpecSignalEngine is now the sole signal source.
+            // The old 15-setup SignalEngine was running as fallback and:
+            // 1. Generating signals from deprecated setups (Setup5_20EMAPullback etc.)
+            // 2. Broadcasting a second MarketContext that OVERWROTE the engine state bar data
+            // Kept in code (commented) for reference. Remove entirely after 1 month of SpecEngine stability.
+            /*
             // ===== STEP 1: Multi-Timeframe Analysis =====
             var mtfAnalyzer = new MultiTimeframeAnalyzer(indicatorService);
             var hourlyCandles = MultiTimeframeAnalyzer.Build1HourCandles(fifteenMinCandles);
@@ -1024,6 +1035,7 @@ public class AngelOneWebSocketService : BackgroundService
                 HourlyStructure = mtfAnalysis.HourlyStructure.ToString(),
                 SRLevels = srLevels.Take(5).Select(l => new { l.Price, l.Type, l.TouchCount, l.Strength })
             });
+            */
         }
         catch (Exception ex)
         {

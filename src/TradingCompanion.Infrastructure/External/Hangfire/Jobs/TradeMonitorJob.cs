@@ -74,7 +74,7 @@ public class TradeMonitorJob
             var isLong = trade.Direction == "Long";
 
             // Auto-close at 3:15 PM IST — no overnight positions
-            var istNow = DateTime.UtcNow.AddHours(5.5);
+            var istNow = TimeHelper.NowIST;
             if (istNow.TimeOfDay >= new TimeSpan(15, 15, 0))
             {
                 await CloseTradeAsync(trade, TradeStatus.ManuallyClosed, currentPrice.Value);
@@ -315,7 +315,7 @@ public class TradeMonitorJob
             var symbolCode = trade.Symbol?.Code ?? "";
             var setupName = trade.SetupUsed ?? "";
             var isWin = status == TradeStatus.T1Hit || status == TradeStatus.T2Hit;
-            var dayKey = $"{symbolCode}_{DateTime.UtcNow:yyyy-MM-dd}";
+            var dayKey = $"{symbolCode}_{TimeHelper.NowIST:yyyy-MM-dd}";
 
             var tracker = _trackerService.GetOrCreateTracker(dayKey);
             tracker.RecordTradeResult(setupName, isWin);

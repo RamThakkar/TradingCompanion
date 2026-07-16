@@ -357,6 +357,34 @@ public class DiagnosticController : ControllerBase
             Symbol = symbol,
             Period = $"Last {daysBack} day(s)",
             TotalCandles = candlesIST.Count,
+            // Debug: show what DayClassification actually received
+            Debug = new
+            {
+                DailyDataATR14 = dailyData.ATR14,
+                DailyDataPDC = dailyData.PDC,
+                DailyDataADX14 = dailyData.ADX14,
+                FirstCandleIST = candlesIST.Count > 0 ? new
+                {
+                    Timestamp = candlesIST[0].Timestamp.ToString("yyyy-MM-dd HH:mm"),
+                    candlesIST[0].Open, candlesIST[0].High, candlesIST[0].Low, candlesIST[0].Close,
+                    Range = candlesIST[0].High - candlesIST[0].Low
+                } : null,
+                Second = candlesIST.Count > 1 ? new
+                {
+                    Timestamp = candlesIST[1].Timestamp.ToString("yyyy-MM-dd HH:mm"),
+                    candlesIST[1].Open, candlesIST[1].High, candlesIST[1].Low, candlesIST[1].Close,
+                    Range = candlesIST[1].High - candlesIST[1].Low
+                } : null,
+                Third = candlesIST.Count > 2 ? new
+                {
+                    Timestamp = candlesIST[2].Timestamp.ToString("yyyy-MM-dd HH:mm"),
+                    candlesIST[2].Open, candlesIST[2].High, candlesIST[2].Low, candlesIST[2].Close,
+                    Range = candlesIST[2].High - candlesIST[2].Low
+                } : null,
+                TodayDate = candlesIST.Count > 24 ? candlesIST[24].Timestamp.Date.ToString("yyyy-MM-dd") : "N/A",
+                CandlesMatchingToday = candlesIST.Count(c => c.Timestamp.Date == (candlesIST.Count > 24 ? candlesIST[24].Timestamp.Date : DateTime.MinValue)),
+                HistoricalCount = historicalCandles.Count
+            },
             DayClassification = dayClassResult != null ? new
             {
                 DayType = dayClassResult.DayType.ToString(),

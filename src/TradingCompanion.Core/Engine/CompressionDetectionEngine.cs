@@ -100,18 +100,19 @@ public class CompressionDetectionEngine
             && touchesLow >= 2                    // At least 2 touches on bottom
         );
 
-        // === DURATION CHECK: Has compression persisted ≥ 45 minutes? ===
-        // Check if the range has been holding for at least 9 candles (45 min on 5-min TF)
-        if (result.IsCompressed && last12.Count >= 9)
+        // === DURATION CHECK: Has compression persisted ≥ 30 minutes? ===
+        // Check if the range has been holding for at least 6 candles (30 min on 5-min TF)
+        // Reduced from 9 (45 min) to catch faster compressions with volume confirmation
+        if (result.IsCompressed && last12.Count >= 6)
         {
-            var last9 = last12.TakeLast(9).ToList();
-            var last9High = last9.Max(c => c.High);
-            var last9Low = last9.Min(c => c.Low);
-            var last9Range = last9High - last9Low;
+            var last6 = last12.TakeLast(6).ToList();
+            var last6High = last6.Max(c => c.High);
+            var last6Low = last6.Min(c => c.Low);
+            var last6Range = last6High - last6Low;
 
-            // If the range over last 9 candles is similar to the 12-candle range,
+            // If the range over last 6 candles is similar to the 12-candle range,
             // it means price has been contained for the full period
-            result.CompressionDuration = last9Range <= rangeWidth * 1.1m;
+            result.CompressionDuration = last6Range <= rangeWidth * 1.1m;
         }
 
         // === VOLUME DECLINING during compression ===

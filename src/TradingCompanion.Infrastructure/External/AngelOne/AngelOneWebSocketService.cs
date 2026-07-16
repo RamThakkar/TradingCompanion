@@ -665,7 +665,7 @@ public class AngelOneWebSocketService : BackgroundService
 
                 // Stage 6: Include engine state (day classification + compression) for dashboard
                 var trackerService = sp.GetRequiredService<SignalTrackerService>();
-                var dayKey = $"{symbolCode}_{DateTime.UtcNow.AddHours(5.5):yyyy-MM-dd}";
+                var dayKey = $"{symbolCode}_{TimeHelper.NowIST:yyyy-MM-dd}";
                 var dayClass = trackerService.DayClassifications.GetValueOrDefault(dayKey);
                 var compressionState = trackerService.CompressionStates.GetValueOrDefault(symbolCode);
                 var tracker = trackerService.GetOrCreateTracker(dayKey);
@@ -700,7 +700,7 @@ public class AngelOneWebSocketService : BackgroundService
                     SetupCompressionActive = dayClass?.AllowsCompressionSetups ?? true,
                     IsORBDisabled = tracker.IsSetupDisabled("ORB"),
                     IsCompressionDisabled = tracker.IsSetupDisabled("COMPRESSION"),
-                    IsCooldown = tracker.IsInCooldown(DateTime.UtcNow.AddHours(5.5))
+                    IsCooldown = tracker.IsInCooldown(TimeHelper.NowIST)
                 });
             }
             catch { /* MTF broadcast failure is non-critical */ }
@@ -761,7 +761,7 @@ public class AngelOneWebSocketService : BackgroundService
                 }
 
                 // Check market hours
-                var istForPreMove = DateTime.UtcNow.AddHours(5.5);
+                var istForPreMove = TimeHelper.NowIST;
                 if (istForPreMove.TimeOfDay < new TimeSpan(9, 30, 0) || istForPreMove.TimeOfDay > new TimeSpan(15, 30, 0)
                     || istForPreMove.DayOfWeek == DayOfWeek.Saturday || istForPreMove.DayOfWeek == DayOfWeek.Sunday)
                 {

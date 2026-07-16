@@ -77,6 +77,9 @@ public class SpecSignalEngine
 
         var current = candles5Min.Last();
         var now = current.Timestamp;
+        // Use candle timestamp directly for TimeOfDay checks.
+        // LIVE: timestamps are IST (from DateTime.Now on EC2)
+        // BACKTEST: caller must convert to IST before passing candles
         var timeOfDay = now.TimeOfDay;
         var dayKey = $"{symbol}_{now:yyyy-MM-dd}";
 

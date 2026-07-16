@@ -58,7 +58,7 @@ public class PreMoveAlertEngine
         if (candles.Count < 20) return alert;
 
         // Skip when market is closed (before 9:30 AM or after 3:30 PM IST)
-        var istNow = DateTime.UtcNow.AddHours(5.5);
+        var istNow = TimeHelper.NowIST;
         if (istNow.TimeOfDay < new TimeSpan(9, 30, 0) || istNow.TimeOfDay > new TimeSpan(15, 30, 0)
             || istNow.DayOfWeek == DayOfWeek.Saturday || istNow.DayOfWeek == DayOfWeek.Sunday)
         {

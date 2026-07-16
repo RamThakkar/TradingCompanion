@@ -162,8 +162,8 @@ public class BacktestController : BaseApiController
         }
 
         // Dual timeframe: 5-min for morning (9:30-10:30), 15-min after 10:30
-        // Matches live behavior: signals trigger on 5-min close in morning, 15-min close after
-        var morningCutoff = new TimeSpan(10, 30, 0);
+        // NOTE: Candles stored in UTC — convert to IST for time checks
+        var morningCutoff = new TimeSpan(5, 0, 0); // 10:30 IST = 05:00 UTC
         var allCandles = new List<Candle>();
 
         foreach (var c in candles5Min.Where(c => c.Timestamp.TimeOfDay < morningCutoff))

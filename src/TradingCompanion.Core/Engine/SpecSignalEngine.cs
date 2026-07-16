@@ -75,7 +75,15 @@ public class SpecSignalEngine
     {
         if (candles5Min.Count < 24) return null;
 
-        var current = candles5Min.Last();
+        // Filter out ghost candles (overnight stale LTP ticks create flat O=H=L=C candles)
+        var marketOpen = new TimeSpan(9, 14, 0);
+        var marketClose = new TimeSpan(15, 31, 0);
+        var marketCandles = candles5Min
+            .Where(c => c.Timestamp.TimeOfDay >= marketOpen && c.Timestamp.TimeOfDay <= marketClose)
+            .ToList();
+        if (marketCandles.Count < 24) return null;
+
+        var current = marketCandles.Last();
         var now = current.Timestamp;
         // Use candle timestamp directly for TimeOfDay checks.
         // LIVE: timestamps are IST (from DateTime.Now on EC2)
@@ -97,7 +105,7 @@ public class SpecSignalEngine
         if (isDeadZone)
         {
             // Only allow if current candle volume ≥ 1.5× average
-            var avgVolume = candles5Min.TakeLast(20).Average(c => c.Volume);
+            var avgVolume = marketCandles.TakeLast(20).Average(c => c.Volume);
             if (avgVolume <= 0 || current.Volume < avgVolume * 1.5m)
                 return null;
         }
@@ -105,9 +113,12 @@ public class SpecSignalEngine
         // === STAGE 0: Day Classification (run once after first 30 min) ===
         if (!_dayClassifications.ContainsKey(dayKey) && timeOfDay >= new TimeSpan(9, 45, 0))
         {
-            // Filter to today's candles only (DayClassification expects TODAY's data)
+            // Filter to today's MARKET-HOURS candles only.
+            // marketCandles already excludes ghost candles (overnight flat ticks).
             var todayDate = now.Date;
-            var todayCandlesForClass = candles5Min.Where(c => c.Timestamp.Date == todayDate).ToList();
+            var todayCandlesForClass = marketCandles
+                .Where(c => c.Timestamp.Date == todayDate)
+                .ToList();
 
             var classification = _dayClassEngine.Classify(
                 symbol, todayCandlesForClass, historicalCandles.ToList(),
@@ -125,13 +136,13 @@ public class SpecSignalEngine
         var dayClass = _dayClassifications.GetValueOrDefault(dayKey);
 
         // === STAGE 5A: Compression Detection (every candle close) ===
-        var compressionState = _compressionEngine.Detect(symbol, candles5Min);
+        var compressionState = _compressionEngine.Detect(symbol, marketCandles);
         _compressionStates[symbol] = compressionState;
 
         // === SETUP 5: Compression Breakout (primary — works on ALL day types) ===
         if (!tracker.IsSetupDisabled("COMPRESSION"))
         {
-            var setup5Signal = EvaluateSetup5(symbol, candles5Min, compressionState, dailyData, dayClass, timeOfDay);
+            var setup5Signal = EvaluateSetup5(symbol, marketCandles, compressionState, dailyData, dayClass, timeOfDay);
             if (setup5Signal != null)
             {
                 tracker.TotalSignals++;
@@ -148,7 +159,7 @@ public class SpecSignalEngine
                            || (timeOfDay >= new TimeSpan(12, 45, 0) && timeOfDay <= new TimeSpan(14, 30, 0));
             if (isOrbWindow)
             {
-                var orbSignal = EvaluateSetup1ORB(symbol, candles5Min, dailyData, dayClass, timeOfDay);
+                var orbSignal = EvaluateSetup1ORB(symbol, marketCandles, dailyData, dayClass, timeOfDay);
                 if (orbSignal != null)
                 {
                     tracker.TotalSignals++;
@@ -163,7 +174,7 @@ public class SpecSignalEngine
         {
             if (timeOfDay >= new TimeSpan(10, 0, 0) && timeOfDay <= new TimeSpan(14, 30, 0))
             {
-                var vwapSignal = EvaluateSetup2VWAPRejection(symbol, candles5Min, dailyData, dayClass, timeOfDay);
+                var vwapSignal = EvaluateSetup2VWAPRejection(symbol, marketCandles, dailyData, dayClass, timeOfDay);
                 if (vwapSignal != null)
                 {
                     tracker.TotalSignals++;
@@ -178,7 +189,7 @@ public class SpecSignalEngine
         {
             if (timeOfDay >= new TimeSpan(10, 30, 0) && timeOfDay <= new TimeSpan(14, 30, 0))
             {
-                var pullbackSignal = EvaluateSetup3TrendPullback(symbol, candles5Min, dailyData, dayClass, timeOfDay);
+                var pullbackSignal = EvaluateSetup3TrendPullback(symbol, marketCandles, dailyData, dayClass, timeOfDay);
                 if (pullbackSignal != null)
                 {
                     tracker.TotalSignals++;
@@ -193,7 +204,7 @@ public class SpecSignalEngine
         {
             if (timeOfDay >= new TimeSpan(9, 20, 0) && timeOfDay <= new TimeSpan(9, 50, 0))
             {
-                var gapSignal = EvaluateSetup4GapAndGo(symbol, candles5Min, dailyData, dayClass, timeOfDay);
+                var gapSignal = EvaluateSetup4GapAndGo(symbol, marketCandles, dailyData, dayClass, timeOfDay);
                 if (gapSignal != null)
                 {
                     tracker.TotalSignals++;

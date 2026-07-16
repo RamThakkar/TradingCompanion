@@ -257,8 +257,16 @@ public class DayClassificationEngine
     {
         if (historicalCandles.Count < 20) return 0;
 
+        // Filter to market-hours candles only (exclude ghost candles from overnight)
+        var marketHoursOnly = historicalCandles
+            .Where(c => c.Timestamp.TimeOfDay >= new TimeSpan(9, 14, 0)
+                     && c.Timestamp.TimeOfDay <= new TimeSpan(15, 31, 0))
+            .ToList();
+
+        if (marketHoursOnly.Count < 20) return 0;
+
         // Group by date, take first 3 candles of each day (first 15 min on 5-min TF)
-        var dailyRanges = historicalCandles
+        var dailyRanges = marketHoursOnly
             .GroupBy(c => c.Timestamp.Date)
             .Where(g => g.Count() >= 3)
             .Select(g =>
@@ -277,7 +285,14 @@ public class DayClassificationEngine
     {
         if (historicalCandles.Count < 20) return 0;
 
-        var dailyVolumes = historicalCandles
+        var marketHoursOnly = historicalCandles
+            .Where(c => c.Timestamp.TimeOfDay >= new TimeSpan(9, 14, 0)
+                     && c.Timestamp.TimeOfDay <= new TimeSpan(15, 31, 0))
+            .ToList();
+
+        if (marketHoursOnly.Count < 20) return 0;
+
+        var dailyVolumes = marketHoursOnly
             .GroupBy(c => c.Timestamp.Date)
             .Where(g => g.Count() >= 3)
             .Select(g =>

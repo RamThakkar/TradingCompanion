@@ -327,14 +327,17 @@ public class AngelOneWebSocketService : BackgroundService
                 volume = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(59, 4));
             }
 
-            // FUTURES tokens → only extract volume, feed to candle builder, don't process as price tick
+            // FUTURES tokens → only extract volume during market hours
             if (_futuresTokens.Contains(token))
             {
-                if (volume > 0 && _candleBuilders.TryGetValue(symbol, out var futBuilder))
+                var futNow = TimeHelper.NowIST;
+                var futMarketHours = futNow.TimeOfDay >= new TimeSpan(9, 15, 0) && futNow.TimeOfDay <= new TimeSpan(15, 31, 0)
+                    && futNow.DayOfWeek != DayOfWeek.Saturday && futNow.DayOfWeek != DayOfWeek.Sunday;
+                if (futMarketHours && volume > 0 && _candleBuilders.TryGetValue(symbol, out var futBuilder))
                 {
-                    futBuilder.UpdateVolume(volume, TimeHelper.NowIST);
+                    futBuilder.UpdateVolume(volume, futNow);
                 }
-                return; // Don't process futures tick as price/change — spot handles that
+                return;
             }
 
             var now = TimeHelper.NowIST;
@@ -360,8 +363,9 @@ public class AngelOneWebSocketService : BackgroundService
                 Timestamp = now
             });
 
-            // Feed to candle builders
-            if (_candleBuilders.TryGetValue(symbol, out var builder))
+            // Feed to candle builders — ONLY during market hours (9:15-15:30 IST)
+            // Ghost candles from overnight stale ticks corrupt ALL analysis
+            if (isMarketHours && _candleBuilders.TryGetValue(symbol, out var builder))
             {
                 var completedCandles = builder.AddTick(ltp, volume, now);
 

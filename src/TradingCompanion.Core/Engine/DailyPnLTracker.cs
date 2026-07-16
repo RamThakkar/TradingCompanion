@@ -184,7 +184,7 @@ public class DailyPnLTracker : IDailyPnLTracker
     /// <summary>Reset state if it's a new day.</summary>
     private void EnsureTodayState()
     {
-        var today = DateTime.Now.Date;
+        var today = TimeHelper.TodayIST;
         if (_state.Date != today)
         {
             _state = new DailyPnLState { Date = today };
@@ -196,7 +196,7 @@ public class DailyPnLTracker : IDailyPnLTracker
     {
         lock (_lock)
         {
-            _state = new DailyPnLState { Date = DateTime.Now.Date };
+            _state = new DailyPnLState { Date = TimeHelper.TodayIST };
         }
     }
 }
@@ -204,7 +204,7 @@ public class DailyPnLTracker : IDailyPnLTracker
 /// <summary>Internal state for daily tracking.</summary>
 internal class DailyPnLState
 {
-    public DateTime Date { get; set; } = DateTime.Now.Date;
+    public DateTime Date { get; set; } = TimeHelper.TodayIST;
     public List<TradeRecord> Trades { get; set; } = new();
     public int TotalTrades { get; set; }
     public int WinningTrades { get; set; }

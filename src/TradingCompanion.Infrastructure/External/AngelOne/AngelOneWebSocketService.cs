@@ -332,12 +332,12 @@ public class AngelOneWebSocketService : BackgroundService
             {
                 if (volume > 0 && _candleBuilders.TryGetValue(symbol, out var futBuilder))
                 {
-                    futBuilder.UpdateVolume(volume, DateTime.Now);
+                    futBuilder.UpdateVolume(volume, TimeHelper.NowIST);
                 }
                 return; // Don't process futures tick as price/change — spot handles that
             }
 
-            var now = DateTime.Now; // IST
+            var now = TimeHelper.NowIST;
             var isMarketHours = now.TimeOfDay >= new TimeSpan(9, 15, 0) && now.TimeOfDay <= new TimeSpan(15, 31, 0)
                                 && now.DayOfWeek != DayOfWeek.Saturday && now.DayOfWeek != DayOfWeek.Sunday;
 

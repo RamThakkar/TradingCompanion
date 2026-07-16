@@ -100,13 +100,15 @@ public class SpecSignalEngine
         if (timeOfDay < new TimeSpan(9, 20, 0)) return null;  // Too early
         if (timeOfDay >= new TimeSpan(15, 15, 0)) return null; // Too late
 
-        // Dead zone (10:45-12:45) — block unless volume override
+        // Dead zone (10:45-12:45) — block unless volume OR range expansion override
         var isDeadZone = timeOfDay >= new TimeSpan(10, 45, 0) && timeOfDay <= new TimeSpan(12, 45, 0);
         if (isDeadZone)
         {
-            // Only allow if current candle volume ≥ 1.5× average
             var avgVolume = marketCandles.TakeLast(20).Average(c => c.Volume);
-            if (avgVolume <= 0 || current.Volume < avgVolume * 1.5m)
+            var avgRange = marketCandles.TakeLast(20).Average(c => c.Range);
+            var hasVolumeOverride = avgVolume > 0 && current.Volume >= avgVolume * 1.5m;
+            var hasRangeOverride = avgRange > 0 && current.Range >= avgRange * 2.0m; // Range 2× avg = breakout
+            if (!hasVolumeOverride && !hasRangeOverride)
                 return null;
         }
 

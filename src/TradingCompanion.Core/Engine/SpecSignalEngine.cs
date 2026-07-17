@@ -499,10 +499,8 @@ public class SpecSignalEngine
         if (ema20 <= 0) return null;
         var atr = _indicatorService.CalculateATR(candles, 14);
         if (atr <= 0) return null;
-        // Trend strength: calculate ADX from live 5-min candles (not broken dailyData.ADX14)
         var liveADX = _indicatorService.CalculateADX(candles, 14);
         if (liveADX < 18) return null; // Need some directional movement
-
         var triggerCandle = candles[candles.Count - 2];
         var confirmCandle = candles.Last();
         bool isBullTrend = confirmCandle.Close > ema20;

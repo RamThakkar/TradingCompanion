@@ -93,8 +93,16 @@ public class SpecSignalEngine
 
         // === STAGE 7: Trade limits ===
         var tracker = _trackerService.GetOrCreateTracker(dayKey);
-        if (tracker.TotalSignals >= 3) return null;
-        if (tracker.IsInCooldown(now)) return null;
+        if (tracker.TotalSignals >= 3)
+        {
+            _logger.LogDebug("[ENGINE] {Symbol} blocked: max signals reached ({Count}/3)", symbol, tracker.TotalSignals);
+            return null;
+        }
+        if (tracker.IsInCooldown(now))
+        {
+            _logger.LogDebug("[ENGINE] {Symbol} blocked: in cooldown period", symbol);
+            return null;
+        }
 
         // === STAGE 9B: Time-based blocks ===
         if (timeOfDay < new TimeSpan(9, 20, 0)) return null;  // Too early
@@ -241,25 +249,37 @@ public class SpecSignalEngine
         DayClassification? dayClass,
         TimeSpan timeOfDay)
     {
-        if (!compression.IsArmed) return null;
+        if (!compression.IsArmed)
+        {
+            // Only log occasionally (not every candle) — compression Detect() already logs details
+            return null;
+        }
 
         // Need at least 2 candles after compression detection for trigger + confirmation
-        if (candles.Count < 2) return null;
+        if (candles.Count < 2)
+        {
+            _logger.LogDebug("[SETUP5] {Symbol} rejected: insufficient candles ({Count} < 2) after compression armed", symbol, candles.Count);
+            return null;
+        }
 
         var triggerCandle = candles[candles.Count - 2]; // Previous candle = potential trigger
         var confirmCandle = candles.Last();             // Current candle = confirmation
 
         var currentAtr = _indicatorService.CalculateATR(candles, 14);
-        if (currentAtr <= 0) return null;
+        if (currentAtr <= 0)
+        {
+            _logger.LogDebug("[SETUP5] {Symbol} rejected: ATR <= 0", symbol);
+            return null;
+        }
 
-        // Check breakout with confirmation
+        // Check breakout with confirmation (logging inside CheckBreakout)
         var signal = _compressionEngine.CheckBreakout(compression, triggerCandle, confirmCandle, currentAtr);
         if (signal == null) return null;
 
-        // === STAGE 9F: Minimum R:R 1:2 ===
+        // === STAGE 9F: Minimum R:R 1.5 ===
         if (signal.RiskReward < 1.5m)
         {
-            _logger.LogDebug("Setup5 rejected: R:R {RR} < 2.0", signal.RiskReward);
+            _logger.LogDebug("[SETUP5] {Symbol} rejected: R:R {RR:F1} < 1.5", symbol, signal.RiskReward);
             return null;
         }
 
@@ -268,6 +288,9 @@ public class SpecSignalEngine
         var ema20 = _indicatorService.CalculateEMA(candles, 20);
         var withTrend = (direction == SignalType.BuyCall && confirmCandle.Close > ema20)
                      || (direction == SignalType.BuyPut && confirmCandle.Close < ema20);
+
+        _logger.LogInformation("[SETUP5] {Symbol} SIGNAL FIRED: {Dir} @ {Entry:F0}, Range={Low:F0}-{High:F0} ({Width:F0}pts), R:R={RR:F1}",
+            symbol, direction, signal.Entry, compression.RangeLow, compression.RangeHigh, compression.RangeWidth, signal.RiskReward);
 
         return new SpecSignalResult
         {
@@ -307,7 +330,11 @@ public class SpecSignalEngine
     {
         var today = candles.Last().Timestamp.Date;
         var todayCandles = candles.Where(c => c.Timestamp.Date == today).ToList();
-        if (todayCandles.Count < 4) return null; // Need ORB (3 candles) + at least 1 trigger
+        if (todayCandles.Count < 4)
+        {
+            _logger.LogDebug("[SETUP1] {Symbol} rejected: not enough today candles ({Count} < 4)", symbol, todayCandles.Count);
+            return null;
+        }
 
         // ORB = first 3 candles (first 15 min on 5-min)
         var orbCandles = todayCandles.Take(3).ToList();
@@ -317,15 +344,24 @@ public class SpecSignalEngine
 
         var atr = dailyData.ATR14 > 0 ? dailyData.ATR14 : 200;
 
-        // Condition 3: Range must be meaningful (≥ 30pts or ≥ 0.1×dailyATR, whichever is smaller)
+        // Condition 3: Range must be meaningful: Min(30, 0.1×dailyATR) (~24pts for NIFTY)
         var minRange = Math.Min(30m, atr * 0.1m);
-        if (orbRange < minRange) return null;
+        if (orbRange < minRange)
+        {
+            _logger.LogDebug("[SETUP1] {Symbol} rejected: ORB range {Range:F0}pts < min {Min:F0}pts", symbol, orbRange, minRange);
+            return null;
+        }
 
-        // The trigger candle = second-to-last, confirmation = last
-        if (todayCandles.Count < 5) return null;
+        // Need at least ORB (3) + trigger + confirm = 5 candles
+        if (todayCandles.Count < 5)
+        {
+            _logger.LogDebug("[SETUP1] {Symbol} rejected: need 5+ candles, have {Count}", symbol, todayCandles.Count);
+            return null;
+        }
 
-        // Scan ALL candle pairs after ORB (not just the last pair)
-        // This catches breakouts that happened earlier in the window
+        // Scan ALL candle pairs after ORB (index 3 onwards)
+        // Once one valid trigger fires for the day, stop scanning
+        string lastRejectReason = "";
         for (int idx = 3; idx < todayCandles.Count - 1; idx++)
         {
             var triggerCandle = todayCandles[idx];
@@ -334,35 +370,61 @@ public class SpecSignalEngine
             // Condition 4: Trigger closes beyond range
             bool breakAbove = triggerCandle.Close > orbHigh;
             bool breakBelow = triggerCandle.Close < orbLow;
-            if (!breakAbove && !breakBelow) continue;
+            if (!breakAbove && !breakBelow)
+            {
+                lastRejectReason = $"candle[{idx}] no breakout (Close={triggerCandle.Close:F0}, ORB={orbLow:F0}-{orbHigh:F0})";
+                continue;
+            }
 
-            // Condition 5: Trigger volume ≥ 1.5× average of prior candles (or range expansion as fallback)
-            var priorCandles = todayCandles.Skip(3).Take(Math.Max(1, idx - 3)).ToList();
-            var avgVolume = priorCandles.Count > 0 ? priorCandles.Average(c => c.Volume) : 0;
+            // Condition 5: Volume ≥ 1.5× avg OR range expansion ≥ 1.8× avg (fallback when volume=0)
+            // For the first post-ORB candle (idx=3), use ORB candles as reference
+            var priorCandles = idx > 3
+                ? todayCandles.Skip(3).Take(idx - 3).ToList()
+                : orbCandles; // Use ORB candles as volume/range reference for first trigger
+            var avgVolume = priorCandles.Average(c => c.Volume);
             bool volumeConfirmed = avgVolume > 0 && triggerCandle.Volume >= avgVolume * 1.5m;
-            // Range expansion fallback when volume=0
-            var avgRange = priorCandles.Count > 0 ? priorCandles.Average(c => c.Range) : 0;
+            // Range expansion fallback when volume=0 or insufficient
+            var avgRange = priorCandles.Average(c => c.Range);
             bool rangeConfirmed = avgRange > 0 && triggerCandle.Range >= avgRange * 1.8m;
-            if (!volumeConfirmed && !rangeConfirmed) continue;
+            if (!volumeConfirmed && !rangeConfirmed)
+            {
+                lastRejectReason = $"candle[{idx}] no volume/range confirm (vol={triggerCandle.Volume}, avgVol={avgVolume:F0}, range={triggerCandle.Range:F0}, avgRange={avgRange:F0})";
+                continue;
+            }
 
             // Condition 6: Confirmation candle doesn't close back inside range
-            if (breakAbove && confirmCandle.Close <= orbHigh) continue;
-            if (breakBelow && confirmCandle.Close >= orbLow) continue;
+            if (breakAbove && confirmCandle.Close <= orbHigh)
+            {
+                lastRejectReason = $"candle[{idx}] confirm closed back inside (confirm.Close={confirmCandle.Close:F0} <= orbHigh={orbHigh:F0})";
+                continue;
+            }
+            if (breakBelow && confirmCandle.Close >= orbLow)
+            {
+                lastRejectReason = $"candle[{idx}] confirm closed back inside (confirm.Close={confirmCandle.Close:F0} >= orbLow={orbLow:F0})";
+                continue;
+            }
 
             // Condition 7: Confirmation gives back ≤ 30%
             var triggerRange = triggerCandle.High - triggerCandle.Low;
             bool givebackOk = true;
+            decimal givebackPct = 0;
             if (breakAbove && triggerRange > 0)
             {
                 var giveback = triggerCandle.Close - confirmCandle.Low;
-                if (giveback / triggerRange > 0.30m) givebackOk = false;
+                givebackPct = giveback / triggerRange;
+                if (givebackPct > 0.30m) givebackOk = false;
             }
             else if (breakBelow && triggerRange > 0)
             {
                 var giveback = confirmCandle.High - triggerCandle.Close;
-                if (giveback / triggerRange > 0.30m) givebackOk = false;
+                givebackPct = giveback / triggerRange;
+                if (givebackPct > 0.30m) givebackOk = false;
             }
-            if (!givebackOk) continue;
+            if (!givebackOk)
+            {
+                lastRejectReason = $"candle[{idx}] giveback {givebackPct:P0} > 30% threshold";
+                continue;
+            }
 
             // Condition 8: Direction agrees with trend bias
             var ema20 = _indicatorService.CalculateEMA(candles, 20);
@@ -372,25 +434,36 @@ public class SpecSignalEngine
             // Condition 9: No conflicting S/R within 0.5×ATR of entry
             var entry = confirmCandle.Close;
             var srLevels = _srEngine.CalculateLevels(candles);
+            bool srBlocked = false;
             if (srLevels.Count > 0)
             {
                 var srConflictZone = atr * 0.5m;
                 var conflictingSR = srLevels.FirstOrDefault(sr =>
                     Math.Abs(sr.Price - entry) <= srConflictZone
                     && ((breakAbove && sr.Type == SRType.Resistance) || (breakBelow && sr.Type == SRType.Support)));
-                if (conflictingSR != null && conflictingSR.TouchCount >= 3) continue;
+                if (conflictingSR != null && conflictingSR.TouchCount >= 3)
+                {
+                    lastRejectReason = $"candle[{idx}] S/R conflict @ {conflictingSR.Price:F0} (touches={conflictingSR.TouchCount})";
+                    srBlocked = true;
+                }
             }
+            if (srBlocked) continue;
 
             // Build signal
             var direction = breakAbove ? SignalType.BuyCall : SignalType.BuyPut;
             var sl = (orbHigh + orbLow) / 2; // Midpoint of OR
             var target1 = breakAbove ? entry + orbRange : entry - orbRange;
 
-        var riskPts = Math.Abs(entry - sl);
-        var rewardPts = Math.Abs(target1 - entry);
-        if (riskPts <= 0 || rewardPts / riskPts < 1.5m) return null; // Min R:R 1:2
+            var riskPts = Math.Abs(entry - sl);
+            var rewardPts = Math.Abs(target1 - entry);
+            if (riskPts <= 0 || rewardPts / riskPts < 1.5m)
+            {
+                lastRejectReason = $"candle[{idx}] R:R {(riskPts > 0 ? rewardPts / riskPts : 0):F1} < 1.5 (risk={riskPts:F0}, reward={rewardPts:F0})";
+                continue; // Try next candle pair instead of returning null
+            }
 
-
+            _logger.LogInformation("[SETUP1] {Symbol} SIGNAL FIRED: {Dir} @ {Entry:F0}, ORB={Low:F0}-{High:F0} ({Range:F0}pts), Vol={VolOk}, Range={RangeOk}",
+                symbol, direction, entry, orbLow, orbHigh, orbRange, volumeConfirmed, rangeConfirmed);
 
             return new SpecSignalResult
             {
@@ -412,6 +485,10 @@ public class SpecSignalEngine
             };
         }
 
+        if (!string.IsNullOrEmpty(lastRejectReason))
+        {
+            _logger.LogDebug("[SETUP1] {Symbol} rejected (last reason): {Reason}", symbol, lastRejectReason);
+        }
         return null; // No valid breakout-confirmation pair found
     }
 
@@ -433,36 +510,109 @@ public class SpecSignalEngine
         string symbol, IReadOnlyList<Candle> candles, DailyData dailyData,
         DayClassification dayClass, TimeSpan timeOfDay)
     {
-        if (candles.Count < 15) return null;
+        if (candles.Count < 15)
+        {
+            _logger.LogDebug("[SETUP2] {Symbol} rejected: insufficient candles ({Count} < 15)", symbol, candles.Count);
+            return null;
+        }
         var today = candles.Last().Timestamp.Date;
         var todayCandles = candles.Where(c => c.Timestamp.Date == today).ToList();
-        if (todayCandles.Count < 5) return null;
+        if (todayCandles.Count < 5)
+        {
+            _logger.LogDebug("[SETUP2] {Symbol} rejected: not enough today candles ({Count} < 5)", symbol, todayCandles.Count);
+            return null;
+        }
 
         var vwap = _indicatorService.CalculateVWAP(todayCandles);
-        if (vwap <= 0) return null;
+        if (vwap <= 0)
+        {
+            _logger.LogDebug("[SETUP2] {Symbol} rejected: VWAP={VWAP} <= 0", symbol, vwap);
+            return null;
+        }
 
         var triggerCandle = candles[candles.Count - 2];
         var confirmCandle = candles.Last();
         var atr = _indicatorService.CalculateATR(candles, 14);
-        if (atr <= 0) return null;
+        if (atr <= 0)
+        {
+            _logger.LogDebug("[SETUP2] {Symbol} rejected: ATR <= 0", symbol);
+            return null;
+        }
 
         var vwapZone = vwap * 0.0015m;
 
-        bool bullishRejection = triggerCandle.Low <= vwap + vwapZone
-            && triggerCandle.Low >= vwap - vwapZone * 2
-            && triggerCandle.Close > vwap && triggerCandle.IsBullish && triggerCandle.BodyRatio >= 0.50m;
+        // === VWAP Touch Detection ===
+        // Path A: Trigger candle alone has wick touch + body >= 40% + direction
+        // Path B: Trigger wick touches VWAP + confirm candle provides the body/direction
+        //         (split across trigger/confirm candles)
 
-        bool bearishRejection = triggerCandle.High >= vwap - vwapZone
-            && triggerCandle.High <= vwap + vwapZone * 2
-            && triggerCandle.Close < vwap && triggerCandle.IsBearish && triggerCandle.BodyRatio >= 0.50m;
+        bool triggerWickTouchBull = triggerCandle.Low <= vwap + vwapZone
+            && triggerCandle.Low >= vwap - vwapZone * 2;
+        bool triggerWickTouchBear = triggerCandle.High >= vwap - vwapZone
+            && triggerCandle.High <= vwap + vwapZone * 2;
 
-        if (!bullishRejection && !bearishRejection) return null;
-        if (bullishRejection && !confirmCandle.IsBullish) return null;
-        if (bearishRejection && !confirmCandle.IsBearish) return null;
+        // Path A: Full rejection on trigger candle (lowered from 50% to 40% body)
+        bool bullishRejectionA = triggerWickTouchBull
+            && triggerCandle.Close > vwap && triggerCandle.IsBullish && triggerCandle.BodyRatio >= 0.40m;
 
+        bool bearishRejectionA = triggerWickTouchBear
+            && triggerCandle.Close < vwap && triggerCandle.IsBearish && triggerCandle.BodyRatio >= 0.40m;
+
+        // Path B: Split pattern — trigger touches VWAP, confirm provides body/direction
+        // Trigger just needs the wick touch (even if body is small/doji)
+        // Confirm needs to be strong in the rejection direction with body >= 40%
+        bool bullishRejectionB = !bullishRejectionA  // Only if Path A didn't match
+            && triggerWickTouchBull
+            && triggerCandle.Low <= vwap + vwapZone  // Wick definitely reached VWAP
+            && confirmCandle.Close > vwap && confirmCandle.IsBullish && confirmCandle.BodyRatio >= 0.40m;
+
+        bool bearishRejectionB = !bearishRejectionA
+            && triggerWickTouchBear
+            && triggerCandle.High >= vwap - vwapZone
+            && confirmCandle.Close < vwap && confirmCandle.IsBearish && confirmCandle.BodyRatio >= 0.40m;
+
+        bool bullishRejection = bullishRejectionA || bullishRejectionB;
+        bool bearishRejection = bearishRejectionA || bearishRejectionB;
+
+        if (!bullishRejection && !bearishRejection)
+        {
+            _logger.LogDebug("[SETUP2] {Symbol} rejected: no VWAP rejection pattern. VWAP={VWAP:F0}, TriggerLow={Low:F0}, TriggerHigh={High:F0}, TriggerClose={Close:F0}, BodyRatio={BR:F2}",
+                symbol, vwap, triggerCandle.Low, triggerCandle.High, triggerCandle.Close, triggerCandle.BodyRatio);
+            return null;
+        }
+
+        // Confirmation direction check (only for Path A; Path B already checked confirm direction)
+        if (bullishRejectionA && !confirmCandle.IsBullish)
+        {
+            _logger.LogDebug("[SETUP2] {Symbol} rejected: bullish rejection but confirm candle bearish", symbol);
+            return null;
+        }
+        if (bearishRejectionA && !confirmCandle.IsBearish)
+        {
+            _logger.LogDebug("[SETUP2] {Symbol} rejected: bearish rejection but confirm candle bullish", symbol);
+            return null;
+        }
+
+        // Giveback check
         var triggerRange = triggerCandle.High - triggerCandle.Low;
-        if (bullishRejection && triggerRange > 0 && (triggerCandle.Close - confirmCandle.Low) / triggerRange > 0.30m) return null;
-        if (bearishRejection && triggerRange > 0 && (confirmCandle.High - triggerCandle.Close) / triggerRange > 0.30m) return null;
+        if (bullishRejection && triggerRange > 0)
+        {
+            var givebackPct = (triggerCandle.Close - confirmCandle.Low) / triggerRange;
+            if (givebackPct > 0.30m)
+            {
+                _logger.LogDebug("[SETUP2] {Symbol} rejected: giveback {GB:P0} > 30% threshold", symbol, givebackPct);
+                return null;
+            }
+        }
+        if (bearishRejection && triggerRange > 0)
+        {
+            var givebackPct = (confirmCandle.High - triggerCandle.Close) / triggerRange;
+            if (givebackPct > 0.30m)
+            {
+                _logger.LogDebug("[SETUP2] {Symbol} rejected: giveback {GB:P0} > 30% threshold", symbol, givebackPct);
+                return null;
+            }
+        }
 
         var avgVolume = candles.TakeLast(12).Take(10).Average(c => c.Volume);
         bool volumeConfirmed = avgVolume > 0 && triggerCandle.Volume >= avgVolume * 1.3m;
@@ -473,10 +623,19 @@ public class SpecSignalEngine
                                   : Math.Max(triggerCandle.High + 5, entry + atr * 0.6m);
         var riskPts = Math.Abs(entry - sl);
         var target1 = bullishRejection ? entry + riskPts * 1.5m : entry - riskPts * 1.5m;
-        if (riskPts <= 0 || Math.Abs(target1 - entry) / riskPts < 1.5m) return null;
+        if (riskPts <= 0 || Math.Abs(target1 - entry) / riskPts < 1.5m)
+        {
+            _logger.LogDebug("[SETUP2] {Symbol} rejected: R:R {RR:F1} < 1.5 (risk={Risk:F0})", symbol,
+                riskPts > 0 ? Math.Abs(target1 - entry) / riskPts : 0, riskPts);
+            return null;
+        }
 
         var ema20 = _indicatorService.CalculateEMA(candles, 20);
         var withTrend = (bullishRejection && entry > ema20) || (bearishRejection && entry < ema20);
+        var pathUsed = (bullishRejectionA || bearishRejectionA) ? "A(trigger)" : "B(split)";
+
+        _logger.LogInformation("[SETUP2] {Symbol} SIGNAL FIRED: {Dir} @ {Entry:F0}, VWAP={VWAP:F0}, Path={Path}",
+            symbol, direction, entry, vwap, pathUsed);
 
         return new SpecSignalResult
         {
@@ -486,7 +645,7 @@ public class SpecSignalEngine
             Target2 = Math.Round(bullishRejection ? entry + riskPts * 2.5m : entry - riskPts * 2.5m, 2),
             WithTrend = withTrend, VolumeConfirmed = volumeConfirmed, ConfirmationPassed = true,
             DayType = dayClass.DayType.ToString(), Time = confirmCandle.Timestamp,
-            Reason = $"VWAP Rejection {(bullishRejection ? "bullish" : "bearish")} @ {vwap:F0}. Vol: {(volumeConfirmed ? "✓" : "?")}."
+            Reason = $"VWAP Rejection {(bullishRejection ? "bullish" : "bearish")} @ {vwap:F0}. Path: {pathUsed}. Vol: {(volumeConfirmed ? "✓" : "?")}."
         };
     }
 
@@ -497,13 +656,37 @@ public class SpecSignalEngine
         string symbol, IReadOnlyList<Candle> candles, DailyData dailyData,
         DayClassification dayClass, TimeSpan timeOfDay)
     {
-        if (candles.Count < 15) return null;
+        if (candles.Count < 15)
+        {
+            _logger.LogDebug("[SETUP3] {Symbol} rejected: insufficient candles ({Count} < 15)", symbol, candles.Count);
+            return null;
+        }
         var ema20 = _indicatorService.CalculateEMA(candles, 20);
-        if (ema20 <= 0) return null;
+        if (ema20 <= 0)
+        {
+            _logger.LogDebug("[SETUP3] {Symbol} rejected: EMA20={EMA} <= 0", symbol, ema20);
+            return null;
+        }
         var atr = _indicatorService.CalculateATR(candles, 14);
-        if (atr <= 0) return null;
+        if (atr <= 0)
+        {
+            _logger.LogDebug("[SETUP3] {Symbol} rejected: ATR={ATR} <= 0", symbol, atr);
+            return null;
+        }
+        // Use live ADX from 5-min candles (not frozen dailyData.ADX14)
         var liveADX = _indicatorService.CalculateADX(candles, 14);
-        if (liveADX < 18) return null; // Need some directional movement
+        
+        // Sanity check: flag if ADX seems frozen/unrealistic
+        if (liveADX <= 0)
+        {
+            _logger.LogWarning("[SETUP3] {Symbol} ADX sanity check: liveADX={ADX} (possibly broken calculation). Candles: {Count}", symbol, liveADX, candles.Count);
+        }
+        
+        if (liveADX < 18)
+        {
+            _logger.LogDebug("[SETUP3] {Symbol} rejected: liveADX {ADX:F1} < 18 threshold", symbol, liveADX);
+            return null;
+        }
         var triggerCandle = candles[candles.Count - 2];
         var confirmCandle = candles.Last();
         bool isBullTrend = confirmCandle.Close > ema20;
@@ -517,7 +700,11 @@ public class SpecSignalEngine
             if ((candles[k].Close > ema20 && candles[k - 1].Close < ema20) ||
                 (candles[k].Close < ema20 && candles[k - 1].Close > ema20)) crossCount++;
         }
-        if (crossCount >= 2) return null;
+        if (crossCount >= 2)
+        {
+            _logger.LogDebug("[SETUP3] {Symbol} rejected: choppy market, EMA crossCount={Count} >= 2", symbol, crossCount);
+            return null;
+        }
 
         bool bullishPullback = isBullTrend && triggerCandle.Low <= ema20 + emaZone
             && triggerCandle.Low >= ema20 - emaZone * 2
@@ -527,13 +714,42 @@ public class SpecSignalEngine
             && triggerCandle.High <= ema20 + emaZone * 2
             && triggerCandle.Close < ema20 && triggerCandle.IsBearish && triggerCandle.BodyRatio >= 0.40m;
 
-        if (!bullishPullback && !bearishPullback) return null;
-        if (bullishPullback && !confirmCandle.IsBullish) return null;
-        if (bearishPullback && !confirmCandle.IsBearish) return null;
+        if (!bullishPullback && !bearishPullback)
+        {
+            _logger.LogDebug("[SETUP3] {Symbol} rejected: no pullback to EMA20 ({EMA:F0}). Trend={Trend}, TriggerLow={Low:F0}, TriggerHigh={High:F0}, BodyRatio={BR:F2}",
+                symbol, ema20, isBullTrend ? "Bull" : "Bear", triggerCandle.Low, triggerCandle.High, triggerCandle.BodyRatio);
+            return null;
+        }
+        if (bullishPullback && !confirmCandle.IsBullish)
+        {
+            _logger.LogDebug("[SETUP3] {Symbol} rejected: bullish pullback but confirm candle bearish", symbol);
+            return null;
+        }
+        if (bearishPullback && !confirmCandle.IsBearish)
+        {
+            _logger.LogDebug("[SETUP3] {Symbol} rejected: bearish pullback but confirm candle bullish", symbol);
+            return null;
+        }
 
         var triggerRange = triggerCandle.High - triggerCandle.Low;
-        if (bullishPullback && triggerRange > 0 && (triggerCandle.Close - confirmCandle.Low) / triggerRange > 0.30m) return null;
-        if (bearishPullback && triggerRange > 0 && (confirmCandle.High - triggerCandle.Close) / triggerRange > 0.30m) return null;
+        if (bullishPullback && triggerRange > 0)
+        {
+            var givebackPct = (triggerCandle.Close - confirmCandle.Low) / triggerRange;
+            if (givebackPct > 0.30m)
+            {
+                _logger.LogDebug("[SETUP3] {Symbol} rejected: giveback {GB:P0} > 30% threshold", symbol, givebackPct);
+                return null;
+            }
+        }
+        if (bearishPullback && triggerRange > 0)
+        {
+            var givebackPct = (confirmCandle.High - triggerCandle.Close) / triggerRange;
+            if (givebackPct > 0.30m)
+            {
+                _logger.LogDebug("[SETUP3] {Symbol} rejected: giveback {GB:P0} > 30% threshold", symbol, givebackPct);
+                return null;
+            }
+        }
 
         var avgVolume = candles.TakeLast(12).Take(10).Average(c => c.Volume);
         bool volumeConfirmed = avgVolume > 0 && triggerCandle.Volume >= avgVolume * 1.2m;
@@ -544,7 +760,15 @@ public class SpecSignalEngine
                                  : Math.Max(triggerCandle.High + 3, entry + atr * 0.5m);
         var riskPts = Math.Abs(entry - sl);
         var target1 = bullishPullback ? entry + riskPts * 1.5m : entry - riskPts * 1.5m;
-        if (riskPts <= 0 || Math.Abs(target1 - entry) / riskPts < 1.5m) return null;
+        if (riskPts <= 0 || Math.Abs(target1 - entry) / riskPts < 1.5m)
+        {
+            _logger.LogDebug("[SETUP3] {Symbol} rejected: R:R {RR:F1} < 1.5 (risk={Risk:F0}, reward={Reward:F0})",
+                symbol, riskPts > 0 ? Math.Abs(target1 - entry) / riskPts : 0, riskPts, Math.Abs(target1 - entry));
+            return null;
+        }
+
+        _logger.LogInformation("[SETUP3] {Symbol} SIGNAL FIRED: {Dir} @ {Entry:F0}, SL={SL:F0}, T1={T1:F0}, ADX={ADX:F1}",
+            symbol, direction, entry, sl, target1, liveADX);
 
         return new SpecSignalResult
         {

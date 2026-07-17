@@ -470,15 +470,12 @@ public class AngelOneWebSocketService : BackgroundService
         // 9:15-10:30: trigger on 5-min candle close (morning scalp setups)
         // 10:30+: trigger on 15-min candle close (main session setups)
         var timeOfDay = completed.Timestamp.TimeOfDay;
-        var isMorningSession = timeOfDay >= new TimeSpan(9, 15, 0) && timeOfDay <= new TimeSpan(10, 30, 0);
 
-        if (completed.TimeFrame == TimeFrame.FiveMinute && isMorningSession)
+        // Trigger signal generation on EVERY 5-min candle close (all day)
+        // This ensures dashboard updates every 5 min (not just every 15 min after 10:30)
+        if (completed.TimeFrame == TimeFrame.FiveMinute)
         {
             await TriggerSignalGenerationAsync(scope.ServiceProvider, symbol, symbolEntity.Id, TimeFrame.FiveMinute);
-        }
-        else if (completed.TimeFrame == TimeFrame.FifteenMinute && !isMorningSession)
-        {
-            await TriggerSignalGenerationAsync(scope.ServiceProvider, symbol, symbolEntity.Id, TimeFrame.FifteenMinute);
         }
     }
 

@@ -202,11 +202,25 @@ public class SignalHub : Hub
                             DailyBias = currentPrice > dailyDataForSR.EMA20 ? "bullish" : "bearish",
                             HourlyStructure = "neutral",
                             ADX = dailyDataForSR.ADX14,
-                            ATR = dailyDataForSR.ATR14,
+                            ATR = candles15m.Count >= 14 ? indicatorService.CalculateATR(candles15m, 14) : dailyDataForSR.ATR14, // Intraday ATR
                             RSI = dailyDataForSR.RSI14,
                             EMA20 = dailyDataForSR.EMA20,
                             VWAP = dailyDataForSR.VWAP,
                             VIX = await GetVIXValueAsync(scope3),
+                            // Engine state (from singleton tracker — persists across requests)
+                            DayType = GetDayTypeForSymbol(symbol),
+                            DayConfidence = GetDayConfidenceForSymbol(symbol),
+                            IsCompressed = GetCompressionState(symbol)?.IsCompressed ?? false,
+                            IsArmed = GetCompressionState(symbol)?.IsArmed ?? false,
+                            CompressionRangeHigh = GetCompressionState(symbol)?.RangeHigh ?? 0,
+                            CompressionRangeLow = GetCompressionState(symbol)?.RangeLow ?? 0,
+                            CompressionScore = GetCompressionScore(symbol),
+                            SignalsToday = GetSignalsToday(symbol),
+                            SetupORBActive = GetDayTypeForSymbol(symbol) != "RangeDay" && GetDayTypeForSymbol(symbol) != "LowVolatilityDay",
+                            SetupCompressionActive = true,
+                            IsORBDisabled = false,
+                            IsCompressionDisabled = false,
+                            IsCooldown = false,
                             SRLevels = srLevels.Take(6).Select(l => new
                             {
                                 price = l.Price,
@@ -361,5 +375,45 @@ public class SignalHub : Hub
             _logger.LogInformation("Client disconnected: {ConnectionId}", Context.ConnectionId);
 
         await base.OnDisconnectedAsync(exception);
+    }
+
+
+    // Engine state helpers (read from singleton SignalTrackerService)
+    private string GetDayTypeForSymbol(string symbol)
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var tracker = scope.ServiceProvider.GetRequiredService<Core.Engine.SignalTrackerService>();
+        var dayKey = $"{symbol}_{Core.Engine.TimeHelper.NowIST:yyyy-MM-dd}";
+        return tracker.DayClassifications.GetValueOrDefault(dayKey)?.DayType.ToString() ?? "Pending";
+    }
+
+    private int GetDayConfidenceForSymbol(string symbol)
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var tracker = scope.ServiceProvider.GetRequiredService<Core.Engine.SignalTrackerService>();
+        var dayKey = $"{symbol}_{Core.Engine.TimeHelper.NowIST:yyyy-MM-dd}";
+        return tracker.DayClassifications.GetValueOrDefault(dayKey)?.Confidence ?? 0;
+    }
+
+    private Core.Engine.CompressionState? GetCompressionState(string symbol)
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var tracker = scope.ServiceProvider.GetRequiredService<Core.Engine.SignalTrackerService>();
+        return tracker.CompressionStates.GetValueOrDefault(symbol);
+    }
+
+    private int GetCompressionScore(string symbol)
+    {
+        var state = GetCompressionState(symbol);
+        if (state == null) return 0;
+        return state.IsArmed ? 100 : state.IsCompressed ? 70 : 0;
+    }
+
+    private int GetSignalsToday(string symbol)
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var tracker = scope.ServiceProvider.GetRequiredService<Core.Engine.SignalTrackerService>();
+        var dayKey = $"{symbol}_{Core.Engine.TimeHelper.NowIST:yyyy-MM-dd}";
+        return tracker.GetOrCreateTracker(dayKey).TotalSignals;
     }
 }

@@ -172,8 +172,11 @@ public class CompressionDetectionEngine
             result.CompressionAvgVolume = compressionWindow.Average(c => c.Volume);
         }
 
-        // === FINAL: Armed = compressed + duration holds ===
-        result.IsArmed = result.IsCompressed && result.CompressionDuration;
+        // === FINAL: Armed = compressed + duration holds + range not too wide ===
+        // Max range 80pts for NIFTY — wider ranges have unacceptable SL (100+ pts)
+        const decimal MAX_COMPRESSION_RANGE = 80m;
+        result.IsArmed = result.IsCompressed && result.CompressionDuration 
+                         && rangeWidth <= MAX_COMPRESSION_RANGE;
 
         if (result.IsArmed)
         {
@@ -269,7 +272,19 @@ public class CompressionDetectionEngine
         // === BUILD SIGNAL ===
         var direction = breakAbove ? "BuyCall" : "BuyPut";
         var entry = currentCandle.Close;
-        var sl = breakAbove ? compression.RangeLow : compression.RangeHigh;
+        
+        // SL = opposite side of range, but CAPPED at 50pts max
+        // Wide SL (100+ pts) is unacceptable for options trading
+        const decimal MAX_SL_POINTS = 50m;
+        var rawSl = breakAbove ? compression.RangeLow : compression.RangeHigh;
+        var slDistance = Math.Abs(entry - rawSl);
+        var sl = slDistance > MAX_SL_POINTS
+            ? (breakAbove ? entry - MAX_SL_POINTS : entry + MAX_SL_POINTS)
+            : rawSl;
+        
+        // Target = 1× range width (minimum 1.5 R:R)
+        var riskPts = Math.Abs(entry - sl);
+        var target1Pts = Math.Max(compression.RangeWidth, riskPts * 1.5m);
 
         return new BreakoutSignal
         {
@@ -277,15 +292,13 @@ public class CompressionDetectionEngine
             Direction = direction,
             Entry = entry,
             StopLoss = sl,
-            Target1 = breakAbove
-                ? entry + compression.RangeWidth
-                : entry - compression.RangeWidth,
+            Target1 = breakAbove ? entry + target1Pts : entry - target1Pts,
             Target2 = breakAbove
-                ? entry + compression.RangeWidth * 2m
-                : entry - compression.RangeWidth * 2m,
+                ? entry + target1Pts * 2m
+                : entry - target1Pts * 2m,
             VolumeConfirmed = volumeConfirmed,
             ConfirmationPassed = confirmationCandle != null,
-            CompressionDurationMinutes = 40, // 8 candles × 5 min
+            CompressionDurationMinutes = 40,
             RangeWidth = compression.RangeWidth,
             Time = currentCandle.Timestamp
         };

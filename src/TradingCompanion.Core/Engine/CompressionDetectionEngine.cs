@@ -47,11 +47,24 @@ public class CompressionDetectionEngine
         if (candles5Min.Count < 10) return result;
 
         // === MEASUREMENT 1: Volatility Contraction ===
-        // Compare current 14-candle ATR to ATR from 24 candles ago (~2 hours back)
+        // Compare current 14-candle ATR to ATR from earlier (as far back as available)
         var currentCandles = candles5Min.TakeLast(14).ToList();
-        var priorCandles = candles5Min.Skip(candles5Min.Count - 24 - 14).Take(14).ToList();
 
-        if (priorCandles.Count < 14) priorCandles = candles5Min.Take(14).ToList();
+        // Get prior candles: ideally 24 candles ago, but work with what's available
+        IReadOnlyList<Candle> priorCandles;
+        if (candles5Min.Count >= 38) // 14 + 24 = ideal
+        {
+            priorCandles = candles5Min.Skip(candles5Min.Count - 24 - 14).Take(14).ToList();
+        }
+        else if (candles5Min.Count >= 20) // Enough for some comparison
+        {
+            priorCandles = candles5Min.Take(14).ToList();
+        }
+        else
+        {
+            // Not enough data for ATR comparison — can still check range/touches
+            priorCandles = currentCandles; // Will make ratio = 1.0 (no contraction detected)
+        }
 
         var currentAtr = _indicatorService.CalculateATR(currentCandles, 14);
         var priorAtr = _indicatorService.CalculateATR(priorCandles, 14);
@@ -92,12 +105,26 @@ public class CompressionDetectionEngine
         result.TouchesHigh = touchesHigh;
         result.TouchesLow = touchesLow;
 
-        // === COMPRESSION FLAG (exact spec logic) ===
+        // === COMPRESSION FLAG ===
+        // Option 2: Relative contraction — compare current 12-candle range to prior 12 candles
+        // This adapts to any market. A range that's ≤ 50% of the prior range = squeezing.
+        decimal priorRangeWidth = 0;
+        if (candles5Min.Count >= 24)
+        {
+            var prior12 = candles5Min.Skip(candles5Min.Count - 24).Take(12).ToList();
+            priorRangeWidth = prior12.Max(c => c.High) - prior12.Min(c => c.Low);
+        }
+        else if (candles5Min.Count >= 18)
+        {
+            var prior6 = candles5Min.Skip(candles5Min.Count - 18).Take(6).ToList();
+            priorRangeWidth = (prior6.Max(c => c.High) - prior6.Min(c => c.Low)) * 2; // estimate
+        }
+
         result.IsCompressed = (
-            rangeWidth <= 0.4m * currentAtr       // Range is tight (≤ 40% of ATR)
-            && atrRatio <= 0.65m                  // Volatility contracting (current ≤ 65% of prior)
-            && touchesHigh >= 2                   // At least 2 touches on top
-            && touchesLow >= 2                    // At least 2 touches on bottom
+            (priorRangeWidth > 0 && rangeWidth <= priorRangeWidth * 0.5m) // Range halved vs prior
+            && atrRatio <= 0.75m                   // ATR contracting (current ≤ 75% of prior)
+            && touchesHigh >= 2                    // At least 2 touches on top
+            && touchesLow >= 2                     // At least 2 touches on bottom
         );
 
         // === DURATION CHECK: Has compression persisted ≥ 30 minutes? ===

@@ -292,7 +292,7 @@ public class DiagnosticController : ControllerBase
             Volume = c.Volume, CreatedAt = c.CreatedAt
         }).ToList();
 
-        for (int i = 24; i < candlesIST.Count; i++)
+        for (int i = 10; i < candlesIST.Count; i++)
         {
             var lookback = candlesIST.Take(i + 1).ToList();
             var currentCandle = candlesIST[i];
@@ -381,8 +381,8 @@ public class DiagnosticController : ControllerBase
                     candlesIST[2].Open, candlesIST[2].High, candlesIST[2].Low, candlesIST[2].Close,
                     Range = candlesIST[2].High - candlesIST[2].Low
                 } : null,
-                TodayDate = candlesIST.Count > 24 ? candlesIST[24].Timestamp.Date.ToString("yyyy-MM-dd") : "N/A",
-                CandlesMatchingToday = candlesIST.Count(c => c.Timestamp.Date == (candlesIST.Count > 24 ? candlesIST[24].Timestamp.Date : DateTime.MinValue)),
+                TodayDate = candlesIST.Any() ? candlesIST.Last().Timestamp.Date.ToString("yyyy-MM-dd") : "N/A",
+                CandlesMatchingToday = candlesIST.Any() ? candlesIST.Count(c => c.Timestamp.Date == candlesIST.Last().Timestamp.Date) : 0,
                 HistoricalCount = historicalCandles.Count
             },
             DayClassification = dayClassResult != null ? new

@@ -94,6 +94,10 @@ public static class CoreServiceCollectionExtensions
         // Scoped (depends on scoped services) but state persists via SignalTrackerService (singleton)
         services.AddScoped<SpecSignalEngine>();
 
+        // Momentum Burst Engine (Setup 8 — 1-min candle scalp)
+        // Singleton: maintains its own per-day dedup tracker
+        services.AddSingleton<MomentumBurstEngine>();
+
         // Trailing Stop Manager
         services.AddScoped<Engine.TrailingStopManager>();
 

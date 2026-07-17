@@ -477,6 +477,67 @@ public class AngelOneWebSocketService : BackgroundService
         {
             await TriggerSignalGenerationAsync(scope.ServiceProvider, symbol, symbolEntity.Id, TimeFrame.FiveMinute);
         }
+
+        // Trigger Momentum Burst (Setup 8) on every 1-min candle close
+        if (completed.TimeFrame == TimeFrame.OneMinute)
+        {
+            await TriggerMomentumBurstAsync(scope.ServiceProvider, symbol, symbolEntity.Id);
+        }
+    }
+
+    /// <summary>
+    /// Trigger Momentum Burst (Setup 8) on 1-min candle close.
+    /// Fetches last 25 one-min candles and evaluates for burst pattern.
+    /// </summary>
+    private async Task TriggerMomentumBurstAsync(IServiceProvider sp, string symbolCode, long symbolId)
+    {
+        try
+        {
+            var unitOfWork = sp.GetRequiredService<IUnitOfWork>();
+            var burstEngine = sp.GetRequiredService<MomentumBurstEngine>();
+
+            // Get last 25 one-min candles
+            var candles1Min = await unitOfWork.CandleRepository.GetLatestCandlesAsync(
+                symbolCode, TimeFrame.OneMinute, 25);
+
+            if (candles1Min.Count < 22) return;
+
+            var signal = burstEngine.Evaluate(symbolCode, candles1Min);
+            if (signal == null) return;
+
+            _logger.LogInformation(
+                "MOMENTUM BURST [{Grade}] {Symbol} {Dir} @ {Entry} | SL: {SL} | T1: {T1} | R:R {RR}",
+                signal.Grade, symbolCode, signal.Direction, signal.Entry,
+                signal.StopLoss, signal.Target1, signal.RiskReward);
+
+            // Broadcast to dashboard
+            var signalResult = new Domain.Models.SignalResult
+            {
+                Symbol = symbolCode,
+                SignalType = signal.Direction,
+                Setup = SetupType.Setup8_LunchBreakRange, // Reuse enum slot
+                SetupName = "Momentum Burst",
+                EntryPrice = signal.Entry,
+                StopLoss = signal.StopLoss,
+                Target1 = signal.Target1,
+                Target2 = signal.Target2,
+                RiskRewardRatio = signal.RiskReward,
+                ConfidenceScore = signal.Grade == "A+" ? 95 : signal.Grade == "A" ? 85 : 75,
+                ProbabilityScore = signal.VolumeConfirmed ? 90 : 75,
+                Reason = signal.Reason,
+                GeneratedAt = DateTime.UtcNow,
+                ExpiresAt = DateTime.UtcNow.AddMinutes(10), // Short expiry for scalp
+                IsRecommended = true,
+                Rank = 1,
+                MarketContext = $"Momentum Burst | R:R {signal.RiskReward} | {(signal.VolumeConfirmed ? "Vol 2x+" : "Vol ?")} | Scalp"
+            };
+
+            await _eventBroadcaster.BroadcastSignalAsync(symbolCode, signalResult);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in MomentumBurst evaluation for {Symbol}", symbolCode);
+        }
     }
 
     /// <summary>

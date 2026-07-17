@@ -270,6 +270,11 @@ public class DiagnosticController : ControllerBase
         var results = new List<object>();
         var dayClassResult = (DayClassification?)null;
         var signalsFired = 0;
+        
+        // P&L tracking
+        int targetHitCount = 0, slHitCount = 0, expiredWinCount = 0, expiredLossCount = 0;
+        decimal totalPnLPoints = 0;
+        var setupStats = new Dictionary<string, (int wins, int losses, decimal pnl)>();
 
         // Walk through candles chronologically (need 24+ for compression detection)
         // IMPORTANT: Candles stored in UTC, SpecEngine expects IST timestamps
@@ -330,6 +335,74 @@ public class DiagnosticController : ControllerBase
             if (signal != null)
             {
                 signalsFired++;
+                
+                // === P&L TRACKING: Check if price hits Target1 or StopLoss first ===
+                string outcome = "OPEN"; // Default if market closes before either hit
+                decimal pnlPoints = 0;
+                string hitTime = "";
+                int candlesToHit = 0;
+                
+                // Look at subsequent candles on the SAME day
+                for (int j = i + 1; j < candlesIST.Count; j++)
+                {
+                    var futureCandle = candlesIST[j];
+                    // Stop at end of day (15:15 IST) or next day
+                    if (futureCandle.Timestamp.Date != currentCandle.Timestamp.Date ||
+                        futureCandle.Timestamp.TimeOfDay >= new TimeSpan(15, 15, 0))
+                    {
+                        // Auto-close at market end if neither hit
+                        if (outcome == "OPEN")
+                        {
+                            var exitPrice = candlesIST[j - 1].Close;
+                            pnlPoints = signal.Direction == Domain.Enums.SignalType.BuyCall
+                                ? exitPrice - signal.Entry
+                                : signal.Entry - exitPrice;
+                            outcome = pnlPoints >= 0 ? "EXPIRED_WIN" : "EXPIRED_LOSS";
+                            candlesToHit = j - i;
+                        }
+                        break;
+                    }
+                    
+                    candlesToHit = j - i;
+                    
+                    if (signal.Direction == Domain.Enums.SignalType.BuyCall)
+                    {
+                        // BuyCall: High hits target, Low hits stoploss
+                        if (futureCandle.Low <= signal.StopLoss)
+                        {
+                            outcome = "SL_HIT";
+                            pnlPoints = signal.StopLoss - signal.Entry; // Negative
+                            hitTime = futureCandle.Timestamp.ToString("HH:mm");
+                            break;
+                        }
+                        if (futureCandle.High >= signal.Target1)
+                        {
+                            outcome = "TARGET_HIT";
+                            pnlPoints = signal.Target1 - signal.Entry; // Positive
+                            hitTime = futureCandle.Timestamp.ToString("HH:mm");
+                            break;
+                        }
+                    }
+                    else // BuyPut
+                    {
+                        // BuyPut: Low hits target, High hits stoploss
+                        if (futureCandle.High >= signal.StopLoss)
+                        {
+                            outcome = "SL_HIT";
+                            pnlPoints = signal.Entry - signal.StopLoss; // Negative
+                            hitTime = futureCandle.Timestamp.ToString("HH:mm");
+                            break;
+                        }
+                        if (futureCandle.Low <= signal.Target1)
+                        {
+                            outcome = "TARGET_HIT";
+                            pnlPoints = signal.Entry - signal.Target1; // Positive
+                            hitTime = futureCandle.Timestamp.ToString("HH:mm");
+                            break;
+                        }
+                    }
+                }
+                
                 results.Add(new
                 {
                     Time = currentCandle.Timestamp.ToString("HH:mm"),
@@ -344,8 +417,27 @@ public class DiagnosticController : ControllerBase
                     signal.VolumeConfirmed,
                     signal.WithTrend,
                     DayType = signal.DayType,
-                    signal.Reason
+                    signal.Reason,
+                    Outcome = outcome,
+                    PnLPoints = Math.Round(pnlPoints, 1),
+                    HitTime = hitTime,
+                    CandlesToHit = candlesToHit
                 });
+                
+                // Update P&L counters
+                totalPnLPoints += pnlPoints;
+                bool isWin = outcome == "TARGET_HIT" || outcome == "EXPIRED_WIN";
+                if (outcome == "TARGET_HIT") targetHitCount++;
+                else if (outcome == "SL_HIT") slHitCount++;
+                else if (outcome == "EXPIRED_WIN") expiredWinCount++;
+                else if (outcome == "EXPIRED_LOSS") expiredLossCount++;
+                
+                if (!setupStats.ContainsKey(signal.Setup))
+                    setupStats[signal.Setup] = (0, 0, 0);
+                var s = setupStats[signal.Setup];
+                setupStats[signal.Setup] = isWin 
+                    ? (s.wins + 1, s.losses, s.pnl + pnlPoints)
+                    : (s.wins, s.losses + 1, s.pnl + pnlPoints);
             }
         }
 
@@ -402,6 +494,26 @@ public class DiagnosticController : ControllerBase
                 finalComp.TouchesLow
             } : null,
             SignalsFired = signalsFired,
+            PnLSummary = new
+            {
+                TotalSignals = signalsFired,
+                TargetHit = targetHitCount,
+                SLHit = slHitCount,
+                ExpiredWin = expiredWinCount,
+                ExpiredLoss = expiredLossCount,
+                WinRate = signalsFired > 0 
+                    ? Math.Round((decimal)(targetHitCount + expiredWinCount) / signalsFired * 100, 1) : 0,
+                TotalPnLPoints = Math.Round(totalPnLPoints, 1),
+                PerSetup = setupStats.Select(kvp => new
+                {
+                    Setup = kvp.Key,
+                    Wins = kvp.Value.wins,
+                    Losses = kvp.Value.losses,
+                    WinRate = (kvp.Value.wins + kvp.Value.losses) > 0
+                        ? Math.Round((decimal)kvp.Value.wins / (kvp.Value.wins + kvp.Value.losses) * 100, 0) : 0,
+                    PnLPoints = Math.Round(kvp.Value.pnl, 1)
+                }).ToList()
+            },
             Events = results
         });
     }

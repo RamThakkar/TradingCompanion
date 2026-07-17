@@ -117,10 +117,20 @@ public class SpecSignalEngine
         {
             // Filter to today's MARKET-HOURS candles only.
             // marketCandles already excludes ghost candles (overnight flat ticks).
-            var todayDate = now.Date;
+            // Use IST date for "today" since candles are stored in UTC
+            var todayDateIST = TimeHelper.NowIST.Date;
             var todayCandlesForClass = marketCandles
-                .Where(c => c.Timestamp.Date == todayDate)
+                .Where(c => TimeHelper.ToIST(c.Timestamp).Date == todayDateIST)
                 .ToList();
+
+            // Fallback: if no candles match IST date, use all market candles from today's UTC date
+            if (todayCandlesForClass.Count < 3)
+            {
+                var todayDateUTC = now.Date;
+                todayCandlesForClass = marketCandles
+                    .Where(c => c.Timestamp.Date == todayDateUTC)
+                    .ToList();
+            }
 
             var classification = _dayClassEngine.Classify(
                 symbol, todayCandlesForClass, historicalCandles.ToList(),
@@ -312,86 +322,94 @@ public class SpecSignalEngine
 
         // The trigger candle = second-to-last, confirmation = last
         if (todayCandles.Count < 5) return null;
-        var triggerCandle = todayCandles[todayCandles.Count - 2];
-        var confirmCandle = todayCandles.Last();
 
-        // Condition 4: Trigger closes beyond range
-        bool breakAbove = triggerCandle.Close > orbHigh;
-        bool breakBelow = triggerCandle.Close < orbLow;
-        if (!breakAbove && !breakBelow) return null;
-
-        // Condition 5: Trigger volume ≥ 1.5× average of prior 10 candles
-        var priorCandles = todayCandles.Skip(3).Take(Math.Max(1, todayCandles.Count - 5)).ToList();
-        var avgVolume = priorCandles.Count > 0 ? priorCandles.Average(c => c.Volume) : 0;
-        bool volumeConfirmed = avgVolume > 0 && triggerCandle.Volume >= avgVolume * 1.5m;
-
-        // Condition 6: Confirmation candle doesn't close back inside range
-        if (breakAbove && confirmCandle.Close <= orbHigh) return null;
-        if (breakBelow && confirmCandle.Close >= orbLow) return null;
-
-        // Condition 7: Confirmation gives back ≤ 30%
-        var triggerRange = triggerCandle.High - triggerCandle.Low;
-        if (breakAbove)
+        // Scan ALL candle pairs after ORB (not just the last pair)
+        // This catches breakouts that happened earlier in the window
+        for (int idx = 3; idx < todayCandles.Count - 1; idx++)
         {
-            var giveback = triggerCandle.Close - confirmCandle.Low;
-            if (triggerRange > 0 && giveback / triggerRange > 0.30m) return null;
-        }
-        else
-        {
-            var giveback = confirmCandle.High - triggerCandle.Close;
-            if (triggerRange > 0 && giveback / triggerRange > 0.30m) return null;
-        }
+            var triggerCandle = todayCandles[idx];
+            var confirmCandle = todayCandles[idx + 1];
 
-        // Condition 8: Direction agrees with trend bias
-        var ema20 = _indicatorService.CalculateEMA(candles, 20);
-        bool withTrend = (breakAbove && confirmCandle.Close > ema20)
-                      || (breakBelow && confirmCandle.Close < ema20);
+            // Condition 4: Trigger closes beyond range
+            bool breakAbove = triggerCandle.Close > orbHigh;
+            bool breakBelow = triggerCandle.Close < orbLow;
+            if (!breakAbove && !breakBelow) continue;
 
-        // Condition 9: No conflicting S/R within 0.5×ATR of entry
-        var entry = confirmCandle.Close;
-        var srLevels = _srEngine.CalculateLevels(candles);
-        if (srLevels.Count > 0)
-        {
-            var srConflictZone = atr * 0.5m;
-            var conflictingSR = srLevels.FirstOrDefault(sr =>
-                Math.Abs(sr.Price - entry) <= srConflictZone
-                && ((breakAbove && sr.Type == SRType.Resistance) || (breakBelow && sr.Type == SRType.Support)));
+            // Condition 5: Trigger volume ≥ 1.5× average of prior candles (or range expansion as fallback)
+            var priorCandles = todayCandles.Skip(3).Take(Math.Max(1, idx - 3)).ToList();
+            var avgVolume = priorCandles.Count > 0 ? priorCandles.Average(c => c.Volume) : 0;
+            bool volumeConfirmed = avgVolume > 0 && triggerCandle.Volume >= avgVolume * 1.5m;
+            // Range expansion fallback when volume=0
+            var avgRange = priorCandles.Count > 0 ? priorCandles.Average(c => c.Range) : 0;
+            bool rangeConfirmed = avgRange > 0 && triggerCandle.Range >= avgRange * 1.8m;
+            if (!volumeConfirmed && !rangeConfirmed) continue;
 
-            if (conflictingSR != null && conflictingSR.TouchCount >= 3)
+            // Condition 6: Confirmation candle doesn't close back inside range
+            if (breakAbove && confirmCandle.Close <= orbHigh) continue;
+            if (breakBelow && confirmCandle.Close >= orbLow) continue;
+
+            // Condition 7: Confirmation gives back ≤ 30%
+            var triggerRange = triggerCandle.High - triggerCandle.Low;
+            bool givebackOk = true;
+            if (breakAbove && triggerRange > 0)
             {
-                _logger.LogDebug("ORB rejected: conflicting S/R at {Level:F0} ({Touches} touches) within 0.5×ATR",
-                    conflictingSR.Price, conflictingSR.TouchCount);
-                return null;
+                var giveback = triggerCandle.Close - confirmCandle.Low;
+                if (giveback / triggerRange > 0.30m) givebackOk = false;
             }
+            else if (breakBelow && triggerRange > 0)
+            {
+                var giveback = confirmCandle.High - triggerCandle.Close;
+                if (giveback / triggerRange > 0.30m) givebackOk = false;
+            }
+            if (!givebackOk) continue;
+
+            // Condition 8: Direction agrees with trend bias
+            var ema20 = _indicatorService.CalculateEMA(candles, 20);
+            bool withTrend = (breakAbove && confirmCandle.Close > ema20)
+                          || (breakBelow && confirmCandle.Close < ema20);
+
+            // Condition 9: No conflicting S/R within 0.5×ATR of entry
+            var entry = confirmCandle.Close;
+            var srLevels = _srEngine.CalculateLevels(candles);
+            if (srLevels.Count > 0)
+            {
+                var srConflictZone = atr * 0.5m;
+                var conflictingSR = srLevels.FirstOrDefault(sr =>
+                    Math.Abs(sr.Price - entry) <= srConflictZone
+                    && ((breakAbove && sr.Type == SRType.Resistance) || (breakBelow && sr.Type == SRType.Support)));
+                if (conflictingSR != null && conflictingSR.TouchCount >= 3) continue;
+            }
+
+            // Build signal
+            var direction = breakAbove ? SignalType.BuyCall : SignalType.BuyPut;
+            var sl = (orbHigh + orbLow) / 2; // Midpoint of OR
+            var target1 = breakAbove ? entry + orbRange : entry - orbRange;
+
+            var riskPts = Math.Abs(entry - sl);
+            var rewardPts = Math.Abs(target1 - entry);
+            if (riskPts <= 0 || rewardPts / riskPts < 2.0m) continue;
+
+            return new SpecSignalResult
+            {
+                Symbol = symbol,
+                Setup = "ORB Breakout",
+                Direction = direction,
+                Entry = Math.Round(entry, 2),
+                StopLoss = Math.Round(sl, 2),
+                Target1 = Math.Round(target1, 2),
+                Target2 = Math.Round(breakAbove ? entry + orbRange * 2 : entry - orbRange * 2, 2),
+                WithTrend = withTrend,
+                VolumeConfirmed = volumeConfirmed,
+                ConfirmationPassed = true,
+                DayType = dayClass.DayType.ToString(),
+                Time = confirmCandle.Timestamp,
+                Reason = $"ORB Break {(breakAbove ? "above" : "below")} {(breakAbove ? orbHigh : orbLow):F0}. " +
+                         $"Range: {orbRange:F0}pts ({orbRange / atr:F1}×ATR). " +
+                         $"Vol: {(volumeConfirmed ? "✓" : rangeConfirmed ? "Range✓" : "?")}. Day: {dayClass.DayType}."
+            };
         }
 
-        // Build signal
-        var direction = breakAbove ? SignalType.BuyCall : SignalType.BuyPut;
-        var sl = breakAbove ? (orbHigh + orbLow) / 2 : (orbHigh + orbLow) / 2; // Midpoint of OR
-        var target1 = breakAbove ? entry + orbRange : entry - orbRange; // 1× range
-
-        var riskPts = Math.Abs(entry - sl);
-        var rewardPts = Math.Abs(target1 - entry);
-        if (riskPts <= 0 || rewardPts / riskPts < 2.0m) return null; // Min R:R 1:2
-
-        return new SpecSignalResult
-        {
-            Symbol = symbol,
-            Setup = "ORB Breakout",
-            Direction = direction,
-            Entry = Math.Round(entry, 2),
-            StopLoss = Math.Round(sl, 2),
-            Target1 = Math.Round(target1, 2),
-            Target2 = Math.Round(breakAbove ? entry + orbRange * 2 : entry - orbRange * 2, 2),
-            WithTrend = withTrend,
-            VolumeConfirmed = volumeConfirmed,
-            ConfirmationPassed = true,
-            DayType = dayClass.DayType.ToString(),
-            Time = confirmCandle.Timestamp,
-            Reason = $"ORB Break {(breakAbove ? "above" : "below")} {(breakAbove ? orbHigh : orbLow):F0}. " +
-                     $"Range: {orbRange:F0}pts ({orbRange / atr:F1}×ATR). " +
-                     $"Vol confirmed: {volumeConfirmed}. Day: {dayClass.DayType}."
-        };
+        return null; // No valid breakout-confirmation pair found
     }
 
     /// <summary>Get current compression state for a symbol (for dashboard display).</summary>
@@ -481,7 +499,8 @@ public class SpecSignalEngine
         if (ema20 <= 0) return null;
         var atr = _indicatorService.CalculateATR(candles, 14);
         if (atr <= 0) return null;
-        if (dailyData.ADX14 < 20) return null;
+        // ADX check removed — dailyData.ADX14 is often 0 (calculation needs 14+ daily candles)
+        // The TrendDay classification already gates this setup (only fires on trending days)
 
         var triggerCandle = candles[candles.Count - 2];
         var confirmCandle = candles.Last();

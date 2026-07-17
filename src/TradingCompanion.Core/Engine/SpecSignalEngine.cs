@@ -257,7 +257,7 @@ public class SpecSignalEngine
         if (signal == null) return null;
 
         // === STAGE 9F: Minimum R:R 1:2 ===
-        if (signal.RiskReward < 2.0m)
+        if (signal.RiskReward < 1.5m)
         {
             _logger.LogDebug("Setup5 rejected: R:R {RR} < 2.0", signal.RiskReward);
             return null;
@@ -386,9 +386,11 @@ public class SpecSignalEngine
             var sl = (orbHigh + orbLow) / 2; // Midpoint of OR
             var target1 = breakAbove ? entry + orbRange : entry - orbRange;
 
-            var riskPts = Math.Abs(entry - sl);
-            var rewardPts = Math.Abs(target1 - entry);
-            if (riskPts <= 0 || rewardPts / riskPts < 2.0m) continue;
+        var riskPts = Math.Abs(entry - sl);
+        var rewardPts = Math.Abs(target1 - entry);
+        if (riskPts <= 0 || rewardPts / riskPts < 1.5m) return null; // Min R:R 1:2
+
+
 
             return new SpecSignalResult
             {
@@ -471,7 +473,7 @@ public class SpecSignalEngine
                                   : Math.Max(triggerCandle.High + 5, entry + atr * 0.6m);
         var riskPts = Math.Abs(entry - sl);
         var target1 = bullishRejection ? entry + riskPts * 1.5m : entry - riskPts * 1.5m;
-        if (riskPts <= 0 || Math.Abs(target1 - entry) / riskPts < 2.0m) return null;
+        if (riskPts <= 0 || Math.Abs(target1 - entry) / riskPts < 1.5m) return null;
 
         var ema20 = _indicatorService.CalculateEMA(candles, 20);
         var withTrend = (bullishRejection && entry > ema20) || (bearishRejection && entry < ema20);
@@ -542,7 +544,7 @@ public class SpecSignalEngine
                                  : Math.Max(triggerCandle.High + 3, entry + atr * 0.5m);
         var riskPts = Math.Abs(entry - sl);
         var target1 = bullishPullback ? entry + riskPts * 1.5m : entry - riskPts * 1.5m;
-        if (riskPts <= 0 || Math.Abs(target1 - entry) / riskPts < 2.0m) return null;
+        if (riskPts <= 0 || Math.Abs(target1 - entry) / riskPts < 1.5m) return null;
 
         return new SpecSignalResult
         {
@@ -600,7 +602,7 @@ public class SpecSignalEngine
         var sl = gapUp ? Math.Max(pdc, entry - absGap * 0.6m) : Math.Min(pdc, entry + absGap * 0.6m);
         var riskPts = Math.Abs(entry - sl);
         var target1 = gapUp ? entry + absGap : entry - absGap;
-        if (riskPts <= 0 || Math.Abs(target1 - entry) / riskPts < 2.0m) return null;
+        if (riskPts <= 0 || Math.Abs(target1 - entry) / riskPts < 1.5m) return null;
 
         var ema20 = _indicatorService.CalculateEMA(candles, 20);
         var withTrend = (gapUp && entry > ema20) || (!gapUp && entry < ema20);

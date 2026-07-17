@@ -117,10 +117,20 @@ public class SpecSignalEngine
         {
             // Filter to today's MARKET-HOURS candles only.
             // marketCandles already excludes ghost candles (overnight flat ticks).
-            var todayDate = now.Date;
+            // Use IST date for "today" since candles are stored in UTC
+            var todayDateIST = TimeHelper.NowIST.Date;
             var todayCandlesForClass = marketCandles
-                .Where(c => c.Timestamp.Date == todayDate)
+                .Where(c => TimeHelper.ToIST(c.Timestamp).Date == todayDateIST)
                 .ToList();
+
+            // Fallback: if no candles match IST date, use all market candles from today's UTC date
+            if (todayCandlesForClass.Count < 3)
+            {
+                var todayDateUTC = now.Date;
+                todayCandlesForClass = marketCandles
+                    .Where(c => c.Timestamp.Date == todayDateUTC)
+                    .ToList();
+            }
 
             var classification = _dayClassEngine.Classify(
                 symbol, todayCandlesForClass, historicalCandles.ToList(),

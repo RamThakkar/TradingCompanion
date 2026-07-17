@@ -47,11 +47,24 @@ public class CompressionDetectionEngine
         if (candles5Min.Count < 10) return result;
 
         // === MEASUREMENT 1: Volatility Contraction ===
-        // Compare current 14-candle ATR to ATR from 24 candles ago (~2 hours back)
+        // Compare current 14-candle ATR to ATR from earlier (as far back as available)
         var currentCandles = candles5Min.TakeLast(14).ToList();
-        var priorCandles = candles5Min.Skip(candles5Min.Count - 24 - 14).Take(14).ToList();
 
-        if (priorCandles.Count < 14) priorCandles = candles5Min.Take(14).ToList();
+        // Get prior candles: ideally 24 candles ago, but work with what's available
+        IReadOnlyList<Candle> priorCandles;
+        if (candles5Min.Count >= 38) // 14 + 24 = ideal
+        {
+            priorCandles = candles5Min.Skip(candles5Min.Count - 24 - 14).Take(14).ToList();
+        }
+        else if (candles5Min.Count >= 20) // Enough for some comparison
+        {
+            priorCandles = candles5Min.Take(14).ToList();
+        }
+        else
+        {
+            // Not enough data for ATR comparison — can still check range/touches
+            priorCandles = currentCandles; // Will make ratio = 1.0 (no contraction detected)
+        }
 
         var currentAtr = _indicatorService.CalculateATR(currentCandles, 14);
         var priorAtr = _indicatorService.CalculateATR(priorCandles, 14);

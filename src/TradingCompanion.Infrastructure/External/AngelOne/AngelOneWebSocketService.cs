@@ -705,7 +705,7 @@ public class AngelOneWebSocketService : BackgroundService
                     IsCooldown = tracker.IsInCooldown(TimeHelper.NowIST)
                 });
             }
-            catch { /* MTF broadcast failure is non-critical */ }
+            catch (Exception bcastEx) { _logger.LogError(bcastEx, "TRIGGER [{Symbol}] BROADCAST FAILED: {Msg}", symbolCode, bcastEx.Message); }
 
             // ===== PRE-MOVE ALERT (now synced with CompressionDetectionEngine for consistency) =====
             try

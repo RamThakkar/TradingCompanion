@@ -317,8 +317,9 @@ public class SpecSignalEngine
 
         var atr = dailyData.ATR14 > 0 ? dailyData.ATR14 : 200;
 
-        // Condition 3: Range ≥ 0.3×ATR
-        if (orbRange < atr * 0.3m) return null;
+        // Condition 3: Range must be meaningful (≥ 30pts or ≥ 0.1×dailyATR, whichever is smaller)
+        var minRange = Math.Min(30m, atr * 0.1m);
+        if (orbRange < minRange) return null;
 
         // The trigger candle = second-to-last, confirmation = last
         if (todayCandles.Count < 5) return null;

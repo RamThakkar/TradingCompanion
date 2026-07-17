@@ -246,6 +246,10 @@ public class DiagnosticController : ControllerBase
             return Ok(new { Error = $"Not enough 5-min candles for {symbol}. Found: {allCandles.Count}. Need 10+." });
         }
 
+        // Get 1-min candles for Momentum Burst backtest
+        var allCandles1Min = await unitOfWork.CandleRepository.GetCandlesAsync(
+            symbol, TimeFrame.OneMinute, startDate, endDate);
+
         // Get daily data
         var dailyData = await unitOfWork.DailyDataRepository.GetLatestAsync(symbol);
         if (dailyData == null)
@@ -544,6 +548,100 @@ public class DiagnosticController : ControllerBase
             }
         }
 
+        // === MOMENTUM BURST BACKTEST (1-min candles) ===
+        var burstEngine = new MomentumBurstEngine(
+            scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<MomentumBurstEngine>>());
+        int burstSignals = 0, burstWins = 0, burstLosses = 0;
+        decimal burstTotalPnl = 0;
+
+        if (allCandles1Min.Count >= 22)
+        {
+            var candles1MinIST = allCandles1Min.OrderBy(c => c.Timestamp)
+                .Select(c => new Candle
+                {
+                    Id = c.Id, SymbolId = c.SymbolId, TimeFrame = c.TimeFrame,
+                    Timestamp = c.Timestamp.AddHours(5.5),
+                    Open = c.Open, High = c.High, Low = c.Low, Close = c.Close,
+                    Volume = c.Volume, CreatedAt = c.CreatedAt
+                }).ToList();
+
+            for (int m = 22; m < candles1MinIST.Count; m++)
+            {
+                var lookback1Min = candles1MinIST.Take(m + 1).ToList();
+                var burstSignal = burstEngine.Evaluate(symbol, lookback1Min);
+                if (burstSignal == null) continue;
+
+                burstSignals++;
+                signalsFired++;
+
+                // P&L tracking for burst signal
+                string bOutcome = "OPEN";
+                decimal bPnl = 0;
+                string bHitTime = "";
+                int bCandlesToHit = 0;
+                var bCandle = candles1MinIST[m];
+
+                for (int j = m + 1; j < candles1MinIST.Count; j++)
+                {
+                    var fc = candles1MinIST[j];
+                    if (fc.Timestamp.Date != bCandle.Timestamp.Date ||
+                        fc.Timestamp.TimeOfDay >= new TimeSpan(15, 15, 0))
+                    {
+                        var exitPrice = candles1MinIST[j - 1].Close;
+                        bPnl = burstSignal.Direction == Domain.Enums.SignalType.BuyCall
+                            ? exitPrice - burstSignal.Entry : burstSignal.Entry - exitPrice;
+                        bOutcome = bPnl >= 0 ? "EXPIRED_WIN" : "EXPIRED_LOSS";
+                        bCandlesToHit = j - m;
+                        break;
+                    }
+                    bCandlesToHit = j - m;
+                    if (burstSignal.Direction == Domain.Enums.SignalType.BuyCall)
+                    {
+                        if (fc.Low <= burstSignal.StopLoss) { bOutcome = "SL_HIT"; bPnl = burstSignal.StopLoss - burstSignal.Entry; bHitTime = fc.Timestamp.ToString("HH:mm"); break; }
+                        if (fc.High >= burstSignal.Target1) { bOutcome = "TARGET_HIT"; bPnl = burstSignal.Target1 - burstSignal.Entry; bHitTime = fc.Timestamp.ToString("HH:mm"); break; }
+                    }
+                    else
+                    {
+                        if (fc.High >= burstSignal.StopLoss) { bOutcome = "SL_HIT"; bPnl = burstSignal.Entry - burstSignal.StopLoss; bHitTime = fc.Timestamp.ToString("HH:mm"); break; }
+                        if (fc.Low <= burstSignal.Target1) { bOutcome = "TARGET_HIT"; bPnl = burstSignal.Entry - burstSignal.Target1; bHitTime = fc.Timestamp.ToString("HH:mm"); break; }
+                    }
+                }
+
+                bool bWin = bOutcome == "TARGET_HIT" || bOutcome == "EXPIRED_WIN";
+                if (bWin) { burstWins++; targetHitCount++; }
+                else { burstLosses++; slHitCount++; }
+                burstTotalPnl += bPnl;
+                totalPnLPoints += bPnl;
+
+                if (!setupStats.ContainsKey("Momentum Burst"))
+                    setupStats["Momentum Burst"] = (0, 0, 0);
+                var bs = setupStats["Momentum Burst"];
+                setupStats["Momentum Burst"] = bWin ? (bs.wins + 1, bs.losses, bs.pnl + bPnl) : (bs.wins, bs.losses + 1, bs.pnl + bPnl);
+
+                results.Add(new
+                {
+                    Date = bCandle.Timestamp.ToString("yyyy-MM-dd"),
+                    Time = bCandle.Timestamp.ToString("HH:mm"),
+                    Event = "SIGNAL",
+                    Setup = "Momentum Burst",
+                    Direction = burstSignal.Direction.ToString(),
+                    Entry = Math.Round(burstSignal.Entry, 1),
+                    StopLoss = Math.Round(burstSignal.StopLoss, 1),
+                    Target1 = Math.Round(burstSignal.Target1, 1),
+                    RiskReward = burstSignal.RiskReward,
+                    Grade = burstSignal.Grade,
+                    VolumeConfirmed = burstSignal.VolumeConfirmed,
+                    WithTrend = burstSignal.WithTrend,
+                    DayType = "Any",
+                    Reason = burstSignal.Reason,
+                    Outcome = bOutcome,
+                    PnLPoints = Math.Round(bPnl, 1),
+                    HitTime = bHitTime,
+                    CandlesToHit = bCandlesToHit
+                });
+            }
+        }
+
         // Final compression state
         var finalComp = testTracker.CompressionStates.GetValueOrDefault(symbol);
 
@@ -597,6 +695,16 @@ public class DiagnosticController : ControllerBase
                 finalComp.TouchesLow
             } : null,
             SignalsFired = signalsFired,
+            MomentumBurstAnalysis = new
+            {
+                Candles1Min = allCandles1Min.Count,
+                SignalsFired = burstSignals,
+                Wins = burstWins,
+                Losses = burstLosses,
+                WinRate = (burstWins + burstLosses) > 0
+                    ? Math.Round((decimal)burstWins / (burstWins + burstLosses) * 100, 0) : 0,
+                TotalPnLPoints = Math.Round(burstTotalPnl, 1)
+            },
             CompressionAnalysis = new
             {
                 TotalDetections = compressionCount,

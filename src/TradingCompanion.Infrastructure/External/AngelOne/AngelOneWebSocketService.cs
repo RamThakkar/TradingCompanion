@@ -708,7 +708,10 @@ public class AngelOneWebSocketService : BackgroundService
                     IsCooldown = tracker.IsInCooldown(TimeHelper.NowIST)
                 });
             }
-            catch { /* MTF broadcast failure is non-critical */ }
+            catch (Exception mtfEx)
+            {
+                _logger.LogError(mtfEx, "TRIGGER [{Symbol}] MarketContext broadcast FAILED: {Msg}", symbolCode, mtfEx.Message);
+            }
 
             // ===== PRE-MOVE ALERT (now synced with CompressionDetectionEngine for consistency) =====
             try

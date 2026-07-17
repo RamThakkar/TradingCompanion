@@ -72,7 +72,7 @@ public class SpecSignalEngine
         decimal previousVix,
         bool isExpiryDay)
     {
-        if (candles5Min.Count < 24) return null;
+        if (candles5Min.Count < 10) return null;
 
         // Filter out ghost candles (overnight stale LTP ticks create flat O=H=L=C candles)
         // Candles in DB are UTC. Market hours: 03:44-10:01 UTC (= 9:14-15:31 IST)
@@ -81,7 +81,7 @@ public class SpecSignalEngine
         var marketCandles = candles5Min
             .Where(c => c.Timestamp.TimeOfDay >= marketOpenUTC && c.Timestamp.TimeOfDay <= marketCloseUTC)
             .ToList();
-        if (marketCandles.Count < 24) return null;
+        if (marketCandles.Count < 10) return null;
 
         var current = marketCandles.Last();
         var now = current.Timestamp;

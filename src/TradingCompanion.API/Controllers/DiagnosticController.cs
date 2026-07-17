@@ -364,8 +364,9 @@ public class DiagnosticController : ControllerBase
                         {
                             compDirection = "BuyCall";
                             var entry = fc.Close;
-                            var sl = comp.RangeLow;
-                            var t1 = entry + comp.RangeWidth;
+                            var slDist = Math.Min(entry - comp.RangeLow, 50m); // Cap SL at 50pts
+                            var sl = entry - slDist;
+                            var t1 = entry + Math.Max(comp.RangeWidth, slDist * 1.5m);
                             compBreakTime = fc.Timestamp.ToString("HH:mm");
                             
                             for (int k = j + 1; k < candlesIST.Count; k++)
@@ -388,8 +389,9 @@ public class DiagnosticController : ControllerBase
                         {
                             compDirection = "BuyPut";
                             var entry = fc.Close;
-                            var sl = comp.RangeHigh;
-                            var t1 = entry - comp.RangeWidth;
+                            var slDist = Math.Min(comp.RangeHigh - entry, 50m); // Cap SL at 50pts
+                            var sl = entry + slDist;
+                            var t1 = entry - Math.Max(comp.RangeWidth, slDist * 1.5m);
                             compBreakTime = fc.Timestamp.ToString("HH:mm");
                             
                             for (int k = j + 1; k < candlesIST.Count; k++)

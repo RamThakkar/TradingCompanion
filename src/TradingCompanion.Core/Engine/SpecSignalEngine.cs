@@ -499,9 +499,8 @@ public class SpecSignalEngine
         if (ema20 <= 0) return null;
         var atr = _indicatorService.CalculateATR(candles, 14);
         if (atr <= 0) return null;
-        // ADX check removed — dailyData.ADX14 is often 0 (calculation needs 14+ daily candles)
-        // The TrendDay classification already gates this setup (only fires on trending days)
-
+        var liveADX = _indicatorService.CalculateADX(candles, 14);
+        if (liveADX < 18) return null; // Need some directional movement
         var triggerCandle = candles[candles.Count - 2];
         var confirmCandle = candles.Last();
         bool isBullTrend = confirmCandle.Close > ema20;

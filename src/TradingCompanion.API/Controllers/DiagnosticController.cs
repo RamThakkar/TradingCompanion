@@ -241,9 +241,9 @@ public class DiagnosticController : ControllerBase
         var allCandles = await unitOfWork.CandleRepository.GetCandlesAsync(
             symbol, TimeFrame.FiveMinute, startDate, endDate);
 
-        if (allCandles.Count < 24)
+        if (allCandles.Count < 10)
         {
-            return Ok(new { Error = $"Not enough 5-min candles for {symbol}. Found: {allCandles.Count}. Need 24+." });
+            return Ok(new { Error = $"Not enough 5-min candles for {symbol}. Found: {allCandles.Count}. Need 10+." });
         }
 
         // Get daily data

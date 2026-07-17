@@ -38,11 +38,10 @@ public class SpecSignalEngine
     // Per-symbol day classification (set once per day via singleton)
     private Dictionary<string, DayClassification> _dayClassifications => _trackerService.DayClassifications;
 
-    // === SETUP ENABLE FLAGS (flip to true when ready to go live) ===
-    // Keep disabled until Setup 1+5 have 100+ live trades proving edge
-    public static bool Setup2Enabled { get; set; } = false;  // VWAP Rejection
-    public static bool Setup3Enabled { get; set; } = false;  // Trend Day Pullback
-    public static bool Setup4Enabled { get; set; } = false;  // Gap and Go
+    // === SETUP ENABLE FLAGS ===
+    public static bool Setup2Enabled { get; set; } = true;   // VWAP Rejection — TESTING
+    public static bool Setup3Enabled { get; set; } = true;   // Trend Day Pullback — TESTING
+    public static bool Setup4Enabled { get; set; } = true;   // Gap and Go — TESTING
 
     public SpecSignalEngine(
         CompressionDetectionEngine compressionEngine,

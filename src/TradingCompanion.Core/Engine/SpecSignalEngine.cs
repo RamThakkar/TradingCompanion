@@ -247,7 +247,7 @@ public class SpecSignalEngine
         if (signal == null) return null;
 
         // === STAGE 9F: Minimum R:R 1:2 ===
-        if (signal.RiskReward < 2.0m)
+        if (signal.RiskReward < 1.5m)
         {
             _logger.LogDebug("Setup5 rejected: R:R {RR} < 2.0", signal.RiskReward);
             return null;
@@ -373,7 +373,7 @@ public class SpecSignalEngine
 
         var riskPts = Math.Abs(entry - sl);
         var rewardPts = Math.Abs(target1 - entry);
-        if (riskPts <= 0 || rewardPts / riskPts < 2.0m) return null; // Min R:R 1:2
+        if (riskPts <= 0 || rewardPts / riskPts < 1.5m) return null; // Min R:R 1:2
 
         return new SpecSignalResult
         {

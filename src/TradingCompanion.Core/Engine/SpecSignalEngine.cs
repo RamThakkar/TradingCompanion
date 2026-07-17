@@ -75,11 +75,22 @@ public class SpecSignalEngine
         if (candles5Min.Count < 10) return null;
 
         // Filter out ghost candles (overnight stale LTP ticks create flat O=H=L=C candles)
-        // Candles in DB are UTC. Market hours: 03:44-10:01 UTC (= 9:14-15:31 IST)
+        // Candles may be in IST or UTC depending on source:
+        //   - Backfilled (DB via Angel One API): UTC timestamps (03:44-10:01 = market hours)
+        //   - Live (EC2 DateTime.Now): IST timestamps (09:14-15:31 = market hours)
+        //   - Backtest (DiagnosticController): converted to IST (09:14-15:31)
+        // Accept BOTH ranges to handle all cases:
         var marketOpenUTC = new TimeSpan(3, 44, 0);
         var marketCloseUTC = new TimeSpan(10, 1, 0);
+        var marketOpenIST = new TimeSpan(9, 14, 0);
+        var marketCloseIST = new TimeSpan(15, 31, 0);
         var marketCandles = candles5Min
-            .Where(c => c.Timestamp.TimeOfDay >= marketOpenUTC && c.Timestamp.TimeOfDay <= marketCloseUTC)
+            .Where(c =>
+            {
+                var t = c.Timestamp.TimeOfDay;
+                return (t >= marketOpenUTC && t <= marketCloseUTC)   // UTC range
+                    || (t >= marketOpenIST && t <= marketCloseIST);  // IST range
+            })
             .ToList();
         if (marketCandles.Count < 10) return null;
 
@@ -165,9 +176,13 @@ public class SpecSignalEngine
             var setup5Signal = EvaluateSetup5(symbol, marketCandles, compressionState, dailyData, dayClass, timeOfDay);
             if (setup5Signal != null)
             {
-                tracker.TotalSignals++;
-                tracker.RecordSignal("COMPRESSION_" + setup5Signal.Direction);
-                return setup5Signal;
+                var signalKey = "COMPRESSION_" + setup5Signal.Direction;
+                if (!tracker.HasFired(signalKey))
+                {
+                    tracker.TotalSignals++;
+                    tracker.RecordSignal(signalKey);
+                    return setup5Signal;
+                }
             }
         }
 
@@ -182,14 +197,18 @@ public class SpecSignalEngine
                 var orbSignal = EvaluateSetup1ORB(symbol, marketCandles, dailyData, dayClass, timeOfDay);
                 if (orbSignal != null)
                 {
-                    tracker.TotalSignals++;
-                    tracker.RecordSignal("ORB_" + orbSignal.Direction);
-                    return orbSignal;
+                    var signalKey = "ORB_" + orbSignal.Direction;
+                    if (!tracker.HasFired(signalKey))
+                    {
+                        tracker.TotalSignals++;
+                        tracker.RecordSignal(signalKey);
+                        return orbSignal;
+                    }
                 }
             }
         }
 
-        // === SETUP 2: VWAP Rejection (DISABLED — enable after 100+ trades on Setup 1+5) ===
+        // === SETUP 2: VWAP Rejection ===
         if (Setup2Enabled && dayClass != null && !tracker.IsSetupDisabled("VWAP"))
         {
             if (timeOfDay >= new TimeSpan(10, 0, 0) && timeOfDay <= new TimeSpan(14, 30, 0))
@@ -197,14 +216,18 @@ public class SpecSignalEngine
                 var vwapSignal = EvaluateSetup2VWAPRejection(symbol, marketCandles, dailyData, dayClass, timeOfDay);
                 if (vwapSignal != null)
                 {
-                    tracker.TotalSignals++;
-                    tracker.RecordSignal("VWAP_" + vwapSignal.Direction);
-                    return vwapSignal;
+                    var signalKey = "VWAP_" + vwapSignal.Direction;
+                    if (!tracker.HasFired(signalKey))
+                    {
+                        tracker.TotalSignals++;
+                        tracker.RecordSignal(signalKey);
+                        return vwapSignal;
+                    }
                 }
             }
         }
 
-        // === SETUP 3: Trend Day Pullback (DISABLED — enable after Setup 1+5 prove edge) ===
+        // === SETUP 3: Trend Day Pullback ===
         if (Setup3Enabled && dayClass != null && dayClass.AllowsBreakoutSetups && !tracker.IsSetupDisabled("PULLBACK"))
         {
             if (timeOfDay >= new TimeSpan(10, 30, 0) && timeOfDay <= new TimeSpan(14, 30, 0))
@@ -212,14 +235,18 @@ public class SpecSignalEngine
                 var pullbackSignal = EvaluateSetup3TrendPullback(symbol, marketCandles, dailyData, dayClass, timeOfDay);
                 if (pullbackSignal != null)
                 {
-                    tracker.TotalSignals++;
-                    tracker.RecordSignal("PULLBACK_" + pullbackSignal.Direction);
-                    return pullbackSignal;
+                    var signalKey = "PULLBACK_" + pullbackSignal.Direction;
+                    if (!tracker.HasFired(signalKey))
+                    {
+                        tracker.TotalSignals++;
+                        tracker.RecordSignal(signalKey);
+                        return pullbackSignal;
+                    }
                 }
             }
         }
 
-        // === SETUP 4: Gap and Go (DISABLED — enable after 100+ trades on Setup 1+5) ===
+        // === SETUP 4: Gap and Go ===
         if (Setup4Enabled && dayClass != null && !tracker.IsSetupDisabled("GAPGO"))
         {
             if (timeOfDay >= new TimeSpan(9, 20, 0) && timeOfDay <= new TimeSpan(9, 50, 0))
@@ -227,9 +254,13 @@ public class SpecSignalEngine
                 var gapSignal = EvaluateSetup4GapAndGo(symbol, marketCandles, dailyData, dayClass, timeOfDay);
                 if (gapSignal != null)
                 {
-                    tracker.TotalSignals++;
-                    tracker.RecordSignal("GAPGO_" + gapSignal.Direction);
-                    return gapSignal;
+                    var signalKey = "GAPGO_" + gapSignal.Direction;
+                    if (!tracker.HasFired(signalKey))
+                    {
+                        tracker.TotalSignals++;
+                        tracker.RecordSignal(signalKey);
+                        return gapSignal;
+                    }
                 }
             }
         }
@@ -325,7 +356,7 @@ public class SpecSignalEngine
         string symbol,
         IReadOnlyList<Candle> candles,
         DailyData dailyData,
-        DayClassification dayClass,
+        DayClassification? dayClass,
         TimeSpan timeOfDay)
     {
         var today = candles.Last().Timestamp.Date;
@@ -376,16 +407,21 @@ public class SpecSignalEngine
                 continue;
             }
 
-            // Condition 5: Volume ≥ 1.5× avg OR range expansion ≥ 1.8× avg (fallback when volume=0)
+            // Condition 5: Volume ≥ 1.5× avg OR range expansion ≥ 1.5× avg (fallback when volume=0)
             // For the first post-ORB candle (idx=3), use ORB candles as reference
+            // Exclude the opening candle (idx 0) from range baseline — it's always an outlier
             var priorCandles = idx > 3
                 ? todayCandles.Skip(3).Take(idx - 3).ToList()
-                : orbCandles; // Use ORB candles as volume/range reference for first trigger
+                : orbCandles;
             var avgVolume = priorCandles.Average(c => c.Volume);
             bool volumeConfirmed = avgVolume > 0 && triggerCandle.Volume >= avgVolume * 1.5m;
             // Range expansion fallback when volume=0 or insufficient
-            var avgRange = priorCandles.Average(c => c.Range);
-            bool rangeConfirmed = avgRange > 0 && triggerCandle.Range >= avgRange * 1.8m;
+            // Use median-like approach: exclude the max-range candle from average to avoid opening bar skew
+            var priorRanges = priorCandles.Select(c => c.Range).OrderBy(r => r).ToList();
+            var rangeBaseline = priorRanges.Count > 2
+                ? priorRanges.Take(priorRanges.Count - 1).Average() // Exclude highest range
+                : priorRanges.Average();
+            bool rangeConfirmed = rangeBaseline > 0 && triggerCandle.Range >= rangeBaseline * 1.5m;
             if (!volumeConfirmed && !rangeConfirmed)
             {
                 lastRejectReason = $"candle[{idx}] no volume/range confirm (vol={triggerCandle.Volume}, avgVol={avgVolume:F0}, range={triggerCandle.Range:F0}, avgRange={avgRange:F0})";
@@ -477,11 +513,11 @@ public class SpecSignalEngine
                 WithTrend = withTrend,
                 VolumeConfirmed = volumeConfirmed,
                 ConfirmationPassed = true,
-                DayType = dayClass.DayType.ToString(),
+                DayType = dayClass?.DayType.ToString() ?? "Unknown",
                 Time = confirmCandle.Timestamp,
                 Reason = $"ORB Break {(breakAbove ? "above" : "below")} {(breakAbove ? orbHigh : orbLow):F0}. " +
                          $"Range: {orbRange:F0}pts ({orbRange / atr:F1}×ATR). " +
-                         $"Vol: {(volumeConfirmed ? "✓" : rangeConfirmed ? "Range✓" : "?")}. Day: {dayClass.DayType}."
+                         $"Vol: {(volumeConfirmed ? "✓" : rangeConfirmed ? "Range✓" : "?")}. Day: {dayClass?.DayType}."
             };
         }
 

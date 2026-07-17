@@ -44,7 +44,7 @@ public class CompressionDetectionEngine
             DetectedAt = DateTime.UtcNow
         };
 
-        if (candles5Min.Count < 10) return result;
+        if (candles5Min.Count < 24) return result;
 
         // === MEASUREMENT 1: Volatility Contraction ===
         // Compare current 14-candle ATR to ATR from 24 candles ago (~2 hours back)

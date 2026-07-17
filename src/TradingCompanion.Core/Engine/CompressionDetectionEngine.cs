@@ -5,17 +5,24 @@ using TradingCompanion.Domain.Interfaces.Services;
 namespace TradingCompanion.Core.Engine;
 
 /// <summary>
-/// STAGE 5A — Range/Compression Detection (exact spec pseudocode)
+/// STAGE 5A — Range/Compression Detection
 /// 
-/// Three measurements on 5-min candles:
-/// 1. Volatility contraction: current ATR ≤ 65% of ATR from 2 hours ago
-/// 2. Price containment: no new high/low in last 12 candles (1 hour)
-/// 3. Touch count: ≥ 2 touches on each side without closing beyond
+/// REWRITTEN: Previous version never detected compression because it compared
+/// current 12 candles to prior 12 candles — but gradual compression means both
+/// windows have similar ranges.
 ///
-/// When compression_flag = TRUE → Setup 5 is "armed"
-/// When compression_flag = FALSE → Setup 5 produces NO signal
+/// NEW APPROACH: Compare current consolidation range against the SESSION's
+/// prior trending move. Compression = price trapped in a narrow band after
+/// a directional move.
 ///
-/// This replaces the old PreMoveAlertEngine heuristics with precise, codeable logic.
+/// Detection logic:
+/// 1. Find the session's maximum range (first 2 hours of trading)
+/// 2. Measure current 8-candle range (40 min window — tighter = faster detection)
+/// 3. If current range ≤ 40% of session max range → price is compressing
+/// 4. Verify with touch count (≥ 2 each side) → confirms it's a RANGE not a drift
+/// 5. Duration: must hold for ≥ 6 candles (30 min)
+///
+/// When IsArmed = TRUE → Setup 5 breakout can fire
 /// </summary>
 public class CompressionDetectionEngine
 {
@@ -33,8 +40,6 @@ public class CompressionDetectionEngine
     /// <summary>
     /// Detect if market is in a compression/range state.
     /// Call on every 5-min candle close.
-    /// 
-    /// Requires at least 24 candles (2 hours of 5-min data) for ATR comparison.
     /// </summary>
     public CompressionState Detect(string symbol, IReadOnlyList<Candle> candles5Min)
     {
@@ -44,149 +49,138 @@ public class CompressionDetectionEngine
             DetectedAt = DateTime.UtcNow
         };
 
-        if (candles5Min.Count < 10) return result;
+        // Need at least 20 candles (~1.5 hours) to have a reference move + compression window
+        if (candles5Min.Count < 20) return result;
 
-        // === MEASUREMENT 1: Volatility Contraction ===
-        // Compare current 14-candle ATR to ATR from earlier (as far back as available)
-        var currentCandles = candles5Min.TakeLast(14).ToList();
-
-        // Get prior candles: ideally 24 candles ago, but work with what's available
-        IReadOnlyList<Candle> priorCandles;
-        if (candles5Min.Count >= 38) // 14 + 24 = ideal
+        // === STEP 1: Session Reference Range ===
+        // Use the WIDEST range seen in any 12-candle (1-hour) window across the session.
+        // This represents the "normal volatility" for this session.
+        // Scan sliding windows of 12 candles across all available data.
+        decimal sessionMaxRange = 0;
+        int windowSize = 12;
+        
+        // Only look at windows that ended BEFORE the current compression window
+        // Current window = last 8 candles, so reference = everything before that
+        int refEnd = candles5Min.Count - 8;
+        
+        for (int w = 0; w <= refEnd - windowSize && w < refEnd; w++)
         {
-            priorCandles = candles5Min.Skip(candles5Min.Count - 24 - 14).Take(14).ToList();
+            var window = candles5Min.Skip(w).Take(windowSize).ToList();
+            var wRange = window.Max(c => c.High) - window.Min(c => c.Low);
+            if (wRange > sessionMaxRange)
+                sessionMaxRange = wRange;
         }
-        else if (candles5Min.Count >= 20) // Enough for some comparison
+
+        // Fallback: if not enough history for sliding window, use first available chunk
+        if (sessionMaxRange <= 0 && candles5Min.Count >= 12)
         {
-            priorCandles = candles5Min.Take(14).ToList();
-        }
-        else
-        {
-            // Not enough data for ATR comparison — can still check range/touches
-            priorCandles = currentCandles; // Will make ratio = 1.0 (no contraction detected)
+            var firstChunk = candles5Min.Take(12).ToList();
+            sessionMaxRange = firstChunk.Max(c => c.High) - firstChunk.Min(c => c.Low);
         }
 
-        var currentAtr = _indicatorService.CalculateATR(currentCandles, 14);
-        var priorAtr = _indicatorService.CalculateATR(priorCandles, 14);
+        if (sessionMaxRange <= 0) return result;
 
-        if (currentAtr <= 0 || priorAtr <= 0) return result;
-
-        var atrRatio = currentAtr / priorAtr;
-        result.AtrContraction = Math.Round(atrRatio, 3);
-
-        // === MEASUREMENT 2: Price Containment (last 12 candles = 1 hour) ===
-        var last12 = candles5Min.TakeLast(12).ToList();
-        var rangeHigh = last12.Max(c => c.High);
-        var rangeLow = last12.Min(c => c.Low);
+        // === STEP 2: Current Compression Window (last 8 candles = 40 min) ===
+        // Using 8 instead of 12 for faster detection — compression often lasts only 30-45 min
+        var compressionWindow = candles5Min.TakeLast(8).ToList();
+        var rangeHigh = compressionWindow.Max(c => c.High);
+        var rangeLow = compressionWindow.Min(c => c.Low);
         var rangeWidth = rangeHigh - rangeLow;
 
         result.RangeHigh = rangeHigh;
         result.RangeLow = rangeLow;
         result.RangeWidth = rangeWidth;
 
-        // === MEASUREMENT 3: Touch Count ===
-        // Count candles that came within 0.1×ATR of range boundaries without closing beyond
-        var touchZone = currentAtr * 0.1m;
+        // === STEP 3: Compression Ratio ===
+        // How much has the range contracted relative to session's max move?
+        var compressionRatio = rangeWidth / sessionMaxRange;
+        result.AtrContraction = Math.Round(compressionRatio, 3); // Reusing field: now = range ratio
+
+        // === STEP 4: Touch Count ===
+        // Count candles touching the boundaries — confirms price is BOUNCING
+        // within the range (not just drifting in one direction)
+        var touchZone = rangeWidth * 0.15m; // 15% of range width as touch zone
+        if (touchZone < 3) touchZone = 3; // Minimum 3 pts for NIFTY
 
         int touchesHigh = 0;
         int touchesLow = 0;
 
-        foreach (var candle in last12)
+        foreach (var candle in compressionWindow)
         {
-            // Touch high: wick reached near range high but didn't close above
-            if (candle.High >= rangeHigh - touchZone && candle.Close < rangeHigh)
+            if (candle.High >= rangeHigh - touchZone)
                 touchesHigh++;
-
-            // Touch low: wick reached near range low but didn't close below
-            if (candle.Low <= rangeLow + touchZone && candle.Close > rangeLow)
+            if (candle.Low <= rangeLow + touchZone)
                 touchesLow++;
         }
 
         result.TouchesHigh = touchesHigh;
         result.TouchesLow = touchesLow;
 
-        // === COMPRESSION FLAG ===
-        // Two-path detection: either method can arm compression
-        //
-        // Path A: Relative contraction vs prior 12 candles (primary)
-        //   currentRange ≤ 0.6 × priorRange AND atrRatio ≤ 0.85 AND touches ≥ 2 each
-        //
-        // Path B: Absolute contraction within session
-        //   currentRange ≤ 0.5 × priorRange (strict halving) regardless of ATR
-        //   AND touches ≥ 2 each
+        // === STEP 5: Compression Detection ===
+        // Path A: Range ≤ 40% of session max AND touches on both sides
+        //         This catches the classic "big move → tight consolidation" pattern
+        bool pathA = compressionRatio <= 0.40m && touchesHigh >= 2 && touchesLow >= 2;
 
-        decimal priorRangeWidth = 0;
-        if (candles5Min.Count >= 24)
-        {
-            var prior12 = candles5Min.Skip(candles5Min.Count - 24).Take(12).ToList();
-            priorRangeWidth = prior12.Max(c => c.High) - prior12.Min(c => c.Low);
-        }
-        else if (candles5Min.Count >= 18)
-        {
-            var prior6 = candles5Min.Skip(candles5Min.Count - 18).Take(6).ToList();
-            priorRangeWidth = (prior6.Max(c => c.High) - prior6.Min(c => c.Low)) * 2; // estimate
-        }
+        // Path B: Range ≤ 50% of session max AND ≥ 3 touches each side (very tight bounce)
+        //         More lenient on ratio but stricter on price behavior
+        bool pathB = compressionRatio <= 0.50m && touchesHigh >= 3 && touchesLow >= 3;
 
-        bool rangeContracted = priorRangeWidth > 0 && rangeWidth <= priorRangeWidth * 0.6m;
-        bool rangeHalved = priorRangeWidth > 0 && rangeWidth <= priorRangeWidth * 0.5m;
-        bool touchesOk = touchesHigh >= 2 && touchesLow >= 2;
+        // Path C: Absolute narrow range (≤ 50 pts on NIFTY) with touches
+        //         Catches compression even on low-ATR days
+        bool pathC = rangeWidth <= 50m && touchesHigh >= 2 && touchesLow >= 2
+                     && compressionRatio <= 0.60m;
 
-        // Path A: range contracted + mild ATR contraction + touches
-        bool pathA = rangeContracted && atrRatio <= 0.85m && touchesOk;
+        result.IsCompressed = pathA || pathB || pathC;
 
-        // Path B: range strictly halved + touches (no ATR requirement)
-        bool pathB = rangeHalved && touchesOk;
-
-        result.IsCompressed = pathA || pathB;
-
-        if (!result.IsCompressed && priorRangeWidth > 0)
+        if (!result.IsCompressed)
         {
             _logger.LogDebug(
-                "[COMPRESSION] {Symbol} NOT compressed: rangeWidth={RW:F0} vs prior={Prior:F0} (ratio={Ratio:F2}), atrRatio={ATR:F2}, touches H={TH}/L={TL}",
-                symbol, rangeWidth, priorRangeWidth, priorRangeWidth > 0 ? rangeWidth / priorRangeWidth : 0,
-                atrRatio, touchesHigh, touchesLow);
+                "[COMPRESSION] {Symbol} NOT compressed: range={RW:F0}pts, sessionMax={Max:F0}pts, ratio={Ratio:F2}, touches H={TH}/L={TL}",
+                symbol, rangeWidth, sessionMaxRange, compressionRatio, touchesHigh, touchesLow);
         }
 
-        // === DURATION CHECK: Has compression persisted ≥ 30 minutes? ===
-        // Check if the range has been holding for at least 6 candles (30 min on 5-min TF)
-        if (result.IsCompressed && last12.Count >= 6)
+        // === STEP 6: Duration Check ===
+        // Compression must persist: last 6 candles should stay within similar range
+        if (result.IsCompressed)
         {
-            var last6 = last12.TakeLast(6).ToList();
+            var last6 = compressionWindow.TakeLast(6).ToList();
             var last6High = last6.Max(c => c.High);
             var last6Low = last6.Min(c => c.Low);
             var last6Range = last6High - last6Low;
 
-            // If the range over last 6 candles is similar to the 12-candle range,
-            // it means price has been contained for the full period
-            result.CompressionDuration = last6Range <= rangeWidth * 1.1m;
+            // Last 6 candles should have range ≤ 120% of the 8-candle range
+            // (allows slight expansion but confirms containment)
+            result.CompressionDuration = last6Range <= rangeWidth * 1.2m;
+            
+            if (!result.CompressionDuration)
+            {
+                _logger.LogDebug(
+                    "[COMPRESSION] {Symbol} compressed but duration failed: last6Range={L6:F0} > rangeWidth*1.2={Limit:F0}",
+                    symbol, last6Range, rangeWidth * 1.2m);
+            }
         }
 
-        // === VOLUME DECLINING during compression ===
-        if (result.IsCompressed && last12.Count >= 6)
+        // === STEP 7: Volume Check (optional — strengthens signal but not required) ===
+        if (result.IsCompressed && compressionWindow.Count >= 6)
         {
-            var firstHalfVolume = last12.Take(6).Average(c => c.Volume);
-            var secondHalfVolume = last12.Skip(6).Average(c => c.Volume);
+            var firstHalfVol = compressionWindow.Take(4).Average(c => c.Volume);
+            var secondHalfVol = compressionWindow.Skip(4).Average(c => c.Volume);
 
-            result.VolumeDeclining = secondHalfVolume > 0 && firstHalfVolume > 0
-                && secondHalfVolume < firstHalfVolume * 0.8m; // Volume dropped by 20%+
+            result.VolumeDeclining = secondHalfVol > 0 && firstHalfVol > 0
+                && secondHalfVol < firstHalfVol * 0.85m;
 
-            result.CompressionAvgVolume = last12.Average(c => c.Volume);
+            result.CompressionAvgVolume = compressionWindow.Average(c => c.Volume);
         }
 
-        // === FINAL: Full compression ready for breakout ===
+        // === FINAL: Armed = compressed + duration holds ===
         result.IsArmed = result.IsCompressed && result.CompressionDuration;
 
         if (result.IsArmed)
         {
+            var pathUsed = pathA ? "A(≤40%)" : pathB ? "B(≤50%+touches)" : "C(≤50pts)";
             _logger.LogInformation(
-                "COMPRESSION ARMED [{Symbol}]: Range {Low:F0}-{High:F0} ({Width:F0}pts) | ATR ratio: {Ratio:F2} | Touches: H={TH} L={TL} | Vol declining: {VolDec} | Prior range: {Prior:F0}",
-                symbol, rangeLow, rangeHigh, rangeWidth, atrRatio, touchesHigh, touchesLow, result.VolumeDeclining, priorRangeWidth);
-        }
-        else if (result.IsCompressed)
-        {
-            _logger.LogDebug(
-                "[COMPRESSION] {Symbol} compressed but NOT armed (duration check failed): last6Range vs rangeWidth",
-                symbol);
+                "COMPRESSION ARMED [{Symbol}]: Range {Low:F0}-{High:F0} ({Width:F0}pts) | Session max: {Max:F0}pts | Ratio: {Ratio:F2} | Path: {Path} | Touches: H={TH} L={TL} | Vol declining: {VolDec}",
+                symbol, rangeLow, rangeHigh, rangeWidth, sessionMaxRange, compressionRatio, pathUsed, touchesHigh, touchesLow, result.VolumeDeclining);
         }
 
         return result;
@@ -212,45 +206,42 @@ public class CompressionDetectionEngine
             return null;
         }
 
-        // === CONDITION 6: Breakout candle closes beyond range ===
+        // === CONDITION 1: Breakout candle closes beyond range ===
         bool breakAbove = currentCandle.Close > compression.RangeHigh;
         bool breakBelow = currentCandle.Close < compression.RangeLow;
 
         if (!breakAbove && !breakBelow)
         {
-            _logger.LogDebug("[SETUP5] {Symbol} breakout rejected: close={Close:F0} inside range {Low:F0}-{High:F0}",
-                compression.Symbol, currentCandle.Close, compression.RangeLow, compression.RangeHigh);
-            return null;
+            return null; // Silent — happens every candle until breakout
         }
 
-        // === CONDITION 7: Breakout candle body ≥ 60% of its total range ===
-        if (currentCandle.BodyRatio < 0.60m)
+        // === CONDITION 2: Breakout candle has conviction (body ≥ 50%) ===
+        // Lowered from 60% — a strong close beyond range is sufficient
+        if (currentCandle.BodyRatio < 0.50m)
         {
-            _logger.LogDebug("[SETUP5] {Symbol} breakout rejected: body ratio {BR:F2} < 0.60", compression.Symbol, currentCandle.BodyRatio);
+            _logger.LogDebug("[SETUP5] {Symbol} breakout rejected: body ratio {BR:F2} < 0.50", compression.Symbol, currentCandle.BodyRatio);
             return null;
         }
 
-        // === CONDITION 6b: Volume ≥ 1.8× compression average ===
+        // === CONDITION 3: Volume surge (if volume data available) ===
         bool volumeConfirmed = false;
         if (compression.CompressionAvgVolume > 0 && currentCandle.Volume > 0)
         {
-            volumeConfirmed = currentCandle.Volume >= compression.CompressionAvgVolume * 1.8m;
+            volumeConfirmed = currentCandle.Volume >= compression.CompressionAvgVolume * 1.5m;
         }
 
-        // === CONDITION 8: Confirmation candle (if available) ===
+        // === CONDITION 4: Confirmation candle (if available) ===
         bool confirmationPassed = true;
         if (confirmationCandle != null)
         {
             if (breakAbove)
             {
-                // Confirmation: next candle doesn't close back inside range
                 confirmationPassed = confirmationCandle.Close > compression.RangeHigh;
-                // Giveback ≤ 30%
                 var triggerRange = currentCandle.High - currentCandle.Low;
                 var giveback = currentCandle.Close - confirmationCandle.Low;
-                if (triggerRange > 0 && giveback / triggerRange > 0.30m)
+                if (triggerRange > 0 && giveback / triggerRange > 0.40m)
                 {
-                    _logger.LogDebug("[SETUP5] {Symbol} breakout rejected: giveback {GB:P0} > 30%",
+                    _logger.LogDebug("[SETUP5] {Symbol} breakout rejected: giveback {GB:P0} > 40%",
                         compression.Symbol, giveback / triggerRange);
                     confirmationPassed = false;
                 }
@@ -260,9 +251,9 @@ public class CompressionDetectionEngine
                 confirmationPassed = confirmationCandle.Close < compression.RangeLow;
                 var triggerRange = currentCandle.High - currentCandle.Low;
                 var giveback = confirmationCandle.High - currentCandle.Close;
-                if (triggerRange > 0 && giveback / triggerRange > 0.30m)
+                if (triggerRange > 0 && giveback / triggerRange > 0.40m)
                 {
-                    _logger.LogDebug("[SETUP5] {Symbol} breakout rejected: giveback {GB:P0} > 30%",
+                    _logger.LogDebug("[SETUP5] {Symbol} breakout rejected: giveback {GB:P0} > 40%",
                         compression.Symbol, giveback / triggerRange);
                     confirmationPassed = false;
                 }
@@ -271,14 +262,14 @@ public class CompressionDetectionEngine
 
         if (!confirmationPassed)
         {
-            _logger.LogDebug("[SETUP5] {Symbol} breakout rejected: confirmation failed (close back inside or giveback)", compression.Symbol);
+            _logger.LogDebug("[SETUP5] {Symbol} breakout rejected: confirmation failed", compression.Symbol);
             return null;
         }
 
         // === BUILD SIGNAL ===
         var direction = breakAbove ? "BuyCall" : "BuyPut";
         var entry = currentCandle.Close;
-        var sl = breakAbove ? compression.RangeLow : compression.RangeHigh; // Opposite side of range
+        var sl = breakAbove ? compression.RangeLow : compression.RangeHigh;
 
         return new BreakoutSignal
         {
@@ -287,14 +278,14 @@ public class CompressionDetectionEngine
             Entry = entry,
             StopLoss = sl,
             Target1 = breakAbove
-                ? entry + compression.RangeWidth  // T1 = 1× range width
+                ? entry + compression.RangeWidth
                 : entry - compression.RangeWidth,
             Target2 = breakAbove
-                ? entry + compression.RangeWidth * 2m  // T2 = trail (2× range as initial target)
+                ? entry + compression.RangeWidth * 2m
                 : entry - compression.RangeWidth * 2m,
             VolumeConfirmed = volumeConfirmed,
             ConfirmationPassed = confirmationCandle != null,
-            CompressionDurationMinutes = 60, // 12 candles × 5 min
+            CompressionDurationMinutes = 40, // 8 candles × 5 min
             RangeWidth = compression.RangeWidth,
             Time = currentCandle.Timestamp
         };
@@ -308,7 +299,7 @@ public class CompressionState
     public DateTime DetectedAt { get; set; }
 
     // Measurements
-    public decimal AtrContraction { get; set; }  // current_atr / prior_atr (< 0.65 = contracting)
+    public decimal AtrContraction { get; set; }  // Now = compressionRatio (range / sessionMax)
     public decimal RangeHigh { get; set; }
     public decimal RangeLow { get; set; }
     public decimal RangeWidth { get; set; }
@@ -316,10 +307,10 @@ public class CompressionState
     public int TouchesLow { get; set; }
 
     // Flags
-    public bool IsCompressed { get; set; }       // Basic compression conditions met
-    public bool CompressionDuration { get; set; } // Has persisted ≥ 45 min
-    public bool VolumeDeclining { get; set; }    // Volume decreasing during compression
-    public bool IsArmed { get; set; }            // Ready for breakout (compression + duration)
+    public bool IsCompressed { get; set; }
+    public bool CompressionDuration { get; set; }
+    public bool VolumeDeclining { get; set; }
+    public bool IsArmed { get; set; }
 
     // Volume reference for breakout comparison
     public decimal CompressionAvgVolume { get; set; }

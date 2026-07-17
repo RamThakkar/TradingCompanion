@@ -381,8 +381,8 @@ public class DiagnosticController : ControllerBase
                     candlesIST[2].Open, candlesIST[2].High, candlesIST[2].Low, candlesIST[2].Close,
                     Range = candlesIST[2].High - candlesIST[2].Low
                 } : null,
-                TodayDate = candlesIST.Count > 10 ? candlesIST[24].Timestamp.Date.ToString("yyyy-MM-dd") : "N/A",
-                CandlesMatchingToday = candlesIST.Count(c => c.Timestamp.Date == (candlesIST.Count > 10 ? candlesIST[24].Timestamp.Date : DateTime.MinValue)),
+                TodayDate = candlesIST.Count > 24 ? candlesIST[24].Timestamp.Date.ToString("yyyy-MM-dd") : "N/A",
+                CandlesMatchingToday = candlesIST.Count(c => c.Timestamp.Date == (candlesIST.Count > 24 ? candlesIST[24].Timestamp.Date : DateTime.MinValue)),
                 HistoricalCount = historicalCandles.Count
             },
             DayClassification = dayClassResult != null ? new

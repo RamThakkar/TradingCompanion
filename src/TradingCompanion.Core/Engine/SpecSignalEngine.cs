@@ -39,9 +39,10 @@ public class SpecSignalEngine
     private Dictionary<string, DayClassification> _dayClassifications => _trackerService.DayClassifications;
 
     // === SETUP ENABLE FLAGS ===
-    public static bool Setup2Enabled { get; set; } = true;   // VWAP Rejection — TESTING
-    public static bool Setup3Enabled { get; set; } = true;   // Trend Day Pullback — TESTING
-    public static bool Setup4Enabled { get; set; } = true;   // Gap and Go — TESTING
+    public static bool Setup1Enabled { get; set; } = false;  // ORB — DISABLED (25% WR, -92pts in backtest)
+    public static bool Setup2Enabled { get; set; } = false;  // VWAP Rejection — DISABLED (39% WR, -117pts in backtest)
+    public static bool Setup3Enabled { get; set; } = true;   // Trend Day Pullback — ENABLED (43% WR, +113pts)
+    public static bool Setup4Enabled { get; set; } = true;   // Gap and Go — ENABLED (100% WR, +39pts)
 
     public SpecSignalEngine(
         CompressionDetectionEngine compressionEngine,
@@ -187,7 +188,7 @@ public class SpecSignalEngine
         }
 
         // === SETUP 1: ORB (Trend/Volatile-Event days, or before classification) ===
-        if ((dayClass == null || dayClass.AllowsBreakoutSetups) && !tracker.IsSetupDisabled("ORB"))
+        if (Setup1Enabled && (dayClass == null || dayClass.AllowsBreakoutSetups) && !tracker.IsSetupDisabled("ORB"))
         {
             // Condition 10: Time filter 9:20–10:30 AM or after 12:45 PM
             var isOrbWindow = (timeOfDay >= new TimeSpan(9, 20, 0) && timeOfDay <= new TimeSpan(10, 30, 0))

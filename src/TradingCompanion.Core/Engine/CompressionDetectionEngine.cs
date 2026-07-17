@@ -46,7 +46,7 @@ public class CompressionDetectionEngine
         var result = new CompressionState
         {
             Symbol = symbol,
-            DetectedAt = DateTime.UtcNow
+            DetectedAt = candles5Min.Last().Timestamp // Use candle time (works in both live and backtest)
         };
 
         // Need at least 20 candles (~1.5 hours) to have a reference move + compression window

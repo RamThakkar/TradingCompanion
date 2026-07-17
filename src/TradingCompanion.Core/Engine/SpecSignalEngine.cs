@@ -168,17 +168,22 @@ public class SpecSignalEngine
         var dayClass = _dayClassifications.GetValueOrDefault(dayKey);
 
         // === STAGE 5A: Compression Detection ===
-        // KEY FIX: Once compression is armed, KEEP it armed until:
+        // Once compression is armed, KEEP it armed within the SAME day until:
         //   1. A breakout signal fires (state cleared below), OR
-        //   2. End of day (new dayKey = fresh tracker)
+        //   2. New day starts (detected by comparing dates)
         // Without this, the breakout candle expands the range → Detect() says "not compressed"
         // → CheckBreakout() never runs → signal LOST.
         var existingCompression = _compressionStates.GetValueOrDefault(symbol);
         CompressionState compressionState;
         
-        if (existingCompression != null && existingCompression.IsArmed)
+        // Check if existing compression is from TODAY (same date)
+        bool existingIsToday = existingCompression != null 
+            && existingCompression.IsArmed 
+            && existingCompression.DetectedAt.Date == now.Date;
+        
+        if (existingIsToday)
         {
-            // Already armed — keep existing state, don't recalculate
+            // Already armed today — keep existing state, don't recalculate
             compressionState = existingCompression;
         }
         else

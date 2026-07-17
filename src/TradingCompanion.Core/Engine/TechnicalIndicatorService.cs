@@ -61,16 +61,30 @@ public class TechnicalIndicatorService : ITechnicalIndicatorService
     }
 
     /// <summary>
-    /// Calculate Average Directional Index (ADX)
+    /// Calculate Average Directional Index (ADX) using Wilder's smoothing.
+    /// Requires at least 2×period candles for accurate calculation.
+    /// 
+    /// Algorithm:
+    /// 1. Calculate +DM, -DM, TR for each bar
+    /// 2. Use Wilder's smoothing (not simple average) for ATR14, +DM14, -DM14
+    /// 3. Calculate +DI and -DI from smoothed values
+    /// 4. Calculate DX from DI values
+    /// 5. Smooth DX using Wilder's method to get ADX
     /// </summary>
     public decimal CalculateADX(IEnumerable<Candle> candles, int period)
     {
         var candleList = candles.ToList();
-        if (candleList.Count < period + 1) return 25;
+        // Need at least 2×period+1 bars for proper ADX smoothing
+        if (candleList.Count < period * 2 + 1) 
+        {
+            // Fallback: if we have enough for at least one DX, use simple approach
+            if (candleList.Count < period + 1) return 0;
+        }
 
-        var plusDM = new List<decimal>();
-        var minusDM = new List<decimal>();
-        var tr = new List<decimal>();
+        // Step 1: Calculate raw +DM, -DM, TR for each bar
+        var plusDMRaw = new List<decimal>();
+        var minusDMRaw = new List<decimal>();
+        var trRaw = new List<decimal>();
 
         for (int i = 1; i < candleList.Count; i++)
         {
@@ -80,33 +94,89 @@ public class TechnicalIndicatorService : ITechnicalIndicatorService
             var prevLow = candleList[i - 1].Low;
             var prevClose = candleList[i - 1].Close;
 
-            var plus = Math.Max(0, high - prevHigh);
-            var minus = Math.Max(0, prevLow - low);
+            var upMove = high - prevHigh;
+            var downMove = prevLow - low;
+
+            // +DM: upMove if upMove > downMove AND upMove > 0, else 0
+            var plus = (upMove > downMove && upMove > 0) ? upMove : 0;
+            // -DM: downMove if downMove > upMove AND downMove > 0, else 0
+            var minus = (downMove > upMove && downMove > 0) ? downMove : 0;
+
             var trueRange = Math.Max(high - low,
                 Math.Max(Math.Abs(high - prevClose), Math.Abs(low - prevClose)));
 
-            plusDM.Add(plus);
-            minusDM.Add(minus);
-            tr.Add(trueRange);
+            plusDMRaw.Add(plus);
+            minusDMRaw.Add(minus);
+            trRaw.Add(trueRange);
         }
 
-        if (!tr.Any()) return 25;
+        if (trRaw.Count < period) return 0;
 
-        var avgTR = tr.TakeLast(period).Average();
-        if (avgTR == 0) return 25;
+        // Step 2: Wilder's smoothing for first period (seed = sum of first 'period' values)
+        var smoothedTR = trRaw.Take(period).Sum();
+        var smoothedPlusDM = plusDMRaw.Take(period).Sum();
+        var smoothedMinusDM = minusDMRaw.Take(period).Sum();
 
-        var avgPlusDM = plusDM.TakeLast(period).Average();
-        var avgMinusDM = minusDM.TakeLast(period).Average();
+        // Calculate DX series for ADX smoothing
+        var dxValues = new List<decimal>();
 
-        var plusDI = avgPlusDM / avgTR * 100;
-        var minusDI = avgMinusDM / avgTR * 100;
+        // First DX value at index (period-1)
+        if (smoothedTR > 0)
+        {
+            var plusDI = (smoothedPlusDM / smoothedTR) * 100m;
+            var minusDI = (smoothedMinusDM / smoothedTR) * 100m;
+            var diSum = plusDI + minusDI;
+            if (diSum > 0)
+                dxValues.Add(Math.Abs(plusDI - minusDI) / diSum * 100m);
+            else
+                dxValues.Add(0);
+        }
+        else
+        {
+            dxValues.Add(0);
+        }
 
-        var diSum = plusDI + minusDI;
-        if (diSum == 0) return 0; // No directional movement at all
+        // Step 3: Continue Wilder's smoothing for remaining bars
+        for (int i = period; i < trRaw.Count; i++)
+        {
+            // Wilder's smoothing: smoothed = prev_smoothed - (prev_smoothed / period) + current_value
+            smoothedTR = smoothedTR - (smoothedTR / period) + trRaw[i];
+            smoothedPlusDM = smoothedPlusDM - (smoothedPlusDM / period) + plusDMRaw[i];
+            smoothedMinusDM = smoothedMinusDM - (smoothedMinusDM / period) + minusDMRaw[i];
 
-        var dx = Math.Abs(plusDI - minusDI) / diSum * 100;
+            if (smoothedTR > 0)
+            {
+                var plusDI = (smoothedPlusDM / smoothedTR) * 100m;
+                var minusDI = (smoothedMinusDM / smoothedTR) * 100m;
+                var diSum = plusDI + minusDI;
+                if (diSum > 0)
+                    dxValues.Add(Math.Abs(plusDI - minusDI) / diSum * 100m);
+                else
+                    dxValues.Add(0);
+            }
+            else
+            {
+                dxValues.Add(0);
+            }
+        }
 
-        return Math.Round(dx, 2);
+        // Step 4: Smooth DX to get ADX (Wilder's smoothing on DX values)
+        if (dxValues.Count < period) 
+        {
+            // Not enough DX values for full ADX smoothing, return last DX
+            return Math.Round(dxValues.Last(), 2);
+        }
+
+        // ADX seed = average of first 'period' DX values
+        var adx = dxValues.Take(period).Average();
+
+        // Continue Wilder's smoothing for remaining DX values
+        for (int i = period; i < dxValues.Count; i++)
+        {
+            adx = ((adx * (period - 1)) + dxValues[i]) / period;
+        }
+
+        return Math.Round(adx, 2);
     }
 
     /// <summary>

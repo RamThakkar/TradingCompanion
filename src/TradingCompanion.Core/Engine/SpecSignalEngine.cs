@@ -73,7 +73,7 @@ public class SpecSignalEngine
         decimal previousVix,
         bool isExpiryDay)
     {
-        if (candles5Min.Count < 24) return null;
+        if (candles5Min.Count < 10) return null;
 
         // Filter out ghost candles (overnight stale LTP ticks create flat O=H=L=C candles)
         var marketOpen = new TimeSpan(9, 14, 0);
@@ -81,7 +81,7 @@ public class SpecSignalEngine
         var marketCandles = candles5Min
             .Where(c => c.Timestamp.TimeOfDay >= marketOpen && c.Timestamp.TimeOfDay <= marketClose)
             .ToList();
-        if (marketCandles.Count < 24) return null;
+        if (marketCandles.Count < 10) return null;
 
         var current = marketCandles.Last();
         var now = current.Timestamp;

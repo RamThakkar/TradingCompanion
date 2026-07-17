@@ -167,9 +167,26 @@ public class SpecSignalEngine
 
         var dayClass = _dayClassifications.GetValueOrDefault(dayKey);
 
-        // === STAGE 5A: Compression Detection (every candle close) ===
-        var compressionState = _compressionEngine.Detect(symbol, marketCandles);
-        _compressionStates[symbol] = compressionState;
+        // === STAGE 5A: Compression Detection ===
+        // KEY FIX: Once compression is armed, KEEP it armed until:
+        //   1. A breakout signal fires (state cleared below), OR
+        //   2. End of day (new dayKey = fresh tracker)
+        // Without this, the breakout candle expands the range → Detect() says "not compressed"
+        // → CheckBreakout() never runs → signal LOST.
+        var existingCompression = _compressionStates.GetValueOrDefault(symbol);
+        CompressionState compressionState;
+        
+        if (existingCompression != null && existingCompression.IsArmed)
+        {
+            // Already armed — keep existing state, don't recalculate
+            compressionState = existingCompression;
+        }
+        else
+        {
+            // Not armed — detect fresh
+            compressionState = _compressionEngine.Detect(symbol, marketCandles);
+            _compressionStates[symbol] = compressionState;
+        }
 
         // === SETUP 5: Compression Breakout (primary — works on ALL day types) ===
         if (!tracker.IsSetupDisabled("COMPRESSION"))
@@ -182,6 +199,8 @@ public class SpecSignalEngine
                 {
                     tracker.TotalSignals++;
                     tracker.RecordSignal(signalKey);
+                    // Clear armed state so it doesn't fire again on same compression
+                    _compressionStates[symbol] = new CompressionState { Symbol = symbol };
                     return setup5Signal;
                 }
             }

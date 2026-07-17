@@ -275,6 +275,11 @@ public class DiagnosticController : ControllerBase
         int targetHitCount = 0, slHitCount = 0, expiredWinCount = 0, expiredLossCount = 0;
         decimal totalPnLPoints = 0;
         var setupStats = new Dictionary<string, (int wins, int losses, decimal pnl)>();
+        
+        // Compression tracking
+        int compressionCount = 0, compressionWins = 0, compressionLosses = 0;
+        decimal compressionTotalPnl = 0;
+        var trackedCompressions = new HashSet<string>();
 
         // Walk through candles chronologically (need 24+ for compression detection)
         // IMPORTANT: Candles stored in UTC, SpecEngine expects IST timestamps
@@ -331,6 +336,102 @@ public class DiagnosticController : ControllerBase
 
             // Check compression state
             var comp = testTracker.CompressionStates.GetValueOrDefault(symbol);
+            
+            // === COMPRESSION TRACKING: Log every time compression arms ===
+            if (comp != null && comp.IsArmed)
+            {
+                var compKey = $"{currentCandle.Timestamp.Date:yyyy-MM-dd}_{comp.RangeHigh:F0}_{comp.RangeLow:F0}";
+                if (!trackedCompressions.Contains(compKey))
+                {
+                    trackedCompressions.Add(compKey);
+                    compressionCount++;
+                    
+                    // Simulate breakout: look at next candles for price breaking range
+                    string compOutcome = "NO_BREAKOUT";
+                    decimal compPnl = 0;
+                    string compDirection = "";
+                    string compBreakTime = "";
+                    
+                    for (int j = i + 1; j < candlesIST.Count; j++)
+                    {
+                        var fc = candlesIST[j];
+                        if (fc.Timestamp.Date != currentCandle.Timestamp.Date || 
+                            fc.Timestamp.TimeOfDay >= new TimeSpan(15, 15, 0))
+                            break;
+                        
+                        // Breakout above
+                        if (fc.Close > comp.RangeHigh && fc.BodyRatio >= 0.40m)
+                        {
+                            compDirection = "BuyCall";
+                            var entry = fc.Close;
+                            var sl = comp.RangeLow;
+                            var t1 = entry + comp.RangeWidth;
+                            compBreakTime = fc.Timestamp.ToString("HH:mm");
+                            
+                            for (int k = j + 1; k < candlesIST.Count; k++)
+                            {
+                                var oc = candlesIST[k];
+                                if (oc.Timestamp.Date != currentCandle.Timestamp.Date ||
+                                    oc.Timestamp.TimeOfDay >= new TimeSpan(15, 15, 0))
+                                {
+                                    compPnl = candlesIST[k - 1].Close - entry;
+                                    compOutcome = compPnl >= 0 ? "EXPIRED_WIN" : "EXPIRED_LOSS";
+                                    break;
+                                }
+                                if (oc.Low <= sl) { compOutcome = "SL_HIT"; compPnl = sl - entry; break; }
+                                if (oc.High >= t1) { compOutcome = "TARGET_HIT"; compPnl = t1 - entry; break; }
+                            }
+                            break;
+                        }
+                        // Breakout below
+                        if (fc.Close < comp.RangeLow && fc.BodyRatio >= 0.40m)
+                        {
+                            compDirection = "BuyPut";
+                            var entry = fc.Close;
+                            var sl = comp.RangeHigh;
+                            var t1 = entry - comp.RangeWidth;
+                            compBreakTime = fc.Timestamp.ToString("HH:mm");
+                            
+                            for (int k = j + 1; k < candlesIST.Count; k++)
+                            {
+                                var oc = candlesIST[k];
+                                if (oc.Timestamp.Date != currentCandle.Timestamp.Date ||
+                                    oc.Timestamp.TimeOfDay >= new TimeSpan(15, 15, 0))
+                                {
+                                    compPnl = entry - candlesIST[k - 1].Close;
+                                    compOutcome = compPnl >= 0 ? "EXPIRED_WIN" : "EXPIRED_LOSS";
+                                    break;
+                                }
+                                if (oc.High >= sl) { compOutcome = "SL_HIT"; compPnl = entry - sl; break; }
+                                if (oc.Low <= t1) { compOutcome = "TARGET_HIT"; compPnl = entry - t1; break; }
+                            }
+                            break;
+                        }
+                    }
+                    
+                    bool compWin = compOutcome == "TARGET_HIT" || compOutcome == "EXPIRED_WIN";
+                    if (compWin) compressionWins++;
+                    else if (compOutcome != "NO_BREAKOUT") compressionLosses++;
+                    compressionTotalPnl += compPnl;
+                    
+                    results.Add(new
+                    {
+                        Date = currentCandle.Timestamp.ToString("yyyy-MM-dd"),
+                        Time = currentCandle.Timestamp.ToString("HH:mm"),
+                        Event = "COMPRESSION_ARMED",
+                        RangeHigh = Math.Round(comp.RangeHigh, 0),
+                        RangeLow = Math.Round(comp.RangeLow, 0),
+                        RangeWidth = Math.Round(comp.RangeWidth, 0),
+                        Ratio = comp.AtrContraction,
+                        TouchesHigh = comp.TouchesHigh,
+                        TouchesLow = comp.TouchesLow,
+                        BreakoutDirection = compDirection,
+                        BreakoutTime = compBreakTime,
+                        Outcome = compOutcome,
+                        PnLPoints = Math.Round(compPnl, 1)
+                    });
+                }
+            }
 
             if (signal != null)
             {
@@ -494,6 +595,17 @@ public class DiagnosticController : ControllerBase
                 finalComp.TouchesLow
             } : null,
             SignalsFired = signalsFired,
+            CompressionAnalysis = new
+            {
+                TotalDetections = compressionCount,
+                Breakouts = compressionWins + compressionLosses,
+                NoBreakout = compressionCount - compressionWins - compressionLosses,
+                Wins = compressionWins,
+                Losses = compressionLosses,
+                WinRate = (compressionWins + compressionLosses) > 0
+                    ? Math.Round((decimal)compressionWins / (compressionWins + compressionLosses) * 100, 0) : 0,
+                TotalPnLPoints = Math.Round(compressionTotalPnl, 1)
+            },
             PnLSummary = new
             {
                 TotalSignals = signalsFired,

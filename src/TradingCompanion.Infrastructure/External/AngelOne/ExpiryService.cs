@@ -36,7 +36,13 @@ public class ExpiryService
     public ExpiryService(ILogger<ExpiryService> logger)
     {
         _logger = logger;
-        _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        // Force HTTP/1.1 — Angel One's server drops HTTP/2 connections on large files
+        var handler = new HttpClientHandler();
+        _httpClient = new HttpClient(handler)
+        {
+            Timeout = TimeSpan.FromSeconds(300), // 5 min for 33MB file
+            DefaultRequestVersion = new Version(1, 1)
+        };
     }
 
     /// <summary>

@@ -622,6 +622,7 @@ public class AngelOneWebSocketService : BackgroundService
     {
         try
         {
+            _logger.LogInformation("TRIGGER [{Symbol}] Starting signal generation (TF={TF})", symbolCode, triggerTimeFrame);
             var unitOfWork = sp.GetRequiredService<IUnitOfWork>();
             var indicatorService = sp.GetRequiredService<ITechnicalIndicatorService>();
 
@@ -909,7 +910,7 @@ public class AngelOneWebSocketService : BackgroundService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in signal generation for {Symbol}", symbolCode);
+            _logger.LogError(ex, "TRIGGER [{Symbol}] FATAL ERROR: {Message}", symbolCode, ex.Message);
         }
     }
 

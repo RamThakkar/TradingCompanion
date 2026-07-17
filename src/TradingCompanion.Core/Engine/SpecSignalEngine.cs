@@ -76,10 +76,11 @@ public class SpecSignalEngine
         if (candles5Min.Count < 24) return null;
 
         // Filter out ghost candles (overnight stale LTP ticks create flat O=H=L=C candles)
-        var marketOpen = new TimeSpan(9, 14, 0);
-        var marketClose = new TimeSpan(15, 31, 0);
+        // Candles in DB are UTC. Market hours: 03:44-10:01 UTC (= 9:14-15:31 IST)
+        var marketOpenUTC = new TimeSpan(3, 44, 0);
+        var marketCloseUTC = new TimeSpan(10, 1, 0);
         var marketCandles = candles5Min
-            .Where(c => c.Timestamp.TimeOfDay >= marketOpen && c.Timestamp.TimeOfDay <= marketClose)
+            .Where(c => c.Timestamp.TimeOfDay >= marketOpenUTC && c.Timestamp.TimeOfDay <= marketCloseUTC)
             .ToList();
         if (marketCandles.Count < 24) return null;
 

@@ -105,12 +105,26 @@ public class CompressionDetectionEngine
         result.TouchesHigh = touchesHigh;
         result.TouchesLow = touchesLow;
 
-        // === COMPRESSION FLAG (exact spec logic) ===
+        // === COMPRESSION FLAG ===
+        // Option 2: Relative contraction — compare current 12-candle range to prior 12 candles
+        // This adapts to any market. A range that's ≤ 50% of the prior range = squeezing.
+        decimal priorRangeWidth = 0;
+        if (candles5Min.Count >= 24)
+        {
+            var prior12 = candles5Min.Skip(candles5Min.Count - 24).Take(12).ToList();
+            priorRangeWidth = prior12.Max(c => c.High) - prior12.Min(c => c.Low);
+        }
+        else if (candles5Min.Count >= 18)
+        {
+            var prior6 = candles5Min.Skip(candles5Min.Count - 18).Take(6).ToList();
+            priorRangeWidth = (prior6.Max(c => c.High) - prior6.Min(c => c.Low)) * 2; // estimate
+        }
+
         result.IsCompressed = (
-            rangeWidth <= 0.4m * currentAtr       // Range is tight (≤ 40% of ATR)
-            && atrRatio <= 0.65m                  // Volatility contracting (current ≤ 65% of prior)
-            && touchesHigh >= 2                   // At least 2 touches on top
-            && touchesLow >= 2                    // At least 2 touches on bottom
+            (priorRangeWidth > 0 && rangeWidth <= priorRangeWidth * 0.5m) // Range halved vs prior
+            && atrRatio <= 0.75m                   // ATR contracting (current ≤ 75% of prior)
+            && touchesHigh >= 2                    // At least 2 touches on top
+            && touchesLow >= 2                     // At least 2 touches on bottom
         );
 
         // === DURATION CHECK: Has compression persisted ≥ 30 minutes? ===

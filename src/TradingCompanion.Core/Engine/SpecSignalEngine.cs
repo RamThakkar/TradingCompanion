@@ -176,9 +176,10 @@ public class SpecSignalEngine
         var existingCompression = _compressionStates.GetValueOrDefault(symbol);
         CompressionState compressionState;
         
-        if (existingCompression != null && existingCompression.IsArmed)
+        if (existingCompression != null && existingCompression.IsArmed
+            && existingCompression.DetectedAt.Date == now.Date)
         {
-            // Already armed — keep existing state, don't recalculate
+            // Already armed TODAY — keep existing state, don't recalculate
             compressionState = existingCompression;
         }
         else

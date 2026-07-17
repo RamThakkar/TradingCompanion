@@ -424,7 +424,7 @@ public class SpecSignalEngine
             bool rangeConfirmed = rangeBaseline > 0 && triggerCandle.Range >= rangeBaseline * 1.5m;
             if (!volumeConfirmed && !rangeConfirmed)
             {
-                lastRejectReason = $"candle[{idx}] no volume/range confirm (vol={triggerCandle.Volume}, avgVol={avgVolume:F0}, range={triggerCandle.Range:F0}, avgRange={avgRange:F0})";
+                lastRejectReason = $"candle[{idx}] no volume/range confirm (vol={triggerCandle.Volume}, avgVol={avgVolume:F0}, range={triggerCandle.Range:F0}, baseline={rangeBaseline:F0})";
                 continue;
             }
 

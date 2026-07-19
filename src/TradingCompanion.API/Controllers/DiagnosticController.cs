@@ -263,8 +263,10 @@ public class DiagnosticController : ControllerBase
         // Create a fresh SpecEngine with isolated tracker (won't affect live)
         var testTracker = new SignalTrackerService();
         var srEngine = new Core.Engine.MarketStructure.SupportResistanceEngine();
+        var retestEngine = new BreakoutRetestEngine(
+            scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<BreakoutRetestEngine>>());
         var specEngine = new SpecSignalEngine(
-            compressionEngine, dayClassEngine, indicatorService, testTracker, srEngine,
+            compressionEngine, dayClassEngine, indicatorService, testTracker, srEngine, retestEngine,
             scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SpecSignalEngine>>());
 
         // Historical candles for day classification

@@ -30,6 +30,7 @@ public class SpecSignalEngine
     private readonly ITechnicalIndicatorService _indicatorService;
     private readonly SignalTrackerService _trackerService;
     private readonly SupportResistanceEngine _srEngine;
+    private readonly BreakoutRetestEngine _retestEngine;
     private readonly ILogger<SpecSignalEngine> _logger;
 
     // Per-symbol compression state (persists across candle closes via singleton)
@@ -50,6 +51,7 @@ public class SpecSignalEngine
         ITechnicalIndicatorService indicatorService,
         SignalTrackerService trackerService,
         SupportResistanceEngine srEngine,
+        BreakoutRetestEngine retestEngine,
         ILogger<SpecSignalEngine> logger)
     {
         _compressionEngine = compressionEngine;
@@ -57,6 +59,7 @@ public class SpecSignalEngine
         _indicatorService = indicatorService;
         _trackerService = trackerService;
         _srEngine = srEngine;
+        _retestEngine = retestEngine;
         _logger = logger;
     }
 
@@ -202,6 +205,20 @@ public class SpecSignalEngine
                     tracker.RecordSignal(signalKey);
                     // Clear armed state so it doesn't fire again on same compression
                     _compressionStates[symbol] = new CompressionState { Symbol = symbol };
+                    // Register for Setup 6 (Breakout Retest)
+                    _retestEngine.RegisterBreakout(symbol, now, new BreakoutLevel
+                    {
+                        Symbol = symbol,
+                        Direction = setup5Signal.Direction,
+                        BrokenPrice = setup5Signal.Direction == SignalType.BuyCall ? compressionState.RangeHigh : compressionState.RangeLow,
+                        OriginalRangeWidth = compressionState.RangeWidth,
+                        OriginalTarget1 = setup5Signal.Target1,
+                        OriginalTarget2 = setup5Signal.Target2,
+                        OriginalSetup = "Compression",
+                        DayType = setup5Signal.DayType,
+                        SignalTime = now,
+                        ExpiresAt = now.AddMinutes(90)
+                    });
                     return setup5Signal;
                 }
             }
@@ -282,6 +299,23 @@ public class SpecSignalEngine
                         tracker.RecordSignal(signalKey);
                         return gapSignal;
                     }
+                }
+            }
+        }
+
+        // === SETUP 6: Breakout Retest ("Second Chance Entry") ===
+        // Runs after Setup 1/5 fires — watches for pullback to broken level
+        if (!tracker.IsSetupDisabled("RETEST"))
+        {
+            var retestSignal = _retestEngine.Evaluate(symbol, marketCandles, now);
+            if (retestSignal != null)
+            {
+                var signalKey = "RETEST_" + retestSignal.Direction;
+                if (!tracker.HasFired(signalKey))
+                {
+                    tracker.TotalSignals++;
+                    tracker.RecordSignal(signalKey);
+                    return retestSignal;
                 }
             }
         }

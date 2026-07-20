@@ -350,30 +350,44 @@ public class AngelOneWebSocketService : BackgroundService
             decimal change = changeData?.Change ?? 0;
             decimal pctChange = changeData?.ChangePercent ?? 0;
 
-            // Fallback: calculate from PDC (in-memory cache for speed — no async call per tick)
+            // Fallback: calculate from PDC when REST API fails (JSON parse error since Jul 2026)
+            // Uses in-memory cache: first tick queries Redis → DB → caches forever. All subsequent ticks = instant.
             if (change == 0 && ltp > 0)
             {
                 if (!_pdcCache.TryGetValue(symbol, out var pdc) || pdc <= 0)
                 {
-                    var dailyDataForChange = await _cacheService.GetDailyDataAsync(symbol);
-                    pdc = dailyDataForChange?.PDC ?? 0;
-                    if (pdc > 0) _pdcCache[symbol] = pdc;
+                    // Try 1: Redis cache
+                    var dailyDataCache = await _cacheService.GetDailyDataAsync(symbol);
+                    pdc = dailyDataCache?.PDC ?? 0;
+
+                    // Try 2: Database (Redis often empty because DailyDataFetcher caches to Redis only on run)
+                    if (pdc <= 0)
+                    {
+                        try
+                        {
+                            using var pdcScope = _scopeFactory.CreateScope();
+                            var pdcUow = pdcScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+                            var dbDailyData = await pdcUow.DailyDataRepository.GetLatestAsync(symbol);
+                            pdc = dbDailyData?.PDC ?? 0;
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogDebug(ex, "PDC fetch from DB failed for {Symbol}", symbol);
+                        }
+                    }
+
+                    // Cache in memory — never query again this session
+                    if (pdc > 0)
+                    {
+                        _pdcCache[symbol] = pdc;
+                        _logger.LogInformation("PDC cached for {Symbol}: {PDC:F2} (change will update on every tick)", symbol, pdc);
+                    }
                 }
+
                 if (pdc > 0)
                 {
                     change = ltp - pdc;
                     pctChange = Math.Round(change / pdc * 100, 2);
-                }
-            }
-
-            // Fallback: calculate from DailyData PDC if REST API fails
-            if (change == 0 && ltp > 0)
-            {
-                var dailyDataForChange = await _cacheService.GetDailyDataAsync(symbol);
-                if (dailyDataForChange != null && dailyDataForChange.PDC > 0)
-                {
-                    change = ltp - dailyDataForChange.PDC;
-                    pctChange = Math.Round(change / dailyDataForChange.PDC * 100, 2);
                 }
             }
 

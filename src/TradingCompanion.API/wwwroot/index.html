@@ -271,6 +271,7 @@ const state = {
   prices:{NIFTY:{ltp:0,change:0,pct:0},BANKNIFTY:{ltp:0,change:0,pct:0},SENSEX:{ltp:0,change:0,pct:0}},
   pnl:{netPoints:0,netAmount:0,wins:0,losses:0,remaining:3,winRate:0,canTrade:true},
   engine:{NIFTY:{},BANKNIFTY:{},SENSEX:{}},
+  radar:{NIFTY:null,BANKNIFTY:null,SENSEX:null},
   tradeCount:0,connected:false
 };
 
@@ -296,7 +297,7 @@ setInterval(updateClock,1000);updateClock();
 function switchSymbol(sym){
   state.activeSymbol=sym;
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.sym===sym));
-  renderPrice();renderSignals();renderEngine();
+  renderPrice();renderSignals();renderEngine();renderRadar();
 }
 
 
@@ -570,21 +571,34 @@ connection.on('ReceivePnLUpdate',(pnl)=>{
   renderPnL();
 });
 
-// Pre-Move Alerts
+// Pre-Move Alerts — store per symbol, render active
 connection.on('ReceivePreMoveAlert',(alert)=>{
   if(!alert)return;
   const sym=alert.symbol||alert.Symbol||'';
-  if(sym&&sym!==state.activeSymbol)return;
+  if(!sym)return;
+  state.radar[sym]=alert;
+  if(sym===state.activeSymbol) renderRadar();
+});
+
+function renderRadar(){
+  const alert=state.radar[state.activeSymbol];
   const card=document.getElementById('preMoveCard');
+  if(!alert){
+    card.className='card';
+    document.getElementById('preMoveScore').textContent='0';document.getElementById('preMoveScore').className='premove-score';
+    document.getElementById('preMoveLevel').textContent='NORMAL';document.getElementById('preMoveLevel').className='badge badge-blue';
+    document.getElementById('preMoveLabel').textContent='Market quiet';
+    document.getElementById('preMoveDir').textContent='';document.getElementById('preMoveSignals').innerHTML='';document.getElementById('preMoveEta').innerHTML='';
+    return;
+  }
   const score=alert.score||alert.Score||0;
   const level=(alert.level||alert.Level||'Normal').toString().toLowerCase();
-
   if(level==='marketclosed'||level==='market_closed'){
     card.className='card';
     document.getElementById('preMoveScore').textContent='--';document.getElementById('preMoveScore').className='premove-score';
     document.getElementById('preMoveLevel').textContent='CLOSED';document.getElementById('preMoveLevel').className='badge badge-red';
     document.getElementById('preMoveLabel').textContent='Radar active 9:30-3:30';
-    document.getElementById('preMoveDir').textContent='';document.getElementById('preMoveSignals').innerHTML='';document.getElementById('preMoveEta').textContent='';
+    document.getElementById('preMoveDir').textContent='';document.getElementById('preMoveSignals').innerHTML='';document.getElementById('preMoveEta').innerHTML='';
     return;
   }
   if(score<40){
@@ -592,7 +606,7 @@ connection.on('ReceivePreMoveAlert',(alert)=>{
     document.getElementById('preMoveScore').textContent=score;document.getElementById('preMoveScore').className='premove-score';
     document.getElementById('preMoveLevel').textContent='NORMAL';document.getElementById('preMoveLevel').className='badge badge-blue';
     document.getElementById('preMoveLabel').textContent=score>20?'Mild compression...':'Market quiet';
-    document.getElementById('preMoveDir').textContent='';document.getElementById('preMoveSignals').innerHTML='';document.getElementById('preMoveEta').textContent='';
+    document.getElementById('preMoveDir').textContent='';document.getElementById('preMoveSignals').innerHTML='';document.getElementById('preMoveEta').innerHTML='';
     return;
   }
   const lvl=level.includes('imminent')?'imminent':level.includes('hot')?'hot':'warm';
@@ -616,8 +630,7 @@ connection.on('ReceivePreMoveAlert',(alert)=>{
   let eta=alert.expectedIn||alert.ExpectedIn||'';
   if(rH>0&&rL>0){eta+=`<div style="margin-top:4px;font-size:9px">Range: ${rL.toFixed(0)} — ${rH.toFixed(0)}</div>`}
   document.getElementById('preMoveEta').innerHTML=eta;
-});
-
+}
 
 // Connection state
 connection.onreconnecting(()=>{setConnState(false,'Reconnecting...')});

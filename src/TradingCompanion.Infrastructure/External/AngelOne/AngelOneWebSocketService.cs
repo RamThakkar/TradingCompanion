@@ -174,6 +174,9 @@ public class AngelOneWebSocketService : BackgroundService
         // Subscribe to all symbols in SnapQuote mode (mode=3 gives full OHLCV)
         await SubscribeAsync(ct);
 
+        // Immediately fetch market data (PDC) so change/pct is correct from first tick
+        _ = FetchMarketDataAsync();
+
         // Process binary messages
         await ProcessBinaryMessagesAsync(ct);
     }
@@ -688,6 +691,21 @@ public class AngelOneWebSocketService : BackgroundService
                 var netChange = item.TryGetProperty("netChange", out var ncProp) ? ParseJsonDecimal(ncProp) : 0;
                 var pctChange = item.TryGetProperty("percentChange", out var pcProp) ? ParseJsonDecimal(pcProp) : 0;
                 var close = item.TryGetProperty("close", out var closeProp) ? ParseJsonDecimal(closeProp) : 0;
+
+                // CRITICAL: Use Angel One's "close" (previous day close) as authoritative PDC.
+                // This fixes SENSEX wrong change sign when DB DailyData has stale/incorrect PDC.
+                if (close > 0)
+                {
+                    var oldPdc = _pdcCache.TryGetValue(sym, out var prev) ? prev : 0m;
+                    if (oldPdc != close)
+                    {
+                        _pdcCache[sym] = close;
+                        if (oldPdc > 0)
+                            _logger.LogInformation("PDC corrected for {Symbol}: {Old:F2} → {New:F2} (Angel One API)", sym, oldPdc, close);
+                        else
+                            _logger.LogInformation("PDC set for {Symbol}: {PDC:F2} (Angel One API)", sym, close);
+                    }
+                }
 
                 await _cacheService.SetAsync($"change:{sym}", new ChangeData
                 {

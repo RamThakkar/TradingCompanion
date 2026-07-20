@@ -243,6 +243,9 @@ public class SignalHub : Hub
                     _logger.LogDebug(ex, "Could not send S/R and Fib for {Symbol}", symbol);
                 }
 
+                // Send Radar (PreMoveAlert) state so it persists across page refresh
+                await SendRadarStateAsync(symbol);
+
                 // Note: MarketContext with DayType/Compression already sent above from SignalTrackerService.
                 // The old Redis-based GetMarketContextAsync has stale data without engine state fields.
                 // DO NOT send it again — it overwrites the correct state on the frontend.
@@ -340,6 +343,9 @@ public class SignalHub : Hub
                     IsCompressionDisabled = false,
                     IsCooldown = false
                 });
+
+                // Send Radar state on tab switch
+                await SendRadarStateAsync(sym);
             }
             catch { }
         }
@@ -353,6 +359,95 @@ public class SignalHub : Hub
     public async Task Ping()
     {
         await Clients.Caller.SendAsync("Pong", DateTime.UtcNow);
+    }
+
+    /// <summary>
+    /// Build and send PreMoveAlert (Radar) state for a symbol.
+    /// Called on connect and tab switch so radar persists across page refresh.
+    /// </summary>
+    private async Task SendRadarStateAsync(string symbol)
+    {
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var tracker = scope.ServiceProvider.GetRequiredService<Core.Engine.SignalTrackerService>();
+            var compState = tracker.CompressionStates.GetValueOrDefault(symbol);
+
+            int score = 0;
+            string level = "Normal";
+            var signals = new List<string>();
+            string directionHint = "";
+            decimal rangeHigh = 0, rangeLow = 0;
+
+            if (compState != null)
+            {
+                rangeHigh = compState.RangeHigh;
+                rangeLow = compState.RangeLow;
+
+                if (compState.IsArmed)
+                {
+                    score = 85;
+                    level = "Imminent";
+                    signals.Add($"Compression ARMED: {compState.RangeWidth:F0}pts range");
+                    signals.Add($"ATR ratio: {compState.AtrContraction:F2} (contracting)");
+                    signals.Add($"Touches: {compState.TouchesHigh}H / {compState.TouchesLow}L");
+                    if (compState.VolumeDeclining) signals.Add("Volume declining");
+                }
+                else if (compState.IsCompressed)
+                {
+                    score = 55;
+                    level = "Warm";
+                    signals.Add($"Compressing: {compState.RangeWidth:F0}pts range");
+                    signals.Add($"ATR ratio: {compState.AtrContraction:F2}");
+                    if (compState.TouchesHigh >= 2 && compState.TouchesLow >= 2)
+                        signals.Add($"Touches: {compState.TouchesHigh}H / {compState.TouchesLow}L");
+                }
+                else if (compState.AtrContraction > 0 && compState.AtrContraction <= 0.80m)
+                {
+                    score = 25;
+                    level = "Mild";
+                    signals.Add($"ATR contracting: {compState.AtrContraction:F2}");
+                }
+
+                // Direction hint from EMA20
+                var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+                var dailyData = await uow.DailyDataRepository.GetLatestAsync(symbol);
+                if (dailyData != null && dailyData.EMA20 > 0 && score >= 40)
+                {
+                    var currentPrice = await _cacheService.GetAsync<decimal?>($"price:{symbol}") ?? 0m;
+                    if (currentPrice > 0)
+                    {
+                        directionHint = currentPrice > dailyData.EMA20
+                            ? "Likely BULLISH (price above EMA)"
+                            : "Likely BEARISH (price below EMA)";
+                    }
+                }
+            }
+
+            // Market hours check
+            var istNow = Core.Engine.TimeHelper.NowIST;
+            if (istNow.TimeOfDay < new TimeSpan(9, 30, 0) || istNow.TimeOfDay > new TimeSpan(15, 30, 0)
+                || istNow.DayOfWeek == DayOfWeek.Saturday || istNow.DayOfWeek == DayOfWeek.Sunday)
+            {
+                level = "MarketClosed";
+                score = 0;
+            }
+
+            await Clients.Caller.SendAsync("ReceivePreMoveAlert", new
+            {
+                Symbol = symbol,
+                Score = score,
+                Level = level,
+                Signals = signals,
+                DirectionHint = directionHint,
+                ExpectedIn = score >= 80 ? "1-2 candles" : score >= 40 ? "2-6 candles" : "",
+                ShouldAlert = score >= 40,
+                RangeHigh = rangeHigh,
+                RangeLow = rangeLow,
+                Timestamp = DateTime.UtcNow
+            });
+        }
+        catch { }
     }
 
     /// <summary>

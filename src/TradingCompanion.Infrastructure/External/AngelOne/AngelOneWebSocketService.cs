@@ -59,6 +59,7 @@ public class AngelOneWebSocketService : BackgroundService
     private DateTime _lastVixFetchTime = DateTime.MinValue;
     private DateTime _lastMarketDataFetchTime = DateTime.MinValue;
     private readonly Dictionary<string, decimal> _pdcCache = new(); // In-memory PDC for fast change calc on every tick
+    private readonly Dictionary<string, DateTime> _lastPriceCache = new(); // Throttle Redis price updates
 
     // Reverse lookup: token → symbol code
     private readonly Dictionary<string, string> _tokenToSymbol;
@@ -345,40 +346,46 @@ public class AngelOneWebSocketService : BackgroundService
             var isMarketHours = now.TimeOfDay >= new TimeSpan(9, 15, 0) && now.TimeOfDay <= new TimeSpan(15, 31, 0)
                                 && now.DayOfWeek != DayOfWeek.Saturday && now.DayOfWeek != DayOfWeek.Sunday;
 
-            // === CHANGE VALUES: Use Angel One's direct data from REST API (cached every 30s) ===
-            var changeData = await _cacheService.GetAsync<ChangeData>($"change:{symbol}");
-            decimal change = changeData?.Change ?? 0;
-            decimal pctChange = changeData?.ChangePercent ?? 0;
+            // === CHANGE VALUES: Pure in-memory calculation (ZERO async calls per tick) ===
+            // PDC loaded from DB once on first tick, then instant math on every subsequent tick.
+            // The broken REST API (FetchMarketDataAsync) and Redis lookups were causing 1-min delays.
+            decimal change = 0;
+            decimal pctChange = 0;
 
-            // Fallback: calculate from PDC (in-memory cache for speed — no async call per tick)
-            if (change == 0 && ltp > 0)
+            if (ltp > 0 && _pdcCache.TryGetValue(symbol, out var cachedPdc) && cachedPdc > 0)
             {
-                if (!_pdcCache.TryGetValue(symbol, out var pdc) || pdc <= 0)
+                change = ltp - cachedPdc;
+                pctChange = Math.Round(change / cachedPdc * 100, 2);
+            }
+            else if (ltp > 0 && !_pdcCache.ContainsKey(symbol))
+            {
+                // First tick for this symbol — load PDC from DB (one time only, then never again)
+                try
                 {
-                    var dailyDataForChange = await _cacheService.GetDailyDataAsync(symbol);
-                    pdc = dailyDataForChange?.PDC ?? 0;
-                    if (pdc > 0) _pdcCache[symbol] = pdc;
+                    using var pdcScope = _scopeFactory.CreateScope();
+                    var pdcUow = pdcScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+                    var dbData = await pdcUow.DailyDataRepository.GetLatestAsync(symbol);
+                    if (dbData != null && dbData.PDC > 0)
+                    {
+                        _pdcCache[symbol] = dbData.PDC;
+                        change = ltp - dbData.PDC;
+                        pctChange = Math.Round(change / dbData.PDC * 100, 2);
+                        _logger.LogInformation("PDC loaded for {Symbol}: {PDC:F2}", symbol, dbData.PDC);
+                    }
+                    else
+                    {
+                        _pdcCache[symbol] = 0; // Mark as attempted so we don't retry every tick
+                    }
                 }
-                if (pdc > 0)
-                {
-                    change = ltp - pdc;
-                    pctChange = Math.Round(change / pdc * 100, 2);
-                }
+                catch { _pdcCache[symbol] = 0; }
             }
 
-            // Fallback: calculate from DailyData PDC if REST API fails
-            if (change == 0 && ltp > 0)
+            // Update cache with latest price (every 5 seconds, not every tick)
+            if ((now - (_lastPriceCache.GetValueOrDefault(symbol))).TotalSeconds >= 5)
             {
-                var dailyDataForChange = await _cacheService.GetDailyDataAsync(symbol);
-                if (dailyDataForChange != null && dailyDataForChange.PDC > 0)
-                {
-                    change = ltp - dailyDataForChange.PDC;
-                    pctChange = Math.Round(change / dailyDataForChange.PDC * 100, 2);
-                }
+                _lastPriceCache[symbol] = now;
+                await _cacheService.SetAsync($"price:{symbol}", ltp, TimeSpan.FromMinutes(5));
             }
-
-            // Update cache with latest price
-            await _cacheService.SetAsync($"price:{symbol}", ltp, TimeSpan.FromMinutes(5));
 
             // Broadcast tick to dashboard (change values direct from Angel One)
             await _eventBroadcaster.BroadcastTickAsync(symbol, new

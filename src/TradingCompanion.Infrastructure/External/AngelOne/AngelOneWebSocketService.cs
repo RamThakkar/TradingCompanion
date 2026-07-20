@@ -58,6 +58,7 @@ public class AngelOneWebSocketService : BackgroundService
     private const string VIX_SYMBOL = "INDIA VIX";
     private DateTime _lastVixFetchTime = DateTime.MinValue;
     private DateTime _lastMarketDataFetchTime = DateTime.MinValue;
+    private readonly Dictionary<string, decimal> _pdcCache = new(); // In-memory PDC for fast change calc
 
     // Reverse lookup: token → symbol code
     private readonly Dictionary<string, string> _tokenToSymbol;
@@ -349,14 +350,20 @@ public class AngelOneWebSocketService : BackgroundService
             decimal change = changeData?.Change ?? 0;
             decimal pctChange = changeData?.ChangePercent ?? 0;
 
-            // Fallback: calculate from DailyData PDC if REST API fails
+            // Fallback: calculate from PDC (cached in memory for speed)
             if (change == 0 && ltp > 0)
             {
-                var dailyDataForChange = await _cacheService.GetDailyDataAsync(symbol);
-                if (dailyDataForChange != null && dailyDataForChange.PDC > 0)
+                if (!_pdcCache.TryGetValue(symbol, out var pdc) || pdc <= 0)
                 {
-                    change = ltp - dailyDataForChange.PDC;
-                    pctChange = Math.Round(change / dailyDataForChange.PDC * 100, 2);
+                    // First time or not cached — fetch from Redis (fast) or DB
+                    var dailyDataForChange = await _cacheService.GetDailyDataAsync(symbol);
+                    pdc = dailyDataForChange?.PDC ?? 0;
+                    if (pdc > 0) _pdcCache[symbol] = pdc;
+                }
+                if (pdc > 0)
+                {
+                    change = ltp - pdc;
+                    pctChange = Math.Round(change / pdc * 100, 2);
                 }
             }
 

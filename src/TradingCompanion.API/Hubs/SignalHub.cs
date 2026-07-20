@@ -243,21 +243,9 @@ public class SignalHub : Hub
                     _logger.LogDebug(ex, "Could not send S/R and Fib for {Symbol}", symbol);
                 }
 
-                // Send cached market context
-                var context = await _cacheService.GetMarketContextAsync(symbol);
-                if (context != null)
-                {
-                    await Clients.Caller.SendAsync("MarketContext", new
-                    {
-                        Symbol = symbol,
-                        Regime = context.Regime.ToString(),
-                        context.VIX,
-                        context.ADX,
-                        context.ATR,
-                        context.IsExpiryDay,
-                        context.TradesToday
-                    });
-                }
+                // Note: MarketContext with DayType/Compression already sent above from SignalTrackerService.
+                // The old Redis-based GetMarketContextAsync has stale data without engine state fields.
+                // DO NOT send it again — it overwrites the correct state on the frontend.
             }
         }
         catch (Exception ex)
@@ -301,28 +289,61 @@ public class SignalHub : Hub
             var price2 = await _cacheService.GetAsync<decimal?>($"price:{sym}");
             if (price2 != null && price2 > 0)
             {
+                // Calculate change from PDC
+                decimal change2 = 0, pctChange2 = 0;
+                try
+                {
+                    using var scope = _scopeFactory.CreateScope();
+                    var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+                    var dd = await uow.DailyDataRepository.GetLatestAsync(sym);
+                    if (dd != null && dd.PDC > 0)
+                    {
+                        change2 = price2.Value - dd.PDC;
+                        pctChange2 = Math.Round(change2 / dd.PDC * 100, 2);
+                    }
+                }
+                catch { }
+
                 await Clients.Caller.SendAsync("TickUpdate", new
                 {
                     Symbol = sym,
                     Price = price2,
+                    Change = change2,
+                    ChangePercent = pctChange2,
                     Timestamp = DateTime.UtcNow
                 });
             }
 
-            var context2 = await _cacheService.GetMarketContextAsync(sym);
-            if (context2 != null)
+            // Send engine state from tracker (DayType, Compression, etc.)
+            try
             {
+                using var scopeEng = _scopeFactory.CreateScope();
+                var trackerEng = scopeEng.ServiceProvider.GetRequiredService<Core.Engine.SignalTrackerService>();
+                var indicatorSvc = scopeEng.ServiceProvider.GetRequiredService<ITechnicalIndicatorService>();
+                var dayKeyEng = $"{sym}_{Core.Engine.TimeHelper.NowIST:yyyy-MM-dd}";
+                var dayClassEng = trackerEng.DayClassifications.GetValueOrDefault(dayKeyEng);
+                var compStateEng = trackerEng.CompressionStates.GetValueOrDefault(sym);
+
                 await Clients.Caller.SendAsync("MarketContext", new
                 {
                     Symbol = sym,
-                    Regime = context2.Regime.ToString(),
-                    context2.VIX,
-                    context2.ADX,
-                    context2.ATR,
-                    context2.IsExpiryDay,
-                    context2.TradesToday
+                    DayType = dayClassEng?.DayType.ToString() ?? "Pending",
+                    DayConfidence = dayClassEng?.Confidence ?? 0,
+                    IsCompressed = compStateEng?.IsCompressed ?? false,
+                    IsArmed = compStateEng?.IsArmed ?? false,
+                    CompressionRangeHigh = compStateEng?.RangeHigh ?? 0,
+                    CompressionRangeLow = compStateEng?.RangeLow ?? 0,
+                    CompressionScore = compStateEng != null
+                        ? (compStateEng.IsArmed ? 100 : compStateEng.IsCompressed ? 70 : 0) : 0,
+                    SignalsToday = trackerEng.GetOrCreateTracker(dayKeyEng).TotalSignals,
+                    SetupORBActive = dayClassEng?.AllowsBreakoutSetups ?? false,
+                    SetupCompressionActive = true,
+                    IsORBDisabled = false,
+                    IsCompressionDisabled = false,
+                    IsCooldown = false
                 });
             }
+            catch { }
         }
         catch (Exception ex)
         {

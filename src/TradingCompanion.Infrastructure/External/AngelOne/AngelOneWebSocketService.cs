@@ -345,43 +345,26 @@ public class AngelOneWebSocketService : BackgroundService
             var isMarketHours = now.TimeOfDay >= new TimeSpan(9, 15, 0) && now.TimeOfDay <= new TimeSpan(15, 31, 0)
                                 && now.DayOfWeek != DayOfWeek.Saturday && now.DayOfWeek != DayOfWeek.Sunday;
 
-            // === CHANGE VALUES: Use Angel One's direct data from REST API (cached every 30s) ===
-            var changeData = await _cacheService.GetAsync<ChangeData>($"change:{symbol}");
-            decimal change = changeData?.Change ?? 0;
-            decimal pctChange = changeData?.ChangePercent ?? 0;
+            // === CHANGE VALUES: Always calculate from PDC (instant, every tick) ===
+            // PDC loaded from DB once per symbol per session, then pure memory math.
+            decimal change = 0;
+            decimal pctChange = 0;
 
-            // Fallback: calculate from PDC when REST API fails (JSON parse error since Jul 2026)
-            // Uses in-memory cache: first tick queries Redis → DB → caches forever. All subsequent ticks = instant.
-            if (change == 0 && ltp > 0)
+            if (ltp > 0)
             {
-                if (!_pdcCache.TryGetValue(symbol, out var pdc) || pdc <= 0)
+                if (!_pdcCache.TryGetValue(symbol, out var pdc))
                 {
-                    // Try 1: Redis cache
-                    var dailyDataCache = await _cacheService.GetDailyDataAsync(symbol);
-                    pdc = dailyDataCache?.PDC ?? 0;
-
-                    // Try 2: Database (Redis often empty because DailyDataFetcher caches to Redis only on run)
-                    if (pdc <= 0)
+                    // First tick: load PDC from DB (one time only)
+                    try
                     {
-                        try
-                        {
-                            using var pdcScope = _scopeFactory.CreateScope();
-                            var pdcUow = pdcScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-                            var dbDailyData = await pdcUow.DailyDataRepository.GetLatestAsync(symbol);
-                            pdc = dbDailyData?.PDC ?? 0;
-                        }
-                        catch (Exception ex)
-                        {
-                            _logger.LogDebug(ex, "PDC fetch from DB failed for {Symbol}", symbol);
-                        }
-                    }
-
-                    // Cache in memory — never query again this session
-                    if (pdc > 0)
-                    {
+                        using var pdcScope = _scopeFactory.CreateScope();
+                        var pdcUow = pdcScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+                        var dbData = await pdcUow.DailyDataRepository.GetLatestAsync(symbol);
+                        pdc = dbData?.PDC ?? 0;
                         _pdcCache[symbol] = pdc;
-                        _logger.LogInformation("PDC cached for {Symbol}: {PDC:F2} (change will update on every tick)", symbol, pdc);
+                        if (pdc > 0) _logger.LogInformation("PDC loaded for {Symbol}: {PDC:F2}", symbol, pdc);
                     }
+                    catch { _pdcCache[symbol] = 0; }
                 }
 
                 if (pdc > 0)
@@ -391,7 +374,7 @@ public class AngelOneWebSocketService : BackgroundService
                 }
             }
 
-            // Update cache with latest price
+            // Update cache with latest price (throttled — not every tick)
             await _cacheService.SetAsync($"price:{symbol}", ltp, TimeSpan.FromMinutes(5));
 
             // Broadcast tick to dashboard (change values direct from Angel One)

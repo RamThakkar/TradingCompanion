@@ -250,6 +250,29 @@ public class SignalHub : Hub
                 // The old Redis-based GetMarketContextAsync has stale data without engine state fields.
                 // DO NOT send it again — it overwrites the correct state on the frontend.
             }
+
+            // Send P&L state on connect (from DB — same source as TradeMonitorJob)
+            try
+            {
+                using var pnlScope = _scopeFactory.CreateScope();
+                var pnlUow = pnlScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+                var allTodaySignals = await pnlUow.SignalRepository.GetSignalsWithResultsAsync(DateTime.UtcNow.Date, DateTime.UtcNow);
+                var wins = allTodaySignals.Count(s => s.ProfitPoints > 0);
+                var losses = allTodaySignals.Count(s => s.ProfitPoints < 0);
+                var netPts = allTodaySignals.Where(s => s.ProfitPoints != null).Sum(s => s.ProfitPoints ?? 0);
+
+                await Clients.Caller.SendAsync("ReceivePnLUpdate", new
+                {
+                    NetPnLPoints = netPts,
+                    NetPnLAmount = netPts * 25,
+                    WinningTrades = wins,
+                    LosingTrades = losses,
+                    RemainingTrades = Math.Max(0, 3 - wins - losses),
+                    WinRate = (wins + losses) > 0 ? Math.Round((decimal)wins / (wins + losses) * 100, 0) : 0,
+                    CanTrade = (wins + losses) < 3
+                });
+            }
+            catch { }
         }
         catch (Exception ex)
         {
@@ -323,7 +346,12 @@ public class SignalHub : Hub
                 var trackerEng = scopeEng.ServiceProvider.GetRequiredService<Core.Engine.SignalTrackerService>();
                 var dayKeyEng = $"{sym}_{Core.Engine.TimeHelper.NowIST:yyyy-MM-dd}";
                 var dayClassEng = trackerEng.DayClassifications.GetValueOrDefault(dayKeyEng);
-                var compStateEng = trackerEng.CompressionStates.GetValueOrDefault(sym);
+
+                // After market close, compression state is stale — show "None"
+                var istEng = Core.Engine.TimeHelper.NowIST;
+                var isMarketOpen = istEng.TimeOfDay >= new TimeSpan(9, 15, 0) && istEng.TimeOfDay <= new TimeSpan(15, 30, 0)
+                    && istEng.DayOfWeek != DayOfWeek.Saturday && istEng.DayOfWeek != DayOfWeek.Sunday;
+                var compStateEng = isMarketOpen ? trackerEng.CompressionStates.GetValueOrDefault(sym) : null;
 
                 await Clients.Caller.SendAsync("MarketContext", new
                 {
@@ -511,6 +539,12 @@ public class SignalHub : Hub
 
     private Core.Engine.CompressionState? GetCompressionState(string symbol)
     {
+        // After market close, compression state is stale — show "None"
+        var ist = Core.Engine.TimeHelper.NowIST;
+        if (ist.TimeOfDay > new TimeSpan(15, 30, 0) || ist.TimeOfDay < new TimeSpan(9, 15, 0)
+            || ist.DayOfWeek == DayOfWeek.Saturday || ist.DayOfWeek == DayOfWeek.Sunday)
+            return null;
+
         using var scope = _scopeFactory.CreateScope();
         var tracker = scope.ServiceProvider.GetRequiredService<Core.Engine.SignalTrackerService>();
         return tracker.CompressionStates.GetValueOrDefault(symbol);

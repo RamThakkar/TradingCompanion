@@ -550,6 +550,9 @@ connection.on('ReceiveSignals',(signals)=>{
     const exists=state.signals[sym].some(s=>Math.abs(s.entry-parsed.entry)<1);
     if(!exists)state.signals[sym]=[...(state.signals[sym]||[]),parsed].slice(0,10);
   });
+  // Update trade count from loaded signals (active symbol, max 3)
+  state.tradeCount=Math.min(3,state.signals[state.activeSymbol].length);
+  document.getElementById('tradeCount').textContent=state.tradeCount;
   renderSignals();
 });
 

@@ -250,6 +250,29 @@ public class SignalHub : Hub
                 // The old Redis-based GetMarketContextAsync has stale data without engine state fields.
                 // DO NOT send it again — it overwrites the correct state on the frontend.
             }
+
+            // Send P&L state on connect (from DB — same source as TradeMonitorJob)
+            try
+            {
+                using var pnlScope = _scopeFactory.CreateScope();
+                var pnlUow = pnlScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+                var allTodaySignals = await pnlUow.SignalRepository.GetSignalsWithResultsAsync(DateTime.UtcNow.Date, DateTime.UtcNow);
+                var wins = allTodaySignals.Count(s => s.ProfitPoints > 0);
+                var losses = allTodaySignals.Count(s => s.ProfitPoints < 0);
+                var netPts = allTodaySignals.Where(s => s.ProfitPoints != null).Sum(s => s.ProfitPoints ?? 0);
+
+                await Clients.Caller.SendAsync("ReceivePnLUpdate", new
+                {
+                    NetPnLPoints = netPts,
+                    NetPnLAmount = netPts * 25,
+                    WinningTrades = wins,
+                    LosingTrades = losses,
+                    RemainingTrades = Math.Max(0, 3 - wins - losses),
+                    WinRate = (wins + losses) > 0 ? Math.Round((decimal)wins / (wins + losses) * 100, 0) : 0,
+                    CanTrade = (wins + losses) < 3
+                });
+            }
+            catch { }
         }
         catch (Exception ex)
         {

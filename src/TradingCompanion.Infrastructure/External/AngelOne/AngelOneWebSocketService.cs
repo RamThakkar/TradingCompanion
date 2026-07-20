@@ -965,6 +965,46 @@ public class AngelOneWebSocketService : BackgroundService
 
             // SpecEngine returned null — no setup conditions met. This is normal.
             // Old 15-setup SignalEngine has been REMOVED (was generating wrong signals).
+
+            // === RE-BROADCAST engine state AFTER spec engine runs ===
+            // The initial broadcast (above) runs BEFORE specEngine.Evaluate() which sets DayType.
+            // This second broadcast ensures the dashboard gets the UPDATED state.
+            try
+            {
+                var trackerPost = sp.GetRequiredService<SignalTrackerService>();
+                var dayKeyPost = $"{symbolCode}_{TimeHelper.NowIST:yyyy-MM-dd}";
+                var dayClassPost = trackerPost.DayClassifications.GetValueOrDefault(dayKeyPost);
+                var compStatePost = trackerPost.CompressionStates.GetValueOrDefault(symbolCode);
+                var trackerStatePost = trackerPost.GetOrCreateTracker(dayKeyPost);
+
+                if (dayClassPost != null) // Only re-broadcast if classification changed
+                {
+                    var intradayAtrPost = candles.Count >= 14 ? indicatorService.CalculateATR(candles, 14) : 0;
+                    await _eventBroadcaster.BroadcastMarketContextAsync(new
+                    {
+                        Symbol = symbolCode,
+                        DayType = dayClassPost.DayType.ToString(),
+                        DayConfidence = dayClassPost.Confidence,
+                        IsCompressed = compStatePost?.IsCompressed ?? false,
+                        IsArmed = compStatePost?.IsArmed ?? false,
+                        CompressionRangeHigh = compStatePost?.RangeHigh ?? 0,
+                        CompressionRangeLow = compStatePost?.RangeLow ?? 0,
+                        CompressionScore = compStatePost != null
+                            ? (compStatePost.IsArmed ? 100 : compStatePost.IsCompressed ? 70 
+                                : compStatePost.AtrContraction > 0 && compStatePost.AtrContraction <= 0.50m ? 25 : 0) : 0,
+                        ATR = intradayAtrPost,
+                        VIX = await _cacheService.GetVIXAsync() ?? 0m,
+                        RSI = dailyData.RSI14,
+                        SignalsToday = trackerStatePost.TotalSignals,
+                        SetupORBActive = dayClassPost.AllowsBreakoutSetups,
+                        SetupCompressionActive = dayClassPost.AllowsCompressionSetups,
+                        IsORBDisabled = trackerStatePost.IsSetupDisabled("ORB"),
+                        IsCompressionDisabled = trackerStatePost.IsSetupDisabled("COMPRESSION"),
+                        IsCooldown = trackerStatePost.IsInCooldown(TimeHelper.NowIST)
+                    });
+                }
+            }
+            catch { /* Non-critical */ }
         }
         catch (Exception ex)
         {

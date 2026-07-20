@@ -880,7 +880,13 @@ public class SpecSignalEngine
 
         var direction = gapUp ? SignalType.BuyCall : SignalType.BuyPut;
         var entry = confirmCandle.Close;
-        var sl = gapUp ? Math.Max(pdc, entry - absGap * 0.6m) : Math.Min(pdc, entry + absGap * 0.6m);
+        var rawSl = gapUp ? Math.Max(pdc, entry - absGap * 0.6m) : Math.Min(pdc, entry + absGap * 0.6m);
+        // Cap SL at 80pts max — large gaps create impractical SL otherwise
+        const decimal MAX_GAP_SL = 80m;
+        var slDistance = Math.Abs(entry - rawSl);
+        var sl = slDistance > MAX_GAP_SL
+            ? (gapUp ? entry - MAX_GAP_SL : entry + MAX_GAP_SL)
+            : rawSl;
         var riskPts = Math.Abs(entry - sl);
         var target1 = gapUp ? entry + absGap : entry - absGap;
         if (riskPts <= 0 || Math.Abs(target1 - entry) / riskPts < 1.5m) return null;

@@ -349,6 +349,17 @@ public class AngelOneWebSocketService : BackgroundService
             decimal change = changeData?.Change ?? 0;
             decimal pctChange = changeData?.ChangePercent ?? 0;
 
+            // Fallback: calculate from DailyData PDC if REST API fails
+            if (change == 0 && ltp > 0)
+            {
+                var dailyDataForChange = await _cacheService.GetDailyDataAsync(symbol);
+                if (dailyDataForChange != null && dailyDataForChange.PDC > 0)
+                {
+                    change = ltp - dailyDataForChange.PDC;
+                    pctChange = Math.Round(change / dailyDataForChange.PDC * 100, 2);
+                }
+            }
+
             // Update cache with latest price
             await _cacheService.SetAsync($"price:{symbol}", ltp, TimeSpan.FromMinutes(5));
 
@@ -965,6 +976,56 @@ public class AngelOneWebSocketService : BackgroundService
 
             // SpecEngine returned null — no setup conditions met. This is normal.
             // Old 15-setup SignalEngine has been REMOVED (was generating wrong signals).
+
+            // === RE-BROADCAST engine state AFTER spec engine runs ===
+            // Initial broadcast runs BEFORE specEngine.Evaluate() which sets DayType/Compression.
+            // This ensures dashboard gets the UPDATED state.
+            try
+            {
+                var trackerPost = sp.GetRequiredService<SignalTrackerService>();
+                var dayKeyPost = $"{symbolCode}_{TimeHelper.NowIST:yyyy-MM-dd}";
+                var dayClassPost = trackerPost.DayClassifications.GetValueOrDefault(dayKeyPost);
+                var compStatePost = trackerPost.CompressionStates.GetValueOrDefault(symbolCode);
+                var trackerStatePost = trackerPost.GetOrCreateTracker(dayKeyPost);
+
+                if (dayClassPost != null)
+                {
+                    var intradayAtrPost = candles.Count >= 14 ? indicatorService.CalculateATR(candles, 14) : 0;
+                    var currentPricePost = candles.Last().Close;
+                    var dailyBiasPost = dailyData.EMA20 > 0 ? (currentPricePost > dailyData.EMA20 ? "bullish" : "bearish") : "neutral";
+
+                    await _eventBroadcaster.BroadcastMarketContextAsync(new
+                    {
+                        Symbol = symbolCode,
+                        DailyBias = dailyBiasPost,
+                        HourlyStructure = "neutral",
+                        Min15Bias = "neutral",
+                        Min5Bias = "neutral",
+                        ADX = dailyData.ADX14,
+                        ATR = intradayAtrPost,
+                        RSI = dailyData.RSI14,
+                        EMA20 = dailyData.EMA20,
+                        VWAP = dailyData.VWAP,
+                        VIX = await _cacheService.GetVIXAsync() ?? 0m,
+                        DayType = dayClassPost.DayType.ToString(),
+                        DayConfidence = dayClassPost.Confidence,
+                        IsCompressed = compStatePost?.IsCompressed ?? false,
+                        IsArmed = compStatePost?.IsArmed ?? false,
+                        CompressionRangeHigh = compStatePost?.RangeHigh ?? 0,
+                        CompressionRangeLow = compStatePost?.RangeLow ?? 0,
+                        CompressionScore = compStatePost != null
+                            ? (compStatePost.IsArmed ? 100 : compStatePost.IsCompressed ? 70
+                                : compStatePost.AtrContraction > 0 && compStatePost.AtrContraction <= 0.50m ? 25 : 0) : 0,
+                        SignalsToday = trackerStatePost.TotalSignals,
+                        SetupORBActive = dayClassPost.AllowsBreakoutSetups,
+                        SetupCompressionActive = dayClassPost.AllowsCompressionSetups,
+                        IsORBDisabled = trackerStatePost.IsSetupDisabled("ORB"),
+                        IsCompressionDisabled = trackerStatePost.IsSetupDisabled("COMPRESSION"),
+                        IsCooldown = trackerStatePost.IsInCooldown(TimeHelper.NowIST)
+                    });
+                }
+            }
+            catch { /* Non-critical */ }
         }
         catch (Exception ex)
         {

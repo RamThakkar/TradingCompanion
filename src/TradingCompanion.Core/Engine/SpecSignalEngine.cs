@@ -171,23 +171,22 @@ public class SpecSignalEngine
         var dayClass = _dayClassifications.GetValueOrDefault(dayKey);
 
         // === STAGE 5A: Compression Detection ===
-        // KEY FIX: Once compression is armed, KEEP it armed until:
-        //   1. A breakout signal fires (state cleared below), OR
-        //   2. End of day (new dayKey = fresh tracker)
-        // Without this, the breakout candle expands the range → Detect() says "not compressed"
-        // → CheckBreakout() never runs → signal LOST.
+        // KEY FIX: Keep armed state for up to 30 minutes to let breakout fire.
+        // After 30 min without breakout, re-evaluate — if conditions no longer hold
+        // (range expanded, volume diluted), downgrade from armed.
         var existingCompression = _compressionStates.GetValueOrDefault(symbol);
         CompressionState compressionState;
         
         if (existingCompression != null && existingCompression.IsArmed
-            && existingCompression.DetectedAt.Date == now.Date)
+            && existingCompression.DetectedAt.Date == now.Date
+            && (now - existingCompression.DetectedAt).TotalMinutes <= 30)
         {
-            // Already armed TODAY — keep existing state, don't recalculate
+            // Armed for ≤ 30 min — keep existing state (breakout candle may expand range)
             compressionState = existingCompression;
         }
         else
         {
-            // Not armed — detect fresh
+            // Not armed, OR armed > 30 min (re-evaluate — conditions may have changed)
             compressionState = _compressionEngine.Detect(symbol, marketCandles);
             _compressionStates[symbol] = compressionState;
         }

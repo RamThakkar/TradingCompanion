@@ -438,6 +438,19 @@ public class AngelOneWebSocketService : BackgroundService
     }
 
     /// <summary>
+    /// Parse a JSON element as decimal — handles both Number and String types.
+    /// Angel One API returns values as String ("123.45") or Number (123.45) depending on version.
+    /// </summary>
+    private static decimal ParseJsonDecimal(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Number)
+            return element.GetDecimal();
+        if (element.ValueKind == JsonValueKind.String && decimal.TryParse(element.GetString(), out var val))
+            return val;
+        return 0;
+    }
+
+    /// <summary>
     /// Called when a candle closes. Stores in SQL + Redis and triggers signal engine on 15-min close.
     /// BUG FIX: Now checks for existing candle before insert (prevents crash on WebSocket reconnect).
     /// </summary>
@@ -675,9 +688,9 @@ public class AngelOneWebSocketService : BackgroundService
                 var token = item.TryGetProperty("symbolToken", out var tokenProp) ? tokenProp.GetString() : "";
                 if (string.IsNullOrEmpty(token) || !_tokenToSymbol.TryGetValue(token, out var sym)) continue;
 
-                var netChange = item.TryGetProperty("netChange", out var ncProp) ? ncProp.GetDecimal() : 0;
-                var pctChange = item.TryGetProperty("percentChange", out var pcProp) ? pcProp.GetDecimal() : 0;
-                var close = item.TryGetProperty("close", out var closeProp) ? closeProp.GetDecimal() : 0;
+                var netChange = item.TryGetProperty("netChange", out var ncProp) ? ParseJsonDecimal(ncProp) : 0;
+                var pctChange = item.TryGetProperty("percentChange", out var pcProp) ? ParseJsonDecimal(pcProp) : 0;
+                var close = item.TryGetProperty("close", out var closeProp) ? ParseJsonDecimal(closeProp) : 0;
 
                 await _cacheService.SetAsync($"change:{sym}", new ChangeData
                 {

@@ -395,7 +395,6 @@ public class AngelOneWebSocketService : BackgroundService
                                 symbol, token, length, volume, ltp);
                     }
                 }
-                }
                 return;
             }
 

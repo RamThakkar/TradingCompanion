@@ -656,7 +656,13 @@ public class AngelOneWebSocketService : BackgroundService
     {
         try
         {
-            if (!_authService.IsAuthenticated()) return;
+            if (!_authService.IsAuthenticated())
+            {
+                // JWT expired — re-authenticate (WebSocket uses feedToken, REST needs JWT)
+                _logger.LogDebug("REST API auth expired, re-authenticating...");
+                await _authService.RefreshAuthenticationAsync();
+                if (!_authService.IsAuthenticated()) return;
+            }
 
             using var client = _authService.CreateAuthenticatedClient();
 
@@ -674,7 +680,12 @@ public class AngelOneWebSocketService : BackgroundService
             var content = new StringContent(json, Encoding.UTF8, "application/json");
 
             var response = await client.PostAsync("/rest/secure/angelbroking/market/v1/quote/", content);
-            if (!response.IsSuccessStatusCode) return;
+            if (!response.IsSuccessStatusCode)
+            {
+                var errBody = await response.Content.ReadAsStringAsync();
+                _logger.LogWarning("Market data API returned {Status}: {Body}", response.StatusCode, errBody.Length > 200 ? errBody[..200] : errBody);
+                return;
+            }
 
             var body = await response.Content.ReadAsStringAsync();
             using var doc = JsonDocument.Parse(body);
@@ -717,7 +728,7 @@ public class AngelOneWebSocketService : BackgroundService
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "Market data fetch failed");
+            _logger.LogWarning("Market data fetch failed: {Msg}", ex.Message);
         }
     }
 

@@ -519,11 +519,12 @@ public class AngelOneWebSocketService : BackgroundService
             await TriggerSignalGenerationAsync(scope.ServiceProvider, symbol, symbolEntity.Id, TimeFrame.FiveMinute);
         }
 
-        // Trigger Momentum Burst (Setup 8) on every 1-min candle close
-        if (completed.TimeFrame == TimeFrame.OneMinute)
-        {
-            await TriggerMomentumBurstAsync(scope.ServiceProvider, symbol, symbolEntity.Id);
-        }
+        // DISABLED: Momentum Burst (Setup 8) — 26% WR / -182 pts in 60-day backtest.
+        // Too many false breakouts on 1-min candles. Do NOT enable without re-validation.
+        // if (completed.TimeFrame == TimeFrame.OneMinute)
+        // {
+        //     await TriggerMomentumBurstAsync(scope.ServiceProvider, symbol, symbolEntity.Id);
+        // }
     }
 
     /// <summary>

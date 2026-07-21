@@ -217,35 +217,52 @@ public class AngelOneWebSocketService : BackgroundService
             }
         }
 
-        // Build token list for subscription
-        var tokenList = new List<object>
+        // Subscribe SPOT tokens in Quote mode (mode=2) — LTP + basic quote fields
+        var spotTokenList = new List<object>
         {
             new Dictionary<string, object> { ["exchangeType"] = 1, ["tokens"] = nseTokens },  // NSE spot
             new Dictionary<string, object> { ["exchangeType"] = 3, ["tokens"] = bseTokens }   // BSE spot
         };
 
-        if (nfoTokens.Length > 0)
-            tokenList.Add(new Dictionary<string, object> { ["exchangeType"] = 2, ["tokens"] = nfoTokens }); // NFO futures
-
-        if (bfoTokens.Length > 0)
-            tokenList.Add(new Dictionary<string, object> { ["exchangeType"] = 4, ["tokens"] = bfoTokens }); // BFO futures
-
-        var subscribeMsg = new Dictionary<string, object>
+        var spotMsg = new Dictionary<string, object>
         {
             ["action"] = 1,
             ["params"] = new Dictionary<string, object>
             {
                 ["mode"] = 2,
-                ["tokenList"] = tokenList.ToArray()
+                ["tokenList"] = spotTokenList.ToArray()
             }
         };
 
-        var json = JsonSerializer.Serialize(subscribeMsg);
-        var bytes = Encoding.UTF8.GetBytes(json);
-        await _webSocket!.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, ct);
+        var spotJson = JsonSerializer.Serialize(spotMsg);
+        await _webSocket!.SendAsync(new ArraySegment<byte>(Encoding.UTF8.GetBytes(spotJson)), WebSocketMessageType.Text, true, ct);
+
+        // Subscribe FUTURES tokens in SnapQuote mode (mode=3) — includes volume
+        // Mode 2 may not include volume for FUTIDX tokens on Angel One
+        if (nfoTokens.Length > 0 || bfoTokens.Length > 0)
+        {
+            var futTokenList = new List<object>();
+            if (nfoTokens.Length > 0)
+                futTokenList.Add(new Dictionary<string, object> { ["exchangeType"] = 2, ["tokens"] = nfoTokens });
+            if (bfoTokens.Length > 0)
+                futTokenList.Add(new Dictionary<string, object> { ["exchangeType"] = 4, ["tokens"] = bfoTokens });
+
+            var futMsg = new Dictionary<string, object>
+            {
+                ["action"] = 1,
+                ["params"] = new Dictionary<string, object>
+                {
+                    ["mode"] = 3,  // SnapQuote — full data including volume
+                    ["tokenList"] = futTokenList.ToArray()
+                }
+            };
+
+            var futJson = JsonSerializer.Serialize(futMsg);
+            await _webSocket!.SendAsync(new ArraySegment<byte>(Encoding.UTF8.GetBytes(futJson)), WebSocketMessageType.Text, true, ct);
+        }
 
         _logger.LogInformation(
-            "Subscribed: Spot (NSE:{NSE}, BSE:{BSE}) + Futures (NFO:{NFO}, BFO:{BFO})",
+            "Subscribed: Spot mode=2 (NSE:{NSE}, BSE:{BSE}) | Futures mode=3 (NFO:{NFO}, BFO:{BFO})",
             string.Join(",", nseTokens), string.Join(",", bseTokens),
             string.Join(",", nfoTokens), string.Join(",", bfoTokens));
     }
@@ -337,9 +354,26 @@ public class AngelOneWebSocketService : BackgroundService
                 var futNow = TimeHelper.NowIST;
                 var futMarketHours = futNow.TimeOfDay >= new TimeSpan(9, 15, 0) && futNow.TimeOfDay <= new TimeSpan(15, 31, 0)
                     && futNow.DayOfWeek != DayOfWeek.Saturday && futNow.DayOfWeek != DayOfWeek.Sunday;
-                if (futMarketHours && volume > 0 && _candleBuilders.TryGetValue(symbol, out var futBuilder))
+                if (futMarketHours && _candleBuilders.TryGetValue(symbol, out var futBuilder))
                 {
-                    futBuilder.UpdateVolume(volume, futNow);
+                    // Try multiple volume parse strategies
+                    decimal futVolume = volume; // Default: int32 at byte 59
+
+                    // SnapQuote mode may use int64 at byte 59 for volume
+                    if (futVolume <= 0 && length >= 67)
+                    {
+                        futVolume = BinaryPrimitives.ReadInt64LittleEndian(data.AsSpan(59, 8));
+                    }
+
+                    if (futVolume > 0)
+                    {
+                        futBuilder.UpdateVolume(futVolume, futNow);
+                    }
+                    else if (futNow.Second == 0) // Log once per minute for diagnosis
+                    {
+                        _logger.LogDebug("Futures tick {Symbol} token={Token}: packetLen={Len}, vol_i32={Vol}, ltp={LTP:F2}",
+                            symbol, token, length, volume, ltp);
+                    }
                 }
                 return;
             }

@@ -171,6 +171,25 @@ public class AngelOneWebSocketService : BackgroundService
 
         _logger.LogInformation("Connected to Angel One WebSocket (smart-stream)");
 
+        // Ensure ExpiryService has futures tokens BEFORE subscribing.
+        // On mid-day restart, _expiryCache is empty → no futures subscription → volume=0.
+        // This fetches instrument master (~50MB) once to populate futures token cache.
+        try
+        {
+            var futuresCheck = _expiryService.GetFuturesTokens();
+            if (futuresCheck.Count == 0)
+            {
+                _logger.LogInformation("Futures token cache empty — fetching instrument master...");
+                await _expiryService.RefreshExpiryDataAsync();
+                var afterRefresh = _expiryService.GetFuturesTokens();
+                _logger.LogInformation("Futures tokens loaded: {Count} symbols", afterRefresh.Count);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to refresh expiry data on startup — volume may be 0");
+        }
+
         // Subscribe to all symbols in SnapQuote mode (mode=3 gives full OHLCV)
         await SubscribeAsync(ct);
 

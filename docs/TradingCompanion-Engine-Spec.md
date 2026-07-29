@@ -1,144 +1,140 @@
-# TradingCompanion — Intraday Option Buying Engine (NIFTY / BANKNIFTY / SENSEX)
+# TradingCompanion Engine Specification
 
-Built as a mentor+engineer would build it for himself: mechanical, backtestable, no live discretion at the trigger point.
-
-**Data note:** every "volume" condition refers to the **underlying futures contract's volume** (not option volume) — see Stage 10.
+Technical spec for the SpecSignalEngine — the core signal generation system.
 
 ---
 
-## STAGE 0 — Day Classification (run BEFORE any setup fires)
+## Overview
 
-### 10 Conditions to classify the day type
+The engine runs on every **5-minute candle close** during market hours. It evaluates 4 active setups and broadcasts signals via SignalR.
 
-1. Pre-market gap size vs 20-day ATR
-2. India VIX level vs its own 10-day average
-3. India VIX % change from previous close
-4. GIFT Nifty / SGX overnight move vs prior day's range
-5. First 15-min range as % of 20-day average
-6. First 30-min directional bias (≥70% same direction = trend)
-7. Volume in first 15 min vs 20-day average
-8. IV Percentile/Rank of ATM options
-9. Global cues alignment
-10. Day-of-week/event flag
+**Entry point:** `SpecSignalEngine.Evaluate(symbol, candles, historicalCandles, dailyData, vix, prevVix, isExpiry)`
 
-**Output:** Trend Day / Range Day / Volatile-Event Day / Low-Volatility Day
+**Output:** `SpecSignal` or `null` (no signal)
 
 ---
 
-## SETUP 1 — Opening Range Breakout (ORB)
-*Best for: Trend Day or Volatile-Event Day only*
+## Stage 0: Day Classification
 
-1. Day classified as Trend or Volatile-Event (Stage 0 gate)
-2. Opening range = High/Low of first 15-min candle
-3. Range width ≥ 0.3×ATR
-4. Trigger candle (1-min) closes beyond range
-5. Trigger candle volume ≥ 1.5× average of prior 10 candles
-6. Confirmation: next candle does not close back inside
-7. Confirmation gives back ≤ 30% of trigger candle's range
-8. Direction agrees with higher-timeframe trend bias
-9. No conflicting S/R within 0.5×ATR of entry
-10. Time filter: 9:20–10:30 AM or after 12:45 PM
+Runs once per day at 9:45 AM (after 6 five-min candles).
 
-**SL:** Midpoint of OR | **T1:** 1× range, book 50% | **T2:** Trail
+**Input:** First 30 min of 5-min candles + dailyData + VIX
 
----
+**Conditions scored:**
+1. Gap vs ATR (trend: +2 if gap ≥ 0.4× ATR)
+2. VIX level (volatile: +2 if > 18)
+3. VIX change (volatile: +2 if > 3%)
+4. First 15-min range vs 20-day avg
+5. First 30-min directional bias
+6. First 15-min volume vs 20-day avg
+7. Expiry day flag (volatile: +3, auto-override)
 
-
-## SETUP 2 — VWAP Rejection (DISABLED — re-enable after 100+ trades on Setup 1+5)
-
-## SETUP 3 — Trend Day Pullback (DISABLED — optional third after Setup 1+5 prove edge)
-
-## SETUP 4 — Gap and Go (DISABLED — re-enable after 100+ trades on Setup 1+5)
+**Output:** DayType enum + Confidence %
 
 ---
 
-## STAGE 5A — Range/Compression Detection Logic
+## Stage 5A: Compression Detection
 
-```
-range_high = MAX(high, last 12 candles)
-range_low  = MIN(low, last 12 candles)
-range_width = range_high - range_low
+Runs on every 5-min candle close. Core of the system.
 
-current_atr = ATR(14) as of now
-prior_atr   = ATR(14) as of 24 candles ago
+**Algorithm:**
+1. Calculate session max range (widest 12-candle window before current)
+2. Measure current 8-candle range
+3. Compression ratio = current range / session max
+4. Check touch count (bounces off boundaries)
+5. Verify duration (last 6 candles contained)
+6. Check range width ≤ 80pts (SL cap)
 
-touches_high = count(candles where high >= range_high - 0.1*ATR AND close < range_high)
-touches_low  = count(candles where low  <= range_low  + 0.1*ATR AND close > range_low)
+**Thresholds:**
+- Path A: ratio ≤ 0.40 + touches ≥ 2/2
+- Path B: ratio ≤ 0.50 + touches ≥ 3/3
+- Path C: range ≤ 50pts + ratio ≤ 0.60 + touches ≥ 2/2
 
-compression_flag = (
-    range_width <= 0.4 * current_atr
-    AND current_atr <= 0.65 * prior_atr
-    AND touches_high >= 2
-    AND touches_low  >= 2
-)
-```
+**Armed = IsCompressed + Duration + Range ≤ 80pts**
 
----
-
-## SETUP 5 — Range Compression Breakout ("Coiled Spring")
-*Primary money-making setup*
-
-1. compression_flag = TRUE from Stage 5A
-2. Compression persisted ≥ 45–60 minutes
-3. (folded into Stage 5A touch-count)
-4. Volume during compression declining
-5. Bollinger Band width at relative low (optional)
-6. Breakout candle volume ≥ 1.8× compression average
-7. Breakout candle body ≥ 60%
-8. Confirmation: next candle continues, gives back ≤ 30%
-9. Direction agrees with day's bias OR fresh signal on Range Day
-10. IV expansion check (optional)
-
-**SL:** Opposite side of range | **T1:** 1× range, book 40-50% | **T2:** Trail
+**Timeout:** If armed > 30 min without breakout → re-detect fresh
 
 ---
 
-## STAGE 9 — Time Windows
+## Setup 5: Compression Breakout
 
-| Window | Action |
-|--------|--------|
-| 9:15–9:20 | Observe only |
-| 9:20–10:30 | Primary trading window |
-| 10:45–12:45 | Dead zone (no trades unless volume 1.5×+ override) |
-| 12:45–1:30 | Setup 5 primary window |
-| 2:45–3:30 | Manage only, no new entries |
+**Trigger:** Price breaks above RangeHigh or below RangeLow of armed compression
 
----
+**Entry:** Breakout candle close
+**SL:** Opposite side of range (capped at 50pts)
+**Target:** Range width × 1.5 (minimum R:R 1.5)
 
-## STAGE 10 — Indicators
-
-| Indicator | Role |
-|-----------|------|
-| ATR | Core — SL/target/compression |
-| VIX | Stage 0 context |
-| 20 EMA | Directional filter only (never crossover trigger) |
-| Candle body/wick | Confirmation logic |
-| **Futures Volume** | Breakout confirmation (NOT option volume) |
-| ADX | Stage 0 ONLY (never live trigger) |
+**Filters:**
+- Not in cooldown
+- HasFired dedup check
+- Day allows compression setups
 
 ---
 
-## STAGE 12 — Option Execution Rules
+## Setup 3: Trend Pullback
 
-1. Strike: ATM or 1-strike ITM preferred
-2. Liquidity check before entry (bid-ask spread)
-3. Limit orders preferred
-4. No overnight holding — square off by 3:15 PM
-5. Expiry-day gamma awareness
-6. Include real costs in expectancy math
+**Trigger:** Price pulls back to EMA20 on a Trend Day, then resumes
 
----
+**Conditions:**
+- Day classified as TrendDay
+- Price touched EMA20 zone (within 0.3× ATR)
+- Bounce candle closes in trend direction
+- ADX > 20
 
-## STAGE 13 — Anti-Revenge / Cooldown
-
-- 15-min cooldown after any stopped-out trade
-- 2 consecutive losses in same setup → disable for rest of session
+**SL:** Below pullback low (or above for shorts)
+**Target:** Previous swing high/low
 
 ---
 
-## STAGE 7 — Money Management
+## Setup 4: Gap-and-Go
 
-- Risk per trade: 1-2% of capital
-- Daily loss limit: 3× avg risk
-- Max trades/day: 3
-- 2 consecutive losses → stop for session
+**Trigger:** Large gap (≥ 0.4× ATR) that doesn't fill in first 2 candles
+
+**Conditions:**
+- Gap ≥ 0.4× ATR from PDC
+- First 2 candles don't close gap
+- Direction aligns with gap
+- Day classified as TrendDay or VolatileEventDay
+
+**SL:** PDC (capped at 80pts)
+**Target:** Gap size × 1.5 from entry
+
+---
+
+## Setup 6: Breakout Retest
+
+**Trigger:** After compression breakout fires, price pulls back to broken level
+
+**Conditions:**
+- Registered breakout from Setup 5 within last 90 minutes
+- Price retests broken level (within 5pts)
+- Holds for 1+ candle (doesn't break back through)
+
+**SL:** Capped at 30pts
+**Target:** Original Setup 5 target
+
+---
+
+## Signal Grading
+
+| Grade | Confidence | Broadcast? |
+|-------|-----------|-----------|
+| A+ | ≥ 80 | Yes |
+| A | ≥ 70 | Yes |
+| B | ≥ 60 | Yes |
+| C | < 60 | No |
+| D | < 50 | No |
+
+**Confidence factors:** Volume confirmed, with-trend, day type match, R:R ratio
+
+---
+
+## Trade Management
+
+Handled by `TradeMonitorJob` (Hangfire, runs every 15 seconds):
+
+- T1 partial close (50% at Target 1)
+- Trailing stop (move SL to breakeven after T1)
+- Auto-close at 3:15 PM IST
+- 45-min timeout (close if no profit)
+- P&L broadcast after each close

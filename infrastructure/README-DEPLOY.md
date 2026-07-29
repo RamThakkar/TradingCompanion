@@ -1,207 +1,134 @@
-# TradingCompanion — AWS Deployment Guide
+# Deployment — Quick Reference
+
+Live at: **https://sanra.click**
+
+---
 
 ## Architecture
 
 ```
-Internet → Route 53 (your domain) → EC2 (t3.medium)
-                                       ├── Nginx (reverse proxy + SSL)
-                                       ├── Docker: TradingCompanion API (:5000)
-                                       ├── Docker: SQL Server 2022 (:1433)
-                                       └── Docker: Redis 7 (:6379)
-```
-
-**Estimated cost: ~$30/month** (t3.medium on-demand)
-
----
-
-## Step-by-Step Setup (15 minutes)
-
-### 1. Launch EC2 Instance (AWS Console)
-
-1. Go to **EC2 → Launch Instance**
-2. **Name:** TradingCompanion
-3. **AMI:** Ubuntu Server 24.04 LTS
-4. **Instance type:** `t3.medium` (2 vCPU, 4GB RAM)
-5. **Key pair:** Create new → Download `.pem` file → Save it safely
-6. **Storage:** 30 GB gp3
-7. **Security Group:** Create new with these rules:
-
-| Type | Port | Source | Purpose |
-|------|------|--------|---------|
-| SSH | 22 | My IP | Your access only |
-| HTTP | 80 | 0.0.0.0/0 | Web traffic |
-| HTTPS | 443 | 0.0.0.0/0 | SSL web traffic |
-
-8. **Launch** the instance
-9. Note the **Public IP** (e.g., `13.234.56.78`)
-
-### 2. Point Domain to EC2
-
-1. Go to **Route 53** → Your hosted zone
-2. Create **A Record:**
-   - Name: `trading.yourdomain.com` (or leave blank for root)
-   - Type: A
-   - Value: Your EC2 Public IP
-   - TTL: 300
-
-### 3. Run Setup Script on EC2
-
-```bash
-# SSH into your EC2
-ssh -i your-key.pem ubuntu@YOUR_EC2_IP
-
-# Download and run setup script
-curl -fsSL https://raw.githubusercontent.com/RamThakkar/TradingCompanion/main/infrastructure/ec2-setup.sh | bash
-```
-
-### 4. Configure Credentials
-
-```bash
-# Edit the .env file with your Angel One credentials
-nano /home/ubuntu/TradingCompanion/docker/.env
-```
-
-Fill in:
-```
-SA_PASSWORD=YourStrongPassword@2024
-ANGELONE_CLIENT_CODE=your_code
-ANGELONE_CLIENT_PIN=your_pin
-ANGELONE_TOTP_SECRET=your_totp_secret
-ANGELONE_API_KEY=your_api_key
-```
-
-### 5. Update Nginx with Your Domain
-
-```bash
-sudo sed -i 's/YOUR_DOMAIN.com/trading.yourdomain.com/g' /etc/nginx/sites-available/tradingcompanion
-sudo nginx -t && sudo systemctl restart nginx
-```
-
-### 6. Start the Application
-
-```bash
-cd /home/ubuntu/TradingCompanion/docker
-docker compose up -d
-
-# Watch logs
-docker compose logs -f api
-```
-
-### 7. Get SSL Certificate (HTTPS)
-
-```bash
-sudo certbot --nginx -d trading.yourdomain.com
-# Follow prompts, enter email, agree to terms
-# Auto-renews every 90 days
-```
-
-### 8. Verify Everything
-
-```bash
-# Health check
-curl https://trading.yourdomain.com/health
-
-# Dashboard
-# Open in browser: https://trading.yourdomain.com/index.html
+Internet → Route 53 (sanra.click) → EC2 (t3.medium, Mumbai)
+                                        ├── Nginx (reverse proxy + SSL)
+                                        ├── Docker: tc-api (:8080)
+                                        ├── Docker: tc-sqlserver (:1433)
+                                        └── Docker: tc-redis (:6379)
 ```
 
 ---
 
-## GitHub Actions (Automatic Deployment)
+## Deploy (After PR Merge)
 
-After initial setup, every push to `main` auto-deploys.
-
-### Add Secrets to GitHub Repository
-
-Go to: **GitHub → Settings → Secrets → Actions** → Add these:
-
-| Secret Name | Value |
-|-------------|-------|
-| `EC2_HOST` | Your EC2 Public IP (e.g., `13.234.56.78`) |
-| `EC2_SSH_KEY` | Contents of your `.pem` file (full text) |
-| `SA_PASSWORD` | Your SQL Server password |
-| `ANGELONE_CLIENT_CODE` | Angel One client code |
-| `ANGELONE_CLIENT_PIN` | Angel One PIN |
-| `ANGELONE_TOTP_SECRET` | Angel One TOTP secret |
-| `ANGELONE_API_KEY` | Angel One API key |
-
-### How it works:
-
-```
-Push to main → GitHub Actions →
-  1. SSH into EC2
-  2. git pull origin main
-  3. docker compose down
-  4. docker compose up -d --build
-  5. Health check → ✅ Live
-```
-
----
-
-## Monitoring & Maintenance
-
-### View Logs
 ```bash
-# All services
-docker compose logs -f
-
-# Just the API
-docker compose logs -f api
-
-# Last 100 lines
-docker compose logs --tail 100 api
-```
-
-### Restart
-```bash
-cd /home/ubuntu/TradingCompanion/docker
-docker compose restart api
-```
-
-### Update Manually (if GitHub Actions not set up)
-```bash
-cd /home/ubuntu/TradingCompanion
+ssh ubuntu@<EC2-IP>
+cd ~/TradingCompanion
 git pull origin main
 cd docker
-docker compose up -d --build
+docker compose build --no-cache api
+docker compose up -d
 ```
 
-### Check Disk Space
+**If build uses cache (old code):**
 ```bash
-df -h
-docker system prune -f  # Clean unused images
+docker compose build --no-cache api && docker compose up -d --force-recreate api
 ```
 
-### Database Backup
+---
+
+## Verify After Deploy
+
+```bash
+# Container running
+docker ps
+
+# API started
+docker logs tc-api --tail 20
+
+# WebSocket connected
+docker logs tc-api | grep "Connected to Angel One"
+
+# Futures subscribed
+docker logs tc-api | grep "Subscribed"
+
+# Candles flowing
+docker logs tc-api --tail 10 | grep "candle stored"
+
+# PDC loaded
+docker logs tc-api | grep "PDC"
+```
+
+---
+
+## Common Issues
+
+| Symptom | Cause | Fix |
+|---------|-------|-----|
+| Change showing wrong value | PDC stale / REST auth expired | Check `grep "Market data"` logs |
+| Volume = 0 | Futures not subscribed | Check `grep "Subscribed"` for NFO/BFO tokens |
+| Day Type "Pending" | Container restarted after 9:45 AM | Wait for next 5-min candle after dead zone |
+| Compression stuck at 100% | After 3:30 PM stale state | Normal — resets on next day or page refresh |
+| Build uses cached layers | Docker layer cache | Use `--no-cache` flag |
+| No signals firing | Dead zone / max signals reached | Check `grep "TRIGGER\|blocked"` logs |
+
+---
+
+## Database Access
+
 ```bash
 docker exec tc-sqlserver /opt/mssql-tools18/bin/sqlcmd \
-  -S localhost -U sa -P "YOUR_PASSWORD" -C \
-  -Q "BACKUP DATABASE TradingCompanion TO DISK='/var/opt/mssql/backup/tc_backup.bak'"
+  -S localhost -U sa -P "YourPassword" -C \
+  -Q "SELECT TOP 5 * FROM Candles ORDER BY Timestamp DESC"
 ```
 
 ---
 
-## Cost Breakdown
+## Useful Queries
 
-| Resource | Monthly Cost |
-|----------|---|
-| EC2 t3.medium (on-demand) | ~$30 |
-| EBS 30GB gp3 | ~$2.40 |
-| Route 53 hosted zone | $0.50 |
-| Data transfer (light) | ~$1 |
-| **Total** | **~$34/month** |
+Today's candles:
+```sql
+SELECT s.Code, c.TimeFrame, COUNT(*) as Total
+FROM Candles c JOIN Symbols s ON c.SymbolId = s.Id
+WHERE CAST(c.Timestamp AS DATE) = CAST(GETDATE() AS DATE)
+GROUP BY s.Code, c.TimeFrame
+```
 
-**With Reserved Instance (1 year):** ~$20/month
+Today's signals:
+```sql
+SELECT s.Code, sig.Setup, sig.SignalType, sig.EntryPrice, sig.StopLoss, sig.Target1, sig.GeneratedAt
+FROM Signals sig JOIN Symbols s ON sig.SymbolId = s.Id
+WHERE CAST(sig.GeneratedAt AS DATE) = CAST(GETDATE() AS DATE)
+```
+
+DailyData (PDC check):
+```sql
+SELECT TOP 3 s.Code, d.Date, d.PDC, d.ATR14, d.ADX14
+FROM DailyDatas d JOIN Symbols s ON d.SymbolId = s.Id
+ORDER BY d.Date DESC
+```
 
 ---
 
-## Troubleshooting
+## SSL Renewal
 
-| Issue | Fix |
-|-------|-----|
-| API not starting | `docker compose logs api` — check for migration errors |
-| SQL Server OOM | EC2 too small — upgrade to t3.large (8GB) |
-| Redis connection refused | `docker compose restart redis` |
-| SSL cert expired | `sudo certbot renew` |
-| Disk full | `docker system prune -af` |
-| WebSocket not connecting | Check Nginx config has WebSocket headers |
+Let's Encrypt auto-renews via certbot. If expired:
+```bash
+sudo certbot renew
+sudo nginx -s reload
+```
+
+---
+
+## Logs
+
+```bash
+# All logs
+docker logs tc-api
+
+# Last 100 lines
+docker logs tc-api --tail 100
+
+# Follow live
+docker logs tc-api -f
+
+# Filter specific
+docker logs tc-api | grep -i "error\|warn"
+```

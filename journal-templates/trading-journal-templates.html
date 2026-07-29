@@ -288,6 +288,43 @@ table tr:last-child td:last-child { border-radius: 0 0 6px 0; }
   letter-spacing: 0.5px;
 }
 
+/* === NOTE BOXES (user writable) === */
+.note-box-top {
+  background: linear-gradient(135deg, #e3f2fd, #e8f5e9);
+  border: 1.5px solid #42a5f5;
+  border-left: 4px solid #1e88e5;
+  border-radius: 8px;
+  padding: 2.5mm 4mm;
+  margin-bottom: 3.5mm;
+  min-height: 14mm;
+}
+.note-box-bottom {
+  background: linear-gradient(135deg, #fce4ec, #fff3e0);
+  border: 1.5px solid #ef5350;
+  border-left: 4px solid #e53935;
+  border-radius: 8px;
+  padding: 2.5mm 4mm;
+  margin-top: 3.5mm;
+  min-height: 14mm;
+}
+.note-box-top .note-label,
+.note-box-bottom .note-label {
+  font-size: 7.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 1.5mm;
+}
+.note-box-top .note-label { color: #1565c0; }
+.note-box-bottom .note-label { color: #c62828; }
+.note-box-top .note-line,
+.note-box-bottom .note-line {
+  border-bottom: 1px dashed #90a4ae;
+  min-height: 5mm;
+  margin-bottom: 1.5mm;
+}
+
+
 /* === FILLED SAMPLE === */
 .filled { color: #d32f2f; font-weight: 700; font-size: 9.5px; }
 .sample-note {
@@ -502,6 +539,13 @@ table tr:last-child td:last-child { border-radius: 0 0 6px 0; }
     <div class="sub">Fill every evening after 3:30 PM close</div>
   </div>
 
+  <!-- PRE-MARKET NOTE BOX -->
+  <div class="note-box-top">
+    <div class="note-label">&#9728; Pre-Market Thoughts (before 9:15 AM &mdash; expectations, news, overnight sentiment)</div>
+    <div class="note-line"></div>
+    <div class="note-line"></div>
+  </div>
+
   <!-- Header -->
   <div class="section">
     <div class="section-body">
@@ -672,6 +716,13 @@ table tr:last-child td:last-child { border-radius: 0 0 6px 0; }
     </div>
   </div>
 
+  <!-- POST-MARKET NOTE BOX -->
+  <div class="note-box-bottom">
+    <div class="note-label">&#9790; Post-Market Insight (after 3:30 PM &mdash; what surprised me, what I learned, what to watch tomorrow)</div>
+    <div class="note-line"></div>
+    <div class="note-line"></div>
+  </div>
+
   <div class="page-foot">Daily Template &mdash; Page 1 of 2 &bull; Print 22 copies/month</div>
 </div>
 
@@ -680,6 +731,13 @@ table tr:last-child td:last-child { border-radius: 0 0 6px 0; }
   <div class="page-title">
     <h1>Trade Log + Reflection</h1>
     <div class="sub">Same day as previous page &bull; Fill during/after market</div>
+  </div>
+
+  <!-- PRE-MARKET NOTE BOX -->
+  <div class="note-box-top">
+    <div class="note-label">&#9728; Pre-Market Game Plan (what am I watching? key triggers? what will I NOT do today?)</div>
+    <div class="note-line"></div>
+    <div class="note-line"></div>
   </div>
 
   <!-- Pre-market -->
@@ -779,6 +837,15 @@ table tr:last-child td:last-child { border-radius: 0 0 6px 0; }
         <div class="field"><label>Rules:</label><span class="line line-sm"></span><label>/</label><span class="line line-sm"></span></div>
       </div>
     </div>
+  </div>
+
+  </div>
+
+  <!-- POST-MARKET NOTE BOX -->
+  <div class="note-box-bottom">
+    <div class="note-label">&#9790; End-of-Day Takeaway (one honest sentence &mdash; what will I carry into tomorrow?)</div>
+    <div class="note-line"></div>
+    <div class="note-line"></div>
   </div>
 
   <div class="page-foot">Daily Template &mdash; Page 2 of 2 &bull; Print 22 copies/month</div>

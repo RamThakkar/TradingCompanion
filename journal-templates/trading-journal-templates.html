@@ -5,481 +5,589 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Trading Journal Templates</title>
 <style>
-  @page {
-    size: A5 portrait;
-    margin: 8mm;
-  }
+@page { size: A4 portrait; margin: 12mm; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Segoe UI', -apple-system, sans-serif;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #1a1a1a;
+  background: #e0e0e0;
+}
+.page {
+  width: 210mm;
+  min-height: 297mm;
+  margin: 8mm auto;
+  padding: 14mm 16mm;
+  background: #fff;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+  page-break-after: always;
+  position: relative;
+}
+@media print {
+  body { background: #fff; }
+  .page { margin: 0; box-shadow: none; padding: 10mm 12mm; }
+  .no-print { display: none !important; }
+}
 
-  * {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-  }
+/* HEADER */
+.page-title {
+  text-align: center;
+  margin-bottom: 5mm;
+  padding-bottom: 4mm;
+  border-bottom: 2.5px solid #1a237e;
+}
+.page-title h1 {
+  font-size: 16px;
+  font-weight: 700;
+  color: #1a237e;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+.page-title .sub {
+  font-size: 9.5px;
+  color: #5c6bc0;
+  margin-top: 2px;
+}
 
-  body {
-    font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
-    font-size: 9px;
-    line-height: 1.3;
-    color: #1a1a1a;
-    background: #f5f5f5;
-  }
+/* SECTIONS */
+.section {
+  border: 1.5px solid #c5cae9;
+  border-radius: 6px;
+  margin-bottom: 4mm;
+  overflow: hidden;
+  break-inside: avoid;
+}
+.section-head {
+  background: linear-gradient(135deg, #1a237e 0%, #283593 100%);
+  color: #fff;
+  padding: 2.5mm 4mm;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.section-body {
+  padding: 3.5mm 4mm;
+  background: #fafbff;
+}
 
+/* FIELDS */
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2mm 5mm;
+  margin-bottom: 2.5mm;
+}
+.row:last-child { margin-bottom: 0; }
+.field {
+  display: flex;
+  align-items: center;
+  gap: 1.5mm;
+}
+.field label {
+  font-weight: 600;
+  font-size: 9.5px;
+  color: #283593;
+  white-space: nowrap;
+}
+.line {
+  display: inline-block;
+  border-bottom: 1.5px solid #9fa8da;
+  min-width: 18mm;
+  height: 5mm;
+}
+.line-sm { min-width: 12mm; }
+.line-lg { min-width: 30mm; flex: 1; }
+.line-xl { min-width: 55mm; flex: 1; }
 
-  .page {
-    width: 148mm;
-    min-height: 210mm;
-    max-height: 210mm;
-    margin: 10mm auto;
-    padding: 6mm;
-    background: #fff;
-    border: 1px solid #ddd;
-    page-break-after: always;
-    overflow: hidden;
-    position: relative;
-  }
+/* PILLS */
+.pills { display: inline-flex; gap: 2mm; }
+.pill {
+  border: 1.5px solid #5c6bc0;
+  border-radius: 12px;
+  padding: 1mm 3mm;
+  font-size: 8.5px;
+  font-weight: 600;
+  color: #283593;
+  background: #e8eaf6;
+}
 
-  @media print {
-    body { background: #fff; }
-    .page {
-      margin: 0;
-      border: none;
-      box-shadow: none;
-    }
-    .no-print { display: none; }
-  }
+/* BIAS BOX */
+.bias-box {
+  border: 2px solid #1a237e;
+  border-radius: 6px;
+  padding: 3mm 4mm;
+  background: #e8eaf6;
+  margin-top: 2mm;
+}
 
-  .page-header {
-    text-align: center;
-    border-bottom: 2px solid #2c3e50;
-    padding-bottom: 3mm;
-    margin-bottom: 3mm;
-  }
+/* TABLES */
+table { width: 100%; border-collapse: collapse; font-size: 9.5px; }
+table th {
+  background: #283593;
+  color: #fff;
+  padding: 2.5mm 2mm;
+  font-weight: 600;
+  font-size: 8.5px;
+  text-align: center;
+}
+table td {
+  border: 1px solid #c5cae9;
+  padding: 3mm 2mm;
+  text-align: center;
+  height: 8mm;
+  background: #fff;
+}
+table tr:nth-child(even) td { background: #f5f6ff; }
 
-  .page-header h1 {
-    font-size: 13px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
-    color: #2c3e50;
-  }
+/* NARRATIVE */
+.narr-block {
+  border: 1.5px solid #c5cae9;
+  border-radius: 5px;
+  padding: 3mm 4mm;
+  margin-bottom: 3mm;
+  background: #fff;
+  break-inside: avoid;
+}
+.narr-label {
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #1a237e;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 1.5mm;
+}
+.narr-line {
+  border-bottom: 1px dashed #9fa8da;
+  min-height: 6mm;
+  margin-bottom: 2mm;
+}
 
-  .page-header .subtitle {
-    font-size: 8px;
-    color: #7f8c8d;
-    margin-top: 1mm;
-    letter-spacing: 0.5px;
-  }
+/* TALLY */
+.tally {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  border: 2px solid #1a237e;
+  border-radius: 6px;
+  padding: 3mm 4mm;
+  margin-top: 3mm;
+  background: #e8eaf6;
+  font-size: 10px;
+  font-weight: 700;
+  color: #1a237e;
+}
 
+/* FOOTER */
+.page-foot {
+  position: absolute;
+  bottom: 8mm;
+  left: 16mm;
+  right: 16mm;
+  text-align: center;
+  font-size: 8px;
+  color: #9e9e9e;
+  border-top: 1px solid #e0e0e0;
+  padding-top: 2mm;
+}
 
-  /* Section styling */
-  .section {
-    border: 1px solid #bdc3c7;
-    border-radius: 3px;
-    margin-bottom: 2.5mm;
-    overflow: hidden;
-  }
+/* SAMPLE FILLED */
+.filled { color: #d32f2f; font-weight: 600; }
+.sample-note {
+  background: #fff3e0;
+  border: 1.5px solid #ff9800;
+  border-radius: 5px;
+  padding: 3mm 4mm;
+  font-size: 9.5px;
+  margin-bottom: 4mm;
+  line-height: 1.5;
+}
+.sample-note strong { color: #e65100; }
+.pill-selected {
+  border: 1.5px solid #1a237e;
+  border-radius: 12px;
+  padding: 1mm 3mm;
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #fff;
+  background: #1a237e;
+}
 
-  .section-header {
-    background: #2c3e50;
-    color: #fff;
-    padding: 1.5mm 3mm;
-    font-size: 8px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-  }
+/* GUIDE */
+.guide-section { margin-bottom: 5mm; }
+.guide-section h2 {
+  font-size: 13px;
+  color: #1a237e;
+  border-bottom: 2px solid #c5cae9;
+  padding-bottom: 2mm;
+  margin-bottom: 3mm;
+}
+.guide-section h3 {
+  font-size: 11px;
+  color: #283593;
+  margin: 3mm 0 1.5mm 0;
+}
+.guide-section p, .guide-section li {
+  font-size: 10.5px;
+  line-height: 1.7;
+  color: #333;
+}
+.guide-section ul { padding-left: 5mm; margin-bottom: 2mm; }
+.guide-section li { margin-bottom: 1.5mm; }
+.guide-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 3mm 0;
+  font-size: 10px;
+}
+.guide-table th {
+  background: #e8eaf6;
+  color: #1a237e;
+  padding: 2.5mm 3mm;
+  text-align: left;
+  font-weight: 700;
+  border: 1px solid #c5cae9;
+}
+.guide-table td {
+  padding: 2.5mm 3mm;
+  border: 1px solid #c5cae9;
+  background: #fff;
+  text-align: left;
+  height: auto;
+}
+.tip-box {
+  background: #e8f5e9;
+  border: 1.5px solid #4caf50;
+  border-radius: 5px;
+  padding: 3mm 4mm;
+  margin: 3mm 0;
+  font-size: 10px;
+}
+.tip-box strong { color: #2e7d32; }
+.warn-box {
+  background: #fce4ec;
+  border: 1.5px solid #e91e63;
+  border-radius: 5px;
+  padding: 3mm 4mm;
+  margin: 3mm 0;
+  font-size: 10px;
+}
+.warn-box strong { color: #c62828; }
 
-  .section-body {
-    padding: 2mm 3mm;
-  }
+/* COVER */
+.cover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 270mm;
+}
+.cover h1 {
+  font-size: 28px;
+  color: #1a237e;
+  letter-spacing: 3px;
+  margin-bottom: 4mm;
+}
+.cover .line-dec {
+  width: 60mm;
+  height: 3px;
+  background: linear-gradient(90deg, #1a237e, #5c6bc0, #1a237e);
+  margin: 4mm 0;
+  border-radius: 2px;
+}
+.cover p { font-size: 12px; color: #5c6bc0; line-height: 1.8; }
+.cover .month-box {
+  margin-top: 12mm;
+  font-size: 14px;
+  font-weight: 600;
+  color: #283593;
+}
+.cover .quote {
+  margin-top: 20mm;
+  font-size: 10px;
+  color: #9e9e9e;
+  font-style: italic;
+  max-width: 120mm;
+  line-height: 1.6;
+}
 
-  /* Input fields */
-  .field-row {
-    display: flex;
-    align-items: baseline;
-    margin-bottom: 1.5mm;
-    gap: 2mm;
-  }
-
-  .field-row label {
-    font-weight: 600;
-    font-size: 8px;
-    color: #34495e;
-    white-space: nowrap;
-  }
-
-  .blank {
-    flex: 1;
-    border-bottom: 1px solid #bdc3c7;
-    min-height: 4mm;
-    min-width: 10mm;
-  }
-
-  .blank-short {
-    width: 15mm;
-    border-bottom: 1px solid #bdc3c7;
-    min-height: 4mm;
-    display: inline-block;
-  }
-
-  .blank-med {
-    width: 25mm;
-    border-bottom: 1px solid #bdc3c7;
-    min-height: 4mm;
-    display: inline-block;
-  }
-
-
-  /* Circle options */
-  .circle-options {
-    display: inline-flex;
-    gap: 3mm;
-    font-size: 8px;
-  }
-
-  .circle-options span {
-    border: 1px solid #7f8c8d;
-    border-radius: 10px;
-    padding: 0.5mm 2.5mm;
-    font-size: 7.5px;
-  }
-
-  /* Trade table */
-  .trade-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 7.5px;
-    margin-top: 1mm;
-  }
-
-  .trade-table th {
-    background: #ecf0f1;
-    border: 1px solid #bdc3c7;
-    padding: 1mm 1.5mm;
-    font-weight: 600;
-    text-align: center;
-    font-size: 7px;
-    color: #2c3e50;
-  }
-
-  .trade-table td {
-    border: 1px solid #bdc3c7;
-    padding: 1.5mm 1.5mm;
-    min-height: 5mm;
-    height: 5mm;
-    text-align: center;
-  }
-
-  /* Drill table */
-  .drill-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 7.5px;
-    margin-top: 1mm;
-  }
-
-  .drill-table th {
-    background: #ecf0f1;
-    border: 1px solid #bdc3c7;
-    padding: 1.2mm 1.5mm;
-    font-weight: 600;
-    text-align: center;
-    font-size: 7px;
-    color: #2c3e50;
-  }
-
-  .drill-table td {
-    border: 1px solid #bdc3c7;
-    padding: 2mm 1.5mm;
-    min-height: 6mm;
-    height: 6mm;
-  }
-
-
-  /* Narrative blocks */
-  .narrative-block {
-    border: 1px solid #bdc3c7;
-    border-radius: 2px;
-    margin-bottom: 2mm;
-    padding: 2mm 3mm;
-    min-height: 14mm;
-  }
-
-  .narrative-block .label {
-    font-size: 7px;
-    font-weight: 600;
-    color: #7f8c8d;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-bottom: 1mm;
-  }
-
-  .narrative-block .write-area {
-    border-bottom: 1px dotted #d5d8dc;
-    min-height: 4mm;
-    margin-bottom: 1.5mm;
-  }
-
-  /* Tally box */
-  .tally-box {
-    display: flex;
-    justify-content: space-around;
-    border: 1.5px solid #2c3e50;
-    border-radius: 3px;
-    padding: 2mm 3mm;
-    margin-top: 2mm;
-    font-size: 8.5px;
-    font-weight: 600;
-  }
-
-  /* Inline fields */
-  .inline-fields {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1.5mm 4mm;
-    margin-bottom: 1.5mm;
-  }
-
-  .inline-field {
-    display: flex;
-    align-items: baseline;
-    gap: 1mm;
-  }
-
-  .inline-field label {
-    font-weight: 600;
-    font-size: 8px;
-    color: #34495e;
-    white-space: nowrap;
-  }
-
-  /* Footer */
-  .page-footer {
-    position: absolute;
-    bottom: 4mm;
-    left: 6mm;
-    right: 6mm;
-    text-align: center;
-    font-size: 6.5px;
-    color: #bdc3c7;
-    border-top: 1px solid #ecf0f1;
-    padding-top: 1.5mm;
-  }
-
-  /* Bias box */
-  .bias-box {
-    border: 1.5px solid #2c3e50;
-    border-radius: 3px;
-    padding: 2mm 3mm;
-    background: #fafbfc;
-    margin-top: 1.5mm;
-  }
-
-  .bias-box .field-row {
-    margin-bottom: 1mm;
-  }
-
-
-  /* Cover page */
-  .cover-page {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-  }
-
-  .cover-page h1 {
-    font-size: 20px;
-    font-weight: 700;
-    color: #2c3e50;
-    letter-spacing: 2px;
-    margin-bottom: 5mm;
-  }
-
-  .cover-page .divider {
-    width: 40mm;
-    height: 2px;
-    background: #2c3e50;
-    margin: 3mm 0;
-  }
-
-  .cover-page p {
-    font-size: 10px;
-    color: #7f8c8d;
-    line-height: 1.6;
-  }
-
-  .cover-page .month-field {
-    margin-top: 10mm;
-    font-size: 12px;
-    font-weight: 600;
-    color: #34495e;
-  }
-
-  .print-instructions {
-    background: #fffde7;
-    border: 1px solid #f9a825;
-    border-radius: 4px;
-    padding: 4mm;
-    margin: 5mm auto;
-    max-width: 148mm;
-    font-size: 10px;
-    line-height: 1.6;
-  }
-
-  .print-instructions h3 {
-    color: #f57f17;
-    margin-bottom: 2mm;
-  }
+/* SKETCH AREA */
+.sketch-area {
+  border: 1.5px dashed #9fa8da;
+  border-radius: 5px;
+  min-height: 45mm;
+  background: #fafbff;
+  position: relative;
+}
+.sketch-area::after {
+  content: "Draw price path + levels here";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 9px;
+  color: #c5cae9;
+  font-style: italic;
+}
 </style>
 </head>
 <body>
 
-
-<!-- PRINT INSTRUCTIONS (visible on screen only) -->
-<div class="print-instructions no-print">
-  <h3>How to Print</h3>
-  <p><strong>1.</strong> Press Ctrl+P (or Cmd+P on Mac)<br>
-  <strong>2.</strong> Set paper size to <strong>A5</strong> (or A4 and select "2 pages per sheet")<br>
-  <strong>3.</strong> Margins: <strong>None</strong> or <strong>Minimum</strong><br>
-  <strong>4.</strong> Check "Background graphics" for shaded headers<br>
-  <strong>5.</strong> Print <strong>25 copies of pages 2-3</strong> (Daily template) + <strong>10 copies of pages 4-5</strong> (Drill templates)<br>
-  <strong>6.</strong> Or "Save as PDF" to keep digital</p>
-</div>
-
+<!-- ============================================ -->
 <!-- PAGE 1: COVER -->
-<div class="page cover-page">
-  <h1>TRADING JOURNAL</h1>
-  <div class="divider"></div>
-  <p>Daily Technical Read &middot; Trade Log &middot; Practice Drills</p>
-  <div class="divider"></div>
-  <div class="month-field">
-    Month: <span class="blank-med"></span> &nbsp; Year: <span class="blank-short"></span>
+<!-- ============================================ -->
+<div class="page">
+  <div class="cover">
+    <h1>TRADING JOURNAL</h1>
+    <div class="line-dec"></div>
+    <p>Daily Technical Read &bull; Trade Log &bull; Practice Drills</p>
+    <div class="line-dec"></div>
+    <div class="month-box">
+      Month: _________________ &nbsp;&nbsp; Year: _________
+    </div>
+    <div class="quote">
+      "A losing trade where every rule was followed<br>
+      is a good trade with a bad outcome."
+    </div>
   </div>
-  <p style="margin-top:15mm; font-size:8px; color:#95a5a6;">
-    "A losing trade where every rule was followed<br>is a good trade with a bad outcome."
-  </p>
 </div>
 
 
-<!-- PAGE 2: DAILY TEMPLATE - FRONT -->
+<!-- ============================================ -->
+<!-- PAGE 2: HOW TO USE THIS JOURNAL -->
+<!-- ============================================ -->
 <div class="page">
-  <div class="page-header">
-    <h1>Daily Market Read + Journal</h1>
-    <div class="subtitle">Fill every evening after 3:30 PM close</div>
+  <div class="page-title">
+    <h1>How To Use This Journal</h1>
+    <div class="sub">Read this once, then start filling templates daily</div>
   </div>
 
-  <!-- Header Info -->
+  <div class="guide-section">
+    <h2>Printing Guide</h2>
+    <table class="guide-table">
+      <tr>
+        <th>Setting</th><th>Recommendation</th><th>Why</th>
+      </tr>
+      <tr>
+        <td><strong>Paper Size</strong></td>
+        <td>A4</td>
+        <td>Standard printer paper, enough space to write</td>
+      </tr>
+      <tr>
+        <td><strong>Color or B&W?</strong></td>
+        <td><strong>B&W is fine.</strong> Color only for cover page if you want.</td>
+        <td>Section headers use dark backgrounds &mdash; they print well in grayscale. Save ink.</td>
+      </tr>
+      <tr>
+        <td><strong>Margins</strong></td>
+        <td>None or Minimum</td>
+        <td>Template already has built-in padding</td>
+      </tr>
+      <tr>
+        <td><strong>Background Graphics</strong></td>
+        <td>Check ON (important!)</td>
+        <td>Without this, section headers will be invisible</td>
+      </tr>
+      <tr>
+        <td><strong>Orientation</strong></td>
+        <td>Portrait</td>
+        <td>Already designed for portrait A4</td>
+      </tr>
+    </table>
+
+    <div class="tip-box">
+      <strong>Pro Tip:</strong> Print 22 copies of Daily pages (Mon-Fri x ~4.5 weeks), 
+      10 copies of Drill A, 6 copies of Drill B, and 4 copies of Weekly Review. 
+      Punch-hole them and keep in a thin binder. One month = ~42 pages total.
+    </div>
+  </div>
+
+  <div class="guide-section">
+    <h2>Daily Schedule (~25-30 min on normal days)</h2>
+    <table class="guide-table">
+      <tr><th>When</th><th>What to Fill</th><th>Time</th></tr>
+      <tr>
+        <td>Evening (after 3:30 PM)</td>
+        <td>Daily Read page (Page 1) + Trade Log (Page 2)</td>
+        <td>15-20 min</td>
+      </tr>
+      <tr>
+        <td>Morning (9:15-9:30 AM)</td>
+        <td>Morning Validation box only (on yesterday's sheet)</td>
+        <td>2 min</td>
+      </tr>
+      <tr>
+        <td>2-3x per week (evening)</td>
+        <td>Drill A OR Drill B (not both same day)</td>
+        <td>10-20 min</td>
+      </tr>
+      <tr>
+        <td>Sunday</td>
+        <td>Weekly Review</td>
+        <td>15 min</td>
+      </tr>
+    </table>
+
+    <div class="warn-box">
+      <strong>If exhausted:</strong> Fill ONLY the bias sentence. One line. 30 seconds. 
+      That keeps the streak alive. A broken streak kills habits, not a light day.
+    </div>
+  </div>
+
+  <div class="guide-section">
+    <h2>How Each Template Works</h2>
+    <h3>Daily Read (Page 1 of 2)</h3>
+    <p>Fill OHLC from your charting tool. Circle the pills (options in rounded boxes) 
+    with your pen &mdash; no writing needed for most fields. The bias box at the bottom 
+    is the most important: write ONE sentence that can be proven wrong tomorrow morning.</p>
+
+    <h3>Trade Log (Page 2 of 2)</h3>
+    <p>Fill the trade table during/after trading. The two columns that matter most: 
+    <strong>"Rules?"</strong> (Y/N) and <strong>"Exited Because"</strong> 
+    (Rule / Fear / FOMO / Other). Your P&L number is secondary.</p>
+
+    <h3>Drill A &mdash; Pause vs Reversal</h3>
+    <p>Open a PAST day's chart (5-min). Cover the right side. At each pause, write your 
+    call BEFORE uncovering. Fast reps build pattern recognition faster than theory.</p>
+
+    <h3>Drill B &mdash; Call Before I Knew</h3>
+    <p>Write the day as a story. At each turn, predict what happens next before revealing. 
+    This trains honest, real-time judgment &mdash; not hindsight wisdom.</p>
+  </div>
+
+  <div class="page-foot">Usage Guide &mdash; Do not print this page monthly (read once, keep for reference)</div>
+</div>
+
+
+<!-- ============================================ -->
+<!-- PAGE 3: DAILY READ (blank template) -->
+<!-- ============================================ -->
+<div class="page">
+  <div class="page-title">
+    <h1>Daily Market Read</h1>
+    <div class="sub">Fill every evening after 3:30 PM close</div>
+  </div>
+
+  <!-- Header -->
   <div class="section">
     <div class="section-body">
-      <div class="inline-fields">
-        <div class="inline-field"><label>Date:</label> <span class="blank-short"></span></div>
-        <div class="inline-field"><label>Day:</label> <span class="blank-short"></span></div>
-        <div class="inline-field"><label>Expiry:</label> <span class="circle-options"><span>Y</span><span>N</span></span></div>
+      <div class="row">
+        <div class="field"><label>Date:</label> <span class="line line-sm"></span></div>
+        <div class="field"><label>Day:</label> <span class="line line-sm"></span></div>
+        <div class="field"><label>Expiry:</label> <span class="pills"><span class="pill">Y</span><span class="pill">N</span></span></div>
       </div>
-      <div class="inline-fields">
-        <div class="inline-field"><label>NIFTY</label></div>
-        <div class="inline-field"><label>O:</label><span class="blank-short"></span></div>
-        <div class="inline-field"><label>H:</label><span class="blank-short"></span></div>
-        <div class="inline-field"><label>L:</label><span class="blank-short"></span></div>
-        <div class="inline-field"><label>C:</label><span class="blank-short"></span></div>
+      <div class="row">
+        <div class="field"><label>NIFTY</label></div>
+        <div class="field"><label>O:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>H:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>L:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>C:</label><span class="line line-sm"></span></div>
       </div>
-      <div class="inline-fields">
-        <div class="inline-field"><label>BNIFTY</label></div>
-        <div class="inline-field"><label>O:</label><span class="blank-short"></span></div>
-        <div class="inline-field"><label>H:</label><span class="blank-short"></span></div>
-        <div class="inline-field"><label>L:</label><span class="blank-short"></span></div>
-        <div class="inline-field"><label>C:</label><span class="blank-short"></span></div>
+      <div class="row">
+        <div class="field"><label>BNIFTY</label></div>
+        <div class="field"><label>O:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>H:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>L:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>C:</label><span class="line line-sm"></span></div>
       </div>
-      <div class="field-row">
-        <label>Day Type:</label>
-        <span class="circle-options"><span>Trend</span><span>Range</span><span>Volatile</span></span>
+      <div class="row">
+        <div class="field"><label>Day Type:</label>
+          <span class="pills"><span class="pill">Trend</span><span class="pill">Range</span><span class="pill">Volatile</span></span>
+        </div>
       </div>
     </div>
   </div>
 
-
-  <!-- Daily Read Section -->
+  <!-- Technical Read -->
   <div class="section">
-    <div class="section-header">Daily Technical Read</div>
+    <div class="section-head">Today's Candle + Trend</div>
     <div class="section-body">
-      <div class="inline-fields">
-        <div class="inline-field"><label>Body%:</label><span class="blank-short"></span></div>
-        <div class="inline-field"><label>Close:</label>
-          <span class="circle-options"><span>Top</span><span>Mid</span><span>Bot</span></span>
-        </div>
-        <div class="inline-field"><label>Gap:</label>
-          <span class="circle-options"><span>Y</span><span>N</span></span>
-        </div>
-        <div class="inline-field"><label>Filled:</label>
-          <span class="circle-options"><span>Y</span><span>N</span></span>
+      <div class="row">
+        <div class="field"><label>Body%:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Close position:</label>
+          <span class="pills"><span class="pill">Top</span><span class="pill">Mid</span><span class="pill">Bottom</span></span>
         </div>
       </div>
-      <div class="field-row">
-        <label>vs 15-day range:</label>
-        <span class="circle-options"><span>New High</span><span>New Low</span><span>Mid-range</span></span>
-      </div>
-      <div class="field-row">
-        <label>15-day structure:</label>
-        <span class="circle-options"><span>Uptrend</span><span>Downtrend</span><span>Range</span></span>
-      </div>
-      <div class="inline-fields">
-        <div class="inline-field"><label>Weekly HH+HL:</label>
-          <span class="circle-options"><span>Y</span><span>N</span></span>
+      <div class="row">
+        <div class="field"><label>Gap:</label>
+          <span class="pills"><span class="pill">Up</span><span class="pill">Down</span><span class="pill">None</span></span>
         </div>
-        <div class="inline-field"><label>VIX:</label><span class="blank-short"></span></div>
-        <div class="inline-field">
-          <span class="circle-options"><span>&uarr;</span><span>&darr;</span></span>
+        <div class="field"><label>Gap Filled:</label>
+          <span class="pills"><span class="pill">Y</span><span class="pill">N</span><span class="pill">N/A</span></span>
         </div>
       </div>
-      <div class="field-row">
-        <label>Monthly vs 15-day:</label>
-        <span class="circle-options"><span>Inside (favor)</span><span>Against (caution)</span></span>
+      <div class="row">
+        <div class="field"><label>Close vs 15-day range:</label>
+          <span class="pills"><span class="pill">New High</span><span class="pill">New Low</span><span class="pill">Mid-range</span></span>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field"><label>15-day trend (last 15 candles):</label>
+          <span class="pills"><span class="pill">Uptrend</span><span class="pill">Downtrend</span><span class="pill">Range</span></span>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Weekly: HH+HL vs last week?</label>
+          <span class="pills"><span class="pill">Y</span><span class="pill">N</span></span>
+        </div>
+        <div class="field"><label>VIX:</label><span class="line line-sm"></span></div>
+        <div class="field">
+          <span class="pills"><span class="pill">&uarr; Rising</span><span class="pill">&darr; Falling</span></span>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Monthly: 15-day trend vs monthly trend:</label>
+          <span class="pills"><span class="pill">Inside (favor)</span><span class="pill">Against (caution)</span></span>
+        </div>
       </div>
     </div>
   </div>
-
 
   <!-- Key Levels -->
   <div class="section">
-    <div class="section-header">Key Levels</div>
+    <div class="section-head">Key Levels</div>
     <div class="section-body">
-      <div class="inline-fields">
-        <div class="inline-field"><label>Support:</label><span class="blank-med"></span></div>
-        <div class="inline-field"><label>(touches:</label><span class="blank-short"></span><label>)</label></div>
-        <div class="inline-field"><label>Resistance:</label><span class="blank-med"></span></div>
-        <div class="inline-field"><label>(touches:</label><span class="blank-short"></span><label>)</label></div>
+      <div class="row">
+        <div class="field"><label>Support:</label><span class="line"></span></div>
+        <div class="field"><label>Touches:</label><span class="line line-sm"></span></div>
       </div>
-      <div class="inline-fields">
-        <div class="inline-field"><label>PDH:</label><span class="blank-short"></span></div>
-        <div class="inline-field"><label>PDL:</label><span class="blank-short"></span></div>
-        <div class="inline-field"><label>Other:</label><span class="blank"></span></div>
+      <div class="row">
+        <div class="field"><label>Resistance:</label><span class="line"></span></div>
+        <div class="field"><label>Touches:</label><span class="line line-sm"></span></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>PDH:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>PDL:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Other (gap/round#):</label><span class="line line-lg"></span></div>
       </div>
     </div>
   </div>
 
   <!-- Agreement + Bias -->
   <div class="section">
-    <div class="section-header">Agreement &amp; Bias</div>
+    <div class="section-head">Agreement &amp; Bias</div>
     <div class="section-body">
-      <div class="inline-fields">
-        <div class="inline-field"><label>M:</label><span class="circle-options"><span>&uarr;</span><span>&darr;</span><span>&mdash;</span></span></div>
-        <div class="inline-field"><label>W:</label><span class="circle-options"><span>&uarr;</span><span>&darr;</span><span>&mdash;</span></span></div>
-        <div class="inline-field"><label>15d:</label><span class="circle-options"><span>&uarr;</span><span>&darr;</span><span>&mdash;</span></span></div>
-        <div class="inline-field"><label>Today:</label><span class="circle-options"><span>&uarr;</span><span>&darr;</span><span>&mdash;</span></span></div>
-        <div class="inline-field"><label>= </label><span class="blank-short"></span><label>/4</label></div>
+      <div class="row">
+        <div class="field"><label>Monthly:</label><span class="pills"><span class="pill">&uarr;</span><span class="pill">&darr;</span><span class="pill">&mdash;</span></span></div>
+        <div class="field"><label>Weekly:</label><span class="pills"><span class="pill">&uarr;</span><span class="pill">&darr;</span><span class="pill">&mdash;</span></span></div>
+        <div class="field"><label>15-day:</label><span class="pills"><span class="pill">&uarr;</span><span class="pill">&darr;</span><span class="pill">&mdash;</span></span></div>
+        <div class="field"><label>Today:</label><span class="pills"><span class="pill">&uarr;</span><span class="pill">&darr;</span><span class="pill">&mdash;</span></span></div>
+        <div class="field"><label>= </label><span class="line line-sm"></span><label> /4</label></div>
       </div>
       <div class="bias-box">
-        <div class="field-row">
-          <label>BIAS:</label>
-          <span class="circle-options"><span>BULLISH</span><span>BEARISH</span><span>NO BIAS</span></span>
+        <div class="row">
+          <div class="field"><label>BIAS:</label>
+            <span class="pills"><span class="pill">BULLISH</span><span class="pill">BEARISH</span><span class="pill">NO BIAS</span></span>
+          </div>
         </div>
-        <div class="field-row">
-          <label>Because:</label> <span class="blank"></span>
+        <div class="row">
+          <div class="field"><label>Because:</label><span class="line line-xl"></span></div>
         </div>
-        <div class="field-row">
-          <label>Invalidated if:</label> <span class="blank"></span> <label>in first 15 min</label>
+        <div class="row">
+          <div class="field"><label>Invalidated if:</label><span class="line line-lg"></span><label>in first 15 min</label></div>
         </div>
       </div>
     </div>
@@ -487,43 +595,46 @@
 
   <!-- Morning Validation -->
   <div class="section">
-    <div class="section-header">Morning Validation (fill 9:15-9:30 next day)</div>
+    <div class="section-head">Morning Validation (fill 9:15-9:30 AM next day)</div>
     <div class="section-body">
-      <div class="inline-fields">
-        <div class="inline-field"><label>Open:</label><span class="blank-short"></span></div>
-        <div class="inline-field"><label>First 15 min action:</label><span class="blank"></span></div>
+      <div class="row">
+        <div class="field"><label>Open:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>First 15 min action:</label><span class="line line-xl"></span></div>
       </div>
-      <div class="field-row">
-        <label>Result:</label>
-        <span class="circle-options"><span>HELD</span><span>INVALIDATED</span><span>UNCLEAR</span></span>
+      <div class="row">
+        <div class="field"><label>Result:</label>
+          <span class="pills"><span class="pill">HELD</span><span class="pill">INVALIDATED</span><span class="pill">UNCLEAR</span></span>
+        </div>
       </div>
     </div>
   </div>
 
-  <div class="page-footer">Daily Template &mdash; Page 1 of 2</div>
+  <div class="page-foot">Daily Template &mdash; Page 1 of 2 &bull; Print 22 copies/month</div>
 </div>
 
 
-<!-- PAGE 3: DAILY TEMPLATE - BACK (Trades + Reflection) -->
+<!-- ============================================ -->
+<!-- PAGE 4: TRADE LOG + REFLECTION (blank template) -->
+<!-- ============================================ -->
 <div class="page">
-  <div class="page-header">
+  <div class="page-title">
     <h1>Trade Log + Reflection</h1>
-    <div class="subtitle">Date: _______ &nbsp;&nbsp; Same day as previous page</div>
+    <div class="sub">Same day as previous page &bull; Fill during/after market hours</div>
   </div>
 
-  <!-- Pre-market check -->
+  <!-- Pre-market -->
   <div class="section">
-    <div class="section-header">Pre-Market Check</div>
+    <div class="section-head">Pre-Market Self-Check (fill before 9:15 AM)</div>
     <div class="section-body">
-      <div class="inline-fields">
-        <div class="inline-field"><label>Calm & rested?</label>
-          <span class="circle-options"><span>Y</span><span>N</span></span>
+      <div class="row">
+        <div class="field"><label>Calm &amp; rested?</label>
+          <span class="pills"><span class="pill">Y</span><span class="pill">N</span></span>
         </div>
-        <div class="inline-field"><label>Chasing yesterday's loss?</label>
-          <span class="circle-options"><span>Y</span><span>N</span></span>
+        <div class="field"><label>Chasing yesterday?</label>
+          <span class="pills"><span class="pill">Y</span><span class="pill">N</span></span>
         </div>
-        <div class="inline-field"><label>Setups decided?</label>
-          <span class="circle-options"><span>Y</span><span>N</span></span>
+        <div class="field"><label>Setups pre-decided?</label>
+          <span class="pills"><span class="pill">Y</span><span class="pill">N</span></span>
         </div>
       </div>
     </div>
@@ -531,133 +642,122 @@
 
   <!-- Trade Table -->
   <div class="section">
-    <div class="section-header">Trades</div>
+    <div class="section-head">Trades</div>
     <div class="section-body">
-      <table class="trade-table">
+      <table>
         <thead>
           <tr>
-            <th>#</th>
-            <th>Setup / Reason</th>
-            <th>Entry</th>
-            <th>SL</th>
-            <th>T1</th>
-            <th>Exit</th>
-            <th>Pts</th>
-            <th>Rules?</th>
-            <th>Exited Because</th>
+            <th style="width:4%">#</th>
+            <th style="width:18%">Setup / Reason</th>
+            <th style="width:9%">Entry</th>
+            <th style="width:9%">SL</th>
+            <th style="width:9%">Target</th>
+            <th style="width:9%">Exit</th>
+            <th style="width:8%">Pts</th>
+            <th style="width:7%">Rules?</th>
+            <th style="width:18%">Exited Because</th>
+            <th style="width:9%">R:R</th>
           </tr>
         </thead>
         <tbody>
-          <tr><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>2</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>3</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>4</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>2</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>3</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>4</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
         </tbody>
       </table>
-      <div style="margin-top:1.5mm; font-size:7px; color:#7f8c8d;">
-        Exited Because: Rule triggered / Fear / FOMO / Other &nbsp;&nbsp;|&nbsp;&nbsp; Rules?: Y = followed plan, N = deviated
+      <div style="margin-top:2mm; font-size:8.5px; color:#5c6bc0;">
+        <strong>Exited Because codes:</strong> R = Rule triggered &bull; F = Fear &bull; FOMO = Impatience &bull; O = Other
+        &nbsp;&nbsp;|&nbsp;&nbsp; <strong>Rules?:</strong> Y = followed plan &bull; N = deviated
       </div>
     </div>
   </div>
-
 
   <!-- Reflection -->
   <div class="section">
-    <div class="section-header">Reflection</div>
+    <div class="section-head">Reflection</div>
     <div class="section-body">
-      <div class="field-row">
-        <label>3 things I noticed:</label>
-      </div>
-      <div class="field-row">
-        <label>1)</label> <span class="blank"></span>
-      </div>
-      <div class="field-row">
-        <label>2)</label> <span class="blank"></span>
-      </div>
-      <div class="field-row">
-        <label>3)</label> <span class="blank"></span>
-      </div>
-      <div style="margin-top: 2mm;"></div>
-      <div class="field-row">
-        <label>1 Mistake:</label> <span class="blank"></span>
-      </div>
-      <div class="field-row">
-        <label>1 Good Decision:</label> <span class="blank"></span>
-      </div>
-      <div class="field-row">
-        <label>Emotion (one word):</label> <span class="blank-med"></span>
+      <div class="row"><div class="field"><label>3 things I noticed today:</label></div></div>
+      <div class="row"><div class="field"><label>1)</label><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>2)</label><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>3)</label><span class="line line-xl"></span></div></div>
+      <div style="height:3mm"></div>
+      <div class="row"><div class="field"><label>1 Mistake:</label><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>1 Good Decision:</label><span class="line line-xl"></span></div></div>
+      <div class="row">
+        <div class="field"><label>Emotion (one word):</label><span class="line"></span></div>
       </div>
     </div>
   </div>
 
-  <!-- Sketch area -->
+  <!-- Sketch -->
   <div class="section">
-    <div class="section-header">Price Sketch (rough path + levels)</div>
-    <div class="section-body" style="min-height: 35mm;">
-      <!-- blank space for hand drawing -->
+    <div class="section-head">Price Path Sketch</div>
+    <div class="section-body" style="padding: 0;">
+      <div class="sketch-area"></div>
     </div>
   </div>
 
-  <!-- R:R Summary -->
+  <!-- Day Summary -->
   <div class="section">
     <div class="section-body">
-      <div class="inline-fields">
-        <div class="inline-field"><label>Total trades:</label><span class="blank-short"></span></div>
-        <div class="inline-field"><label>Winners:</label><span class="blank-short"></span></div>
-        <div class="inline-field"><label>Losers:</label><span class="blank-short"></span></div>
-        <div class="inline-field"><label>Net pts:</label><span class="blank-short"></span></div>
-        <div class="inline-field"><label>Rules followed:</label><span class="blank-short"></span><label>/ total</label></div>
+      <div class="row">
+        <div class="field"><label>Total:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Won:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Lost:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Net Pts:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Rules followed:</label><span class="line line-sm"></span><label>/</label><span class="line line-sm"></span></div>
       </div>
     </div>
   </div>
 
-  <div class="page-footer">Daily Template &mdash; Page 2 of 2</div>
+  <div class="page-foot">Daily Template &mdash; Page 2 of 2 &bull; Print 22 copies/month</div>
 </div>
 
 
-<!-- PAGE 4: DRILL A - Pause vs Reversal Tabular Log -->
+<!-- ============================================ -->
+<!-- PAGE 5: DRILL A - Pause vs Reversal -->
+<!-- ============================================ -->
 <div class="page">
-  <div class="page-header">
+  <div class="page-title">
     <h1>Drill A &mdash; Pause vs Reversal</h1>
-    <div class="subtitle">Quick tabular log &bull; 10-15 min &bull; Fast reps, different day each time</div>
+    <div class="sub">Quick tabular log &bull; 10-15 min &bull; Fast reps, different past day each time</div>
   </div>
 
-  <!-- Drill info -->
   <div class="section">
     <div class="section-body">
-      <div class="inline-fields">
-        <div class="inline-field"><label>Today's date:</label><span class="blank-short"></span></div>
-        <div class="inline-field"><label>Chart day used:</label><span class="blank-short"></span></div>
-        <div class="inline-field"><label>Index:</label><span class="blank-short"></span></div>
-        <div class="inline-field"><label>Timeframe:</label><span class="blank-short"></span></div>
+      <div class="row">
+        <div class="field"><label>Today's date:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Chart day used:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Index:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Timeframe:</label><span class="line line-sm"></span></div>
       </div>
     </div>
   </div>
 
-  <!-- Rule reminder -->
   <div class="section">
-    <div class="section-body" style="background:#fafbfc; font-size:7.5px; line-height:1.4;">
-      <strong>Rule:</strong> PAUSE = last structural point intact, small orderly candles.
-      REVERSAL = structural point breaks decisively, bigger body, changed character.
-      <em>Don't act until structural point actually breaks.</em>
+    <div class="section-body" style="background:#e8eaf6; font-size:9.5px; line-height:1.5;">
+      <strong>The Rule:</strong> A <strong>PAUSE</strong> keeps the last structural point 
+      (higher-low / lower-high) intact with small, orderly candles. 
+      A <strong>REVERSAL</strong> breaks that structural point decisively with bigger body 
+      and changed candle character. <em>Don't act until the structural point actually breaks.</em>
     </div>
   </div>
 
-  <!-- Drill table -->
   <div class="section">
-    <div class="section-header">Log (call BEFORE revealing next candles)</div>
+    <div class="section-head">Log &mdash; Write your call BEFORE revealing next candles</div>
     <div class="section-body">
-      <table class="drill-table">
+      <table>
         <thead>
           <tr>
             <th style="width:5%">#</th>
             <th style="width:10%">Time</th>
-            <th style="width:22%">Move Before Pause</th>
+            <th style="width:20%">Move Before Pause</th>
             <th style="width:8%">P / R</th>
-            <th style="width:22%">Reason (1 line)</th>
-            <th style="width:13%">Struct. Pt</th>
-            <th style="width:10%">H / B</th>
+            <th style="width:24%">Reason (1 line)</th>
+            <th style="width:13%">Struct. Point</th>
+            <th style="width:10%">Held/Broke</th>
             <th style="width:10%">Correct?</th>
           </tr>
         </thead>
@@ -675,145 +775,134 @@
     </div>
   </div>
 
-  <!-- Tally -->
-  <div class="tally-box">
+  <div class="tally">
     <span>Pause calls: _____ / _____ correct</span>
     <span>Reversal calls: _____ / _____ correct</span>
   </div>
 
-  <!-- Key takeaway -->
-  <div class="section" style="margin-top:3mm;">
+  <div class="section" style="margin-top:4mm;">
     <div class="section-body">
-      <div class="field-row">
-        <label>Pattern I noticed:</label> <span class="blank"></span>
-      </div>
-      <div class="field-row">
-        <label>What fooled me:</label> <span class="blank"></span>
-      </div>
+      <div class="row"><div class="field"><label>Pattern I noticed:</label><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>What fooled me:</label><span class="line line-xl"></span></div></div>
     </div>
   </div>
 
-  <div class="page-footer">Drill A Template &mdash; Print 10/month, use 2-3x/week</div>
+  <div class="page-foot">Drill A &mdash; Print 10 copies/month &bull; Use 2-3x per week</div>
 </div>
 
 
-<!-- PAGE 5: DRILL B - Narrative "Call Before I Knew" -->
+<!-- ============================================ -->
+<!-- PAGE 6: DRILL B - Narrative -->
+<!-- ============================================ -->
 <div class="page">
-  <div class="page-header">
+  <div class="page-title">
     <h1>Drill B &mdash; Call Before I Knew</h1>
-    <div class="subtitle">Narrative drill &bull; 20-30 min &bull; Deep practice, 1-2x/week</div>
+    <div class="sub">Narrative drill &bull; 20-30 min &bull; Deep practice, 1-2x per week</div>
   </div>
 
-  <!-- Drill info -->
   <div class="section">
     <div class="section-body">
-      <div class="inline-fields">
-        <div class="inline-field"><label>Today's date:</label><span class="blank-short"></span></div>
-        <div class="inline-field"><label>Chart day used:</label><span class="blank-short"></span></div>
-        <div class="inline-field"><label>Index:</label><span class="blank-short"></span></div>
-        <div class="inline-field"><label>Timeframe:</label><span class="blank-short"></span></div>
+      <div class="row">
+        <div class="field"><label>Today's date:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Chart day used:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Index:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Timeframe:</label><span class="line line-sm"></span></div>
       </div>
     </div>
   </div>
 
-  <!-- Narrative blocks -->
-  <div class="narrative-block">
-    <div class="label">Turn 1 &mdash; Move:</div>
-    <div class="write-area"></div>
-    <div class="label">My Call (write BEFORE revealing):</div>
-    <div class="write-area"></div>
-    <div class="label">Reveal (what actually happened):</div>
-    <div class="write-area"></div>
+  <div class="narr-block">
+    <div class="narr-label">Turn 1 &mdash; Describe the move:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label">My Call (write BEFORE revealing):</div>
+    <div class="narr-line"></div>
+    <div class="narr-label">Reveal (what actually happened):</div>
+    <div class="narr-line"></div>
   </div>
 
-  <div class="narrative-block">
-    <div class="label">Turn 2 &mdash; Move:</div>
-    <div class="write-area"></div>
-    <div class="label">My Call:</div>
-    <div class="write-area"></div>
-    <div class="label">Reveal:</div>
-    <div class="write-area"></div>
+  <div class="narr-block">
+    <div class="narr-label">Turn 2 &mdash; Describe the move:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label">My Call:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label">Reveal:</div>
+    <div class="narr-line"></div>
   </div>
 
-  <div class="narrative-block">
-    <div class="label">Turn 3 &mdash; Move:</div>
-    <div class="write-area"></div>
-    <div class="label">My Call:</div>
-    <div class="write-area"></div>
-    <div class="label">Reveal:</div>
-    <div class="write-area"></div>
+  <div class="narr-block">
+    <div class="narr-label">Turn 3 &mdash; Describe the move:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label">My Call:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label">Reveal:</div>
+    <div class="narr-line"></div>
   </div>
 
-  <div class="narrative-block">
-    <div class="label">Turn 4 &mdash; Move:</div>
-    <div class="write-area"></div>
-    <div class="label">My Call:</div>
-    <div class="write-area"></div>
-    <div class="label">Reveal:</div>
-    <div class="write-area"></div>
+  <div class="narr-block">
+    <div class="narr-label">Turn 4 &mdash; Describe the move:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label">My Call:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label">Reveal:</div>
+    <div class="narr-line"></div>
   </div>
 
-  <div class="narrative-block">
-    <div class="label">Turn 5 &mdash; Move:</div>
-    <div class="write-area"></div>
-    <div class="label">My Call:</div>
-    <div class="write-area"></div>
-    <div class="label">Reveal:</div>
-    <div class="write-area"></div>
+  <div class="narr-block">
+    <div class="narr-label">Turn 5 &mdash; Describe the move:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label">My Call:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label">Reveal:</div>
+    <div class="narr-line"></div>
   </div>
 
-  <!-- Score -->
-  <div class="tally-box">
+  <div class="tally">
     <span>SCORE: _____ / _____ correct</span>
-    <span>BIGGEST LESSON: ___________________________________</span>
+    <span>BIGGEST LESSON: _______________________________________________</span>
   </div>
 
-  <div class="page-footer">Drill B Template &mdash; Print 8/month, use 1-2x/week</div>
+  <div class="page-foot">Drill B &mdash; Print 6 copies/month &bull; Use 1-2x per week</div>
 </div>
 
 
-<!-- PAGE 6: WEEKLY REVIEW (bonus) -->
+<!-- ============================================ -->
+<!-- PAGE 7: WEEKLY REVIEW -->
+<!-- ============================================ -->
 <div class="page">
-  <div class="page-header">
+  <div class="page-title">
     <h1>Weekly Review</h1>
-    <div class="subtitle">Fill every Sunday &bull; Review patterns, not individual trades</div>
+    <div class="sub">Fill every Sunday &bull; Review patterns, not individual trades</div>
   </div>
 
   <div class="section">
     <div class="section-body">
-      <div class="inline-fields">
-        <div class="inline-field"><label>Week of:</label><span class="blank-med"></span></div>
-        <div class="inline-field"><label>to</label><span class="blank-med"></span></div>
+      <div class="row">
+        <div class="field"><label>Week:</label><span class="line"></span></div>
+        <div class="field"><label>to</label><span class="line"></span></div>
       </div>
     </div>
   </div>
 
   <div class="section">
-    <div class="section-header">Bias Scorecard</div>
+    <div class="section-head">Bias Scorecard</div>
     <div class="section-body">
-      <table class="drill-table">
+      <table>
         <thead>
-          <tr>
-            <th>Day</th>
-            <th>Bias</th>
-            <th>Confidence (/4)</th>
-            <th>Result</th>
-            <th>Traded?</th>
-          </tr>
+          <tr><th>Day</th><th>Bias</th><th>Confidence (/4)</th><th>Result (H/I/U)</th><th>Traded?</th><th>Followed Rules?</th></tr>
         </thead>
         <tbody>
-          <tr><td>Mon</td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>Tue</td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>Wed</td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>Thu</td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>Fri</td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>Mon</td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>Tue</td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>Wed</td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>Thu</td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>Fri</td><td></td><td></td><td></td><td></td><td></td></tr>
         </tbody>
       </table>
       <div style="margin-top:2mm;">
-        <div class="inline-fields">
-          <div class="inline-field"><label>Bias accuracy:</label><span class="blank-short"></span><label>/ 5</label></div>
-          <div class="inline-field"><label>Sat out on low confidence?</label>
-            <span class="circle-options"><span>Y</span><span>N</span></span>
+        <div class="row">
+          <div class="field"><label>Bias accuracy:</label><span class="line line-sm"></span><label>/ 5</label></div>
+          <div class="field"><label>Sat out on low confidence?</label>
+            <span class="pills"><span class="pill">Y</span><span class="pill">N</span></span>
           </div>
         </div>
       </div>
@@ -821,63 +910,525 @@
   </div>
 
   <div class="section">
-    <div class="section-header">Rules Compliance</div>
+    <div class="section-head">Rules Compliance</div>
     <div class="section-body">
-      <div class="inline-fields">
-        <div class="inline-field"><label>Total trades this week:</label><span class="blank-short"></span></div>
-        <div class="inline-field"><label>Rules followed:</label><span class="blank-short"></span></div>
-        <div class="inline-field"><label>Ratio:</label><span class="blank-short"></span><label>%</label></div>
+      <div class="row">
+        <div class="field"><label>Total trades:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Rules followed:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Compliance:</label><span class="line line-sm"></span><label>%</label></div>
       </div>
-      <div class="field-row">
-        <label>Most common "Exited because" (non-rule):</label> <span class="blank"></span>
+      <div class="row">
+        <div class="field"><label>Most common non-rule exit:</label><span class="line line-xl"></span></div>
       </div>
     </div>
   </div>
 
   <div class="section">
-    <div class="section-header">Drill Progress</div>
+    <div class="section-head">Drill Progress</div>
     <div class="section-body">
-      <div class="inline-fields">
-        <div class="inline-field"><label>Drill A sessions:</label><span class="blank-short"></span></div>
-        <div class="inline-field"><label>Pause accuracy:</label><span class="blank-short"></span><label>%</label></div>
-        <div class="inline-field"><label>Reversal accuracy:</label><span class="blank-short"></span><label>%</label></div>
+      <div class="row">
+        <div class="field"><label>Drill A sessions:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Pause accuracy:</label><span class="line line-sm"></span><label>%</label></div>
+        <div class="field"><label>Reversal accuracy:</label><span class="line line-sm"></span><label>%</label></div>
       </div>
-      <div class="inline-fields">
-        <div class="inline-field"><label>Drill B sessions:</label><span class="blank-short"></span></div>
-        <div class="inline-field"><label>Avg score:</label><span class="blank-short"></span></div>
+      <div class="row">
+        <div class="field"><label>Drill B sessions:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Avg score:</label><span class="line line-sm"></span></div>
       </div>
     </div>
   </div>
 
   <div class="section">
-    <div class="section-header">Patterns &amp; Decisions</div>
+    <div class="section-head">Patterns &amp; Decisions</div>
     <div class="section-body">
-      <div class="field-row"><label>Repeating mistake:</label> <span class="blank"></span></div>
-      <div class="field-row"><label>Improving at:</label> <span class="blank"></span></div>
-      <div class="field-row"><label>Next week's focus (1 thing):</label> <span class="blank"></span></div>
-      <div style="margin-top:2mm;"></div>
-      <div class="field-row"><label>Did I trade chop days?</label>
-        <span class="circle-options"><span>Y</span><span>N</span></span>
-        <label>&nbsp; How many:</label><span class="blank-short"></span>
-      </div>
-      <div class="field-row"><label>Did I freeze on trend days?</label>
-        <span class="circle-options"><span>Y</span><span>N</span></span>
-        <label>&nbsp; Which day:</label><span class="blank-short"></span>
+      <div class="row"><div class="field"><label>Repeating mistake:</label><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>Improving at:</label><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>Next week's ONE focus:</label><span class="line line-xl"></span></div></div>
+      <div style="height:3mm"></div>
+      <div class="row">
+        <div class="field"><label>Traded chop days?</label>
+          <span class="pills"><span class="pill">Y</span><span class="pill">N</span></span>
+        </div>
+        <div class="field"><label>How many:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Froze on trend day?</label>
+          <span class="pills"><span class="pill">Y</span><span class="pill">N</span></span>
+        </div>
+        <div class="field"><label>Which:</label><span class="line line-sm"></span></div>
       </div>
     </div>
   </div>
 
   <div class="section">
-    <div class="section-body" style="background:#fafbfc;">
-      <div class="field-row"><label>One paragraph — what's my pattern this week?</label></div>
-      <div class="field-row"><span class="blank"></span></div>
-      <div class="field-row"><span class="blank"></span></div>
-      <div class="field-row"><span class="blank"></span></div>
+    <div class="section-head">One Paragraph &mdash; What's My Pattern This Week?</div>
+    <div class="section-body">
+      <div class="narr-line"></div>
+      <div class="narr-line"></div>
+      <div class="narr-line"></div>
+      <div class="narr-line"></div>
     </div>
   </div>
 
-  <div class="page-footer">Weekly Review Template &mdash; Print 4-5/month</div>
+  <div class="page-foot">Weekly Review &mdash; Print 4-5 copies/month &bull; Fill every Sunday</div>
 </div>
+
+
+<!-- ============================================ -->
+<!-- PAGE 8: SAMPLE FILLED - Daily Read -->
+<!-- ============================================ -->
+<div class="page">
+  <div class="page-title">
+    <h1>Sample: Daily Market Read (Filled)</h1>
+    <div class="sub">This is how a completed daily read looks &mdash; red text = what you write by hand</div>
+  </div>
+
+  <div class="sample-note">
+    <strong>How to read this sample:</strong> Everything in <span class="filled">red</span> 
+    is what you'd write with your pen. The pills (rounded boxes) with dark background are 
+    what you'd circle. This example uses NIFTY data from a strong bullish trend day.
+  </div>
+
+  <!-- Header filled -->
+  <div class="section">
+    <div class="section-body">
+      <div class="row">
+        <div class="field"><label>Date:</label> <span class="filled">28/Jul</span></div>
+        <div class="field"><label>Day:</label> <span class="filled">Mon</span></div>
+        <div class="field"><label>Expiry:</label> <span class="pills"><span class="pill">Y</span><span class="pill-selected">N</span></span></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>NIFTY</label></div>
+        <div class="field"><label>O:</label><span class="filled">24380</span></div>
+        <div class="field"><label>H:</label><span class="filled">24560</span></div>
+        <div class="field"><label>L:</label><span class="filled">24350</span></div>
+        <div class="field"><label>C:</label><span class="filled">24540</span></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>BNIFTY</label></div>
+        <div class="field"><label>O:</label><span class="filled">52180</span></div>
+        <div class="field"><label>H:</label><span class="filled">52480</span></div>
+        <div class="field"><label>L:</label><span class="filled">52120</span></div>
+        <div class="field"><label>C:</label><span class="filled">52440</span></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Day Type:</label>
+          <span class="pills"><span class="pill-selected">Trend</span><span class="pill">Range</span><span class="pill">Volatile</span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Technical Read filled -->
+  <div class="section">
+    <div class="section-head">Today's Candle + Trend</div>
+    <div class="section-body">
+      <div class="row">
+        <div class="field"><label>Body%:</label><span class="filled">88%</span></div>
+        <div class="field"><label>Close position:</label>
+          <span class="pills"><span class="pill-selected">Top</span><span class="pill">Mid</span><span class="pill">Bottom</span></span>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Gap:</label>
+          <span class="pills"><span class="pill-selected">Up</span><span class="pill">Down</span><span class="pill">None</span></span>
+        </div>
+        <div class="field"><label>Gap Filled:</label>
+          <span class="pills"><span class="pill">Y</span><span class="pill-selected">N</span><span class="pill">N/A</span></span>
+        </div>
+        <div class="field" style="font-size:8.5px; color:#666; margin-left:3mm;">
+          <em>(Gap +110pts, never came back to fill)</em>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Close vs 15-day range:</label>
+          <span class="pills"><span class="pill-selected">New High</span><span class="pill">New Low</span><span class="pill">Mid-range</span></span>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field"><label>15-day trend:</label>
+          <span class="pills"><span class="pill-selected">Uptrend</span><span class="pill">Downtrend</span><span class="pill">Range</span></span>
+        </div>
+        <div class="field" style="font-size:8.5px; color:#666; margin-left:3mm;">
+          <em>(HL: 24180&rarr;24210&rarr;24290, HH: 24410&rarr;24480&rarr;24560)</em>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Weekly HH+HL:</label>
+          <span class="pills"><span class="pill-selected">Y</span><span class="pill">N</span></span>
+        </div>
+        <div class="field"><label>VIX:</label><span class="filled">12.8</span></div>
+        <div class="field">
+          <span class="pills"><span class="pill">&uarr; Rising</span><span class="pill-selected">&darr; Falling</span></span>
+        </div>
+        <div class="field" style="font-size:8.5px; color:#666; margin-left:3mm;">
+          <em>(was 13.6 last week)</em>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Monthly vs 15-day:</label>
+          <span class="pills"><span class="pill-selected">Inside (favor)</span><span class="pill">Against (caution)</span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Key Levels filled -->
+  <div class="section">
+    <div class="section-head">Key Levels</div>
+    <div class="section-body">
+      <div class="row">
+        <div class="field"><label>Support:</label><span class="filled">24380 (daily+weekly confluence)</span></div>
+        <div class="field"><label>Touches:</label><span class="filled">3</span></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Resistance:</label><span class="filled">24560 (today's high, first touch)</span></div>
+        <div class="field"><label>Touches:</label><span class="filled">1</span></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>PDH:</label><span class="filled">24480</span></div>
+        <div class="field"><label>PDL:</label><span class="filled">24310</span></div>
+        <div class="field"><label>Other:</label><span class="filled">24500 round#, gap at 24270</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Agreement + Bias filled -->
+  <div class="section">
+    <div class="section-head">Agreement &amp; Bias</div>
+    <div class="section-body">
+      <div class="row">
+        <div class="field"><label>Monthly:</label><span class="pills"><span class="pill-selected">&uarr;</span><span class="pill">&darr;</span><span class="pill">&mdash;</span></span></div>
+        <div class="field"><label>Weekly:</label><span class="pills"><span class="pill-selected">&uarr;</span><span class="pill">&darr;</span><span class="pill">&mdash;</span></span></div>
+        <div class="field"><label>15-day:</label><span class="pills"><span class="pill-selected">&uarr;</span><span class="pill">&darr;</span><span class="pill">&mdash;</span></span></div>
+        <div class="field"><label>Today:</label><span class="pills"><span class="pill-selected">&uarr;</span><span class="pill">&darr;</span><span class="pill">&mdash;</span></span></div>
+        <div class="field"><label>=</label><span class="filled">4</span><label>/4</label></div>
+      </div>
+      <div class="bias-box">
+        <div class="row">
+          <div class="field"><label>BIAS:</label>
+            <span class="pills"><span class="pill-selected">BULLISH</span><span class="pill">BEARISH</span><span class="pill">NO BIAS</span></span>
+          </div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Because:</label>
+            <span class="filled">Weekly+Monthly aligned, new 15-day high, 88% body, gap-and-go unfilled</span>
+          </div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Invalidated if:</label>
+            <span class="filled">price trades below 24480 (PDH turned support)</span>
+            <label>in first 15 min</label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Morning Validation filled -->
+  <div class="section">
+    <div class="section-head">Morning Validation (filled next day 9:15-9:30 AM)</div>
+    <div class="section-body">
+      <div class="row">
+        <div class="field"><label>Open:</label><span class="filled">24545</span></div>
+        <div class="field"><label>First 15 min:</label><span class="filled">Held above 24480, made new high 24590 by 9:28</span></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Result:</label>
+          <span class="pills"><span class="pill-selected">HELD</span><span class="pill">INVALIDATED</span><span class="pill">UNCLEAR</span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="page-foot">SAMPLE &mdash; Do not print for daily use (reference only)</div>
+</div>
+
+
+<!-- ============================================ -->
+<!-- PAGE 9: SAMPLE FILLED - Trade Log -->
+<!-- ============================================ -->
+<div class="page">
+  <div class="page-title">
+    <h1>Sample: Trade Log + Reflection (Filled)</h1>
+    <div class="sub">Same day as previous sample &mdash; shows how to honestly log trades</div>
+  </div>
+
+  <div class="sample-note">
+    <strong>Key insight:</strong> Notice Trade #3 below. It was a LOSS but "Rules? = Y" because 
+    the SL was structure-based and the exit was rule-triggered. That's a GOOD trade with a bad 
+    outcome. The "Exited Because" column is where honesty matters most.
+  </div>
+
+  <!-- Pre-market filled -->
+  <div class="section">
+    <div class="section-head">Pre-Market Self-Check</div>
+    <div class="section-body">
+      <div class="row">
+        <div class="field"><label>Calm &amp; rested?</label>
+          <span class="pills"><span class="pill-selected">Y</span><span class="pill">N</span></span>
+        </div>
+        <div class="field"><label>Chasing yesterday?</label>
+          <span class="pills"><span class="pill">Y</span><span class="pill-selected">N</span></span>
+        </div>
+        <div class="field"><label>Setups pre-decided?</label>
+          <span class="pills"><span class="pill-selected">Y</span><span class="pill">N</span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Trade Table filled -->
+  <div class="section">
+    <div class="section-head">Trades</div>
+    <div class="section-body">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:4%">#</th>
+            <th style="width:17%">Setup / Reason</th>
+            <th style="width:9%">Entry</th>
+            <th style="width:8%">SL</th>
+            <th style="width:9%">Target</th>
+            <th style="width:9%">Exit</th>
+            <th style="width:8%">Pts</th>
+            <th style="width:7%">Rules?</th>
+            <th style="width:20%">Exited Because</th>
+            <th style="width:9%">R:R</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="filled">
+            <td>1</td>
+            <td style="text-align:left; padding-left:3mm;">Support bounce at 24380</td>
+            <td>24405</td>
+            <td>24370</td>
+            <td>24480</td>
+            <td>24480</td>
+            <td style="color:#2e7d32; font-weight:700;">+75</td>
+            <td style="color:#2e7d32; font-weight:700;">Y</td>
+            <td style="text-align:left; padding-left:3mm;">R - T1 hit, booked full</td>
+            <td>1:2.1</td>
+          </tr>
+          <tr class="filled">
+            <td>2</td>
+            <td style="text-align:left; padding-left:3mm;">PDH retest + hold</td>
+            <td>24490</td>
+            <td>24460</td>
+            <td>24560</td>
+            <td>24560</td>
+            <td style="color:#2e7d32; font-weight:700;">+70</td>
+            <td style="color:#2e7d32; font-weight:700;">Y</td>
+            <td style="text-align:left; padding-left:3mm;">R - T1 hit, booked full</td>
+            <td>1:2.3</td>
+          </tr>
+          <tr class="filled">
+            <td>3</td>
+            <td style="text-align:left; padding-left:3mm;">Breakout above 24560</td>
+            <td>24565</td>
+            <td>24540</td>
+            <td>24620</td>
+            <td>24540</td>
+            <td style="color:#c62828; font-weight:700;">-25</td>
+            <td style="color:#2e7d32; font-weight:700;">Y</td>
+            <td style="text-align:left; padding-left:3mm;">R - SL hit (false breakout)</td>
+            <td>-1:1</td>
+          </tr>
+          <tr><td>4</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+        </tbody>
+      </table>
+      <div style="margin-top:2mm; font-size:8.5px; color:#5c6bc0;">
+        <strong>Exited Because codes:</strong> R = Rule triggered &bull; F = Fear &bull; FOMO = Impatience &bull; O = Other
+      </div>
+    </div>
+  </div>
+
+  <!-- Reflection filled -->
+  <div class="section">
+    <div class="section-head">Reflection</div>
+    <div class="section-body">
+      <div class="row"><div class="field"><label>3 things I noticed:</label></div></div>
+      <div class="row"><div class="field"><label>1)</label>
+        <span class="filled">Gap-and-go + strong close = trend day confirmed by 10:15 AM</span>
+      </div></div>
+      <div class="row"><div class="field"><label>2)</label>
+        <span class="filled">24380 held 3x &mdash; genuinely reliable level worth trusting next time</span>
+      </div></div>
+      <div class="row"><div class="field"><label>3)</label>
+        <span class="filled">10:45-12:45 was dead zone chop &mdash; glad I didn't trade it</span>
+      </div></div>
+      <div style="height:3mm"></div>
+      <div class="row"><div class="field"><label>1 Mistake:</label>
+        <span class="filled">Exited Trade 1 fully at T1 &mdash; should have trailed half, market ran 80pts more</span>
+      </div></div>
+      <div class="row"><div class="field"><label>1 Good Decision:</label>
+        <span class="filled">Didn't trade the dead zone chop. Saved myself from 2-3 losses.</span>
+      </div></div>
+      <div class="row">
+        <div class="field"><label>Emotion:</label><span class="filled">Disciplined</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Summary filled -->
+  <div class="section">
+    <div class="section-body">
+      <div class="row">
+        <div class="field"><label>Total:</label><span class="filled">3</span></div>
+        <div class="field"><label>Won:</label><span class="filled">2</span></div>
+        <div class="field"><label>Lost:</label><span class="filled">1</span></div>
+        <div class="field"><label>Net Pts:</label><span class="filled" style="color:#2e7d32;">+120</span></div>
+        <div class="field"><label>Rules followed:</label><span class="filled">3</span><label>/</label><span class="filled">3</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tip-box">
+    <strong>Why this is a perfect journal day:</strong> 3/3 rules followed (100% compliance), 
+    even though Trade 3 lost money. The loss was small, pre-planned, and structure-based. 
+    The "mistake" is about optimization (trailing), not rule-breaking. This is what growth looks like.
+  </div>
+
+  <div class="page-foot">SAMPLE &mdash; Do not print for daily use (reference only)</div>
+</div>
+
+
+<!-- ============================================ -->
+<!-- PAGE 10: SAMPLE FILLED - Drill A -->
+<!-- ============================================ -->
+<div class="page">
+  <div class="page-title">
+    <h1>Sample: Drill A (Filled)</h1>
+    <div class="sub">Example of a completed Pause vs Reversal drill session</div>
+  </div>
+
+  <div class="sample-note">
+    <strong>How this drill works:</strong> Open a PAST day's 5-min chart. Cover the right side 
+    (use paper or chart replay). At every pause point, write your call in the P/R column BEFORE 
+    uncovering. Then reveal and mark correct/wrong. Be honest &mdash; suspiciously perfect scores 
+    mean you're cheating yourself.
+  </div>
+
+  <div class="section">
+    <div class="section-body">
+      <div class="row">
+        <div class="field"><label>Today's date:</label><span class="filled">28/Jul</span></div>
+        <div class="field"><label>Chart day used:</label><span class="filled">22/Jul</span></div>
+        <div class="field"><label>Index:</label><span class="filled">Nifty</span></div>
+        <div class="field"><label>Timeframe:</label><span class="filled">5-min</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-head">Log</div>
+    <div class="section-body">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:5%">#</th>
+            <th style="width:9%">Time</th>
+            <th style="width:19%">Move Before</th>
+            <th style="width:7%">P/R</th>
+            <th style="width:26%">Reason</th>
+            <th style="width:12%">Struct Pt</th>
+            <th style="width:9%">H/B</th>
+            <th style="width:9%">OK?</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="filled">
+            <td>1</td>
+            <td>10:05</td>
+            <td style="text-align:left; padding-left:2mm;">&uarr; 24400&rarr;24460</td>
+            <td>P</td>
+            <td style="text-align:left; padding-left:2mm;">Small retrace, HL intact at 24440</td>
+            <td>24440</td>
+            <td style="color:#2e7d32;">Held</td>
+            <td style="color:#2e7d32;">&checkmark;</td>
+          </tr>
+          <tr class="filled">
+            <td>2</td>
+            <td>11:40</td>
+            <td style="text-align:left; padding-left:2mm;">&darr; 24560&rarr;24490</td>
+            <td>R</td>
+            <td style="text-align:left; padding-left:2mm;">Sharp candle, broke LH at 24505</td>
+            <td>24505</td>
+            <td style="color:#c62828;">Broke</td>
+            <td style="color:#2e7d32;">&checkmark;</td>
+          </tr>
+          <tr class="filled">
+            <td>3</td>
+            <td>12:30</td>
+            <td style="text-align:left; padding-left:2mm;">&darr; 24490&rarr;24450</td>
+            <td>P</td>
+            <td style="text-align:left; padding-left:2mm;">Dojis forming, low volume feel</td>
+            <td>24460</td>
+            <td style="color:#2e7d32;">Held</td>
+            <td style="color:#2e7d32;">&checkmark;</td>
+          </tr>
+          <tr class="filled">
+            <td>4</td>
+            <td>1:15</td>
+            <td style="text-align:left; padding-left:2mm;">&uarr; 24450&rarr;24555</td>
+            <td>P</td>
+            <td style="text-align:left; padding-left:2mm;">Assumed small retrace after run</td>
+            <td>24530</td>
+            <td style="color:#c62828;">Broke</td>
+            <td style="color:#c62828;">&cross;</td>
+          </tr>
+          <tr class="filled">
+            <td>5</td>
+            <td>2:10</td>
+            <td style="text-align:left; padding-left:2mm;">&darr; 24555&rarr;24500</td>
+            <td>R</td>
+            <td style="text-align:left; padding-left:2mm;">Big red body, broke swing low</td>
+            <td>24520</td>
+            <td style="color:#c62828;">Broke</td>
+            <td style="color:#2e7d32;">&checkmark;</td>
+          </tr>
+          <tr class="filled">
+            <td>6</td>
+            <td>2:45</td>
+            <td style="text-align:left; padding-left:2mm;">&darr; 24500&rarr;24470</td>
+            <td>P</td>
+            <td style="text-align:left; padding-left:2mm;">Tiny candles, LL not broken</td>
+            <td>24465</td>
+            <td style="color:#2e7d32;">Held</td>
+            <td style="color:#2e7d32;">&checkmark;</td>
+          </tr>
+          <tr><td>7</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>8</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="tally">
+    <span class="filled">Pause calls: 3 / 4 correct (75%)</span>
+    <span class="filled">Reversal calls: 2 / 2 correct (100%)</span>
+  </div>
+
+  <div class="section" style="margin-top:4mm;">
+    <div class="section-body">
+      <div class="row"><div class="field"><label>Pattern I noticed:</label>
+        <span class="filled">Reversals always had bigger candle body than anything in the pause</span>
+      </div></div>
+      <div class="row"><div class="field"><label>What fooled me:</label>
+        <span class="filled">#4 &mdash; assumed pullback after strong move, but it was exhaustion. Body size was key clue I missed.</span>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="tip-box">
+    <strong>Notice the separate tallies:</strong> Pause accuracy (75%) and Reversal accuracy (100%) 
+    are tracked separately because they're different skills. Most traders are better at one &mdash; 
+    knowing which you're weak at tells you where to focus next session.
+  </div>
+
+  <div class="page-foot">SAMPLE &mdash; Do not print for daily use (reference only)</div>
+</div>
+
+
 
 </body>
 </html>

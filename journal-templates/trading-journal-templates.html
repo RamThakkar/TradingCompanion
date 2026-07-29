@@ -27,7 +27,6 @@ body {
   border-radius: 4px;
   page-break-after: always;
   position: relative;
-  overflow: hidden;
 }
 
 @media print {
@@ -51,8 +50,8 @@ body {
 /* === PAGE HEADER === */
 .page-title {
   text-align: center;
-  margin-bottom: 5mm;
-  padding-bottom: 4mm;
+  margin-bottom: 3mm;
+  padding-bottom: 3mm;
   border-bottom: 2px solid #e8e8f0;
   position: relative;
 }
@@ -77,14 +76,14 @@ body {
 .section {
   border: 1px solid #e4e6f0;
   border-radius: 8px;
-  margin-bottom: 3.5mm;
+  margin-bottom: 2.5mm;
   overflow: hidden;
   box-shadow: 0 1px 3px rgba(102, 126, 234, 0.06);
 }
 .section-head {
   background: linear-gradient(135deg, #667eea, #764ba2);
   color: #fff;
-  padding: 2.5mm 4mm;
+  padding: 2mm 4mm;
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 1.2px;
@@ -98,7 +97,7 @@ body {
   opacity: 0.9;
 }
 .section-body {
-  padding: 3mm 4mm;
+  padding: 2.5mm 4mm;
   background: #fafbff;
 }
 .section-alt .section-body {
@@ -110,8 +109,8 @@ body {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 2mm 5mm;
-  margin-bottom: 2.5mm;
+  gap: 1.5mm 5mm;
+  margin-bottom: 2mm;
 }
 .row:last-child { margin-bottom: 0; }
 .field {
@@ -276,15 +275,12 @@ table tr:last-child td:last-child { border-radius: 0 0 6px 0; }
 
 /* === FOOTER === */
 .page-foot {
-  position: absolute;
-  bottom: 6mm;
-  left: 14mm;
-  right: 14mm;
   text-align: center;
   font-size: 7.5px;
   color: #aaa;
   border-top: 1px solid #eee;
   padding-top: 2mm;
+  margin-top: 3mm;
   letter-spacing: 0.5px;
 }
 
@@ -294,18 +290,18 @@ table tr:last-child td:last-child { border-radius: 0 0 6px 0; }
   border: 1.5px solid #42a5f5;
   border-left: 4px solid #1e88e5;
   border-radius: 8px;
-  padding: 2.5mm 4mm;
-  margin-bottom: 3.5mm;
-  min-height: 14mm;
+  padding: 2mm 4mm;
+  margin-bottom: 2.5mm;
+  min-height: 12mm;
 }
 .note-box-bottom {
   background: linear-gradient(135deg, #fce4ec, #fff3e0);
   border: 1.5px solid #ef5350;
   border-left: 4px solid #e53935;
   border-radius: 8px;
-  padding: 2.5mm 4mm;
-  margin-top: 3.5mm;
-  min-height: 14mm;
+  padding: 2mm 4mm;
+  margin-top: 2.5mm;
+  min-height: 12mm;
 }
 .note-box-top .note-label,
 .note-box-bottom .note-label {
@@ -447,7 +443,7 @@ table tr:last-child td:last-child { border-radius: 0 0 6px 0; }
 .sketch-area {
   border: 1.5px dashed #c5c8e8;
   border-radius: 8px;
-  min-height: 40mm;
+  min-height: 28mm;
   background: linear-gradient(135deg, #fafbff, #f8f0ff08);
   position: relative;
 }
@@ -807,14 +803,12 @@ table tr:last-child td:last-child { border-radius: 0 0 6px 0; }
   <div class="section">
     <div class="section-head"><span class="icon">&#9998;</span> Reflection</div>
     <div class="section-body">
-      <div class="row"><div class="field"><label>3 things I noticed:</label></div></div>
       <div class="row"><div class="field"><label>1)</label><span class="line line-xl"></span></div></div>
       <div class="row"><div class="field"><label>2)</label><span class="line line-xl"></span></div></div>
       <div class="row"><div class="field"><label>3)</label><span class="line line-xl"></span></div></div>
-      <div style="height:2mm"></div>
-      <div class="row"><div class="field"><label>1 Mistake:</label><span class="line line-xl"></span></div></div>
-      <div class="row"><div class="field"><label>1 Good Decision:</label><span class="line line-xl"></span></div></div>
-      <div class="row"><div class="field"><label>Emotion (one word):</label><span class="line"></span></div></div>
+      <div class="row"><div class="field"><label>Mistake:</label><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>Good decision:</label><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>Emotion:</label><span class="line"></span></div></div>
     </div>
   </div>
 

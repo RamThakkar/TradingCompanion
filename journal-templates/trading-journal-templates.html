@@ -30,9 +30,10 @@ body {
   position: relative;
 }
 @media print {
-  body { background: #fff; }
+  body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; color-adjust: exact; }
   .page { margin: 0; box-shadow: none; }
   .no-print { display: none !important; }
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }
 }
 
 /* Decorative top accent */
@@ -111,14 +112,14 @@ body {
 }
 
 /* Color variants */
-.sec-blue .section-head { background: linear-gradient(135deg, #1976d2, #1565c0); }
-.sec-teal .section-head { background: linear-gradient(135deg, #00897b, #00796b); }
-.sec-purple .section-head { background: linear-gradient(135deg, #7b1fa2, #6a1b9a); }
-.sec-orange .section-head { background: linear-gradient(135deg, #e65100, #d84315); }
-.sec-navy .section-head { background: linear-gradient(135deg, #1a237e, #283593); }
-.sec-green .section-head { background: linear-gradient(135deg, #2e7d32, #388e3c); }
-.sec-indigo .section-head { background: linear-gradient(135deg, #3949ab, #303f9f); }
-.sec-pink .section-head { background: linear-gradient(135deg, #ad1457, #c2185b); }
+.sec-blue .section-head { background: linear-gradient(135deg, #1976d2, #1565c0); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sec-teal .section-head { background: linear-gradient(135deg, #00897b, #00796b); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sec-purple .section-head { background: linear-gradient(135deg, #7b1fa2, #6a1b9a); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sec-orange .section-head { background: linear-gradient(135deg, #e65100, #d84315); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sec-navy .section-head { background: linear-gradient(135deg, #1a237e, #283593); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sec-green .section-head { background: linear-gradient(135deg, #2e7d32, #388e3c); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sec-indigo .section-head { background: linear-gradient(135deg, #3949ab, #303f9f); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sec-pink .section-head { background: linear-gradient(135deg, #ad1457, #c2185b); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
 .sec-blue { border-left: 3px solid #1976d2; }
 .sec-teal { border-left: 3px solid #00897b; }
@@ -215,11 +216,11 @@ body {
   height: 4.5mm;
   margin: 0 1.5mm;
 }
-.pivot-r { border-color: #ef9a9a; background: #ffebee; }
+.pivot-r { border-color: #ef9a9a; background: #ffebee; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .pivot-r label { color: #c62828; }
-.pivot-s { border-color: #a5d6a7; background: #e8f5e9; }
+.pivot-s { border-color: #a5d6a7; background: #e8f5e9; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .pivot-s label { color: #2e7d32; }
-.pivot-p { border-color: #b39ddb; background: #ede7f6; }
+.pivot-p { border-color: #b39ddb; background: #ede7f6; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .pivot-p label { color: #4a148c; }
 
 /* ============================
@@ -231,6 +232,8 @@ body {
   padding: 2.5mm 3.5mm;
   background: linear-gradient(135deg, #e8eaf6, #ede7f6);
   margin-top: 1.5mm;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
 
 /* Warning strip */
@@ -244,6 +247,8 @@ body {
   color: #e65100;
   font-weight: 700;
   margin-top: 1.5mm;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
 
 /* ============================
@@ -258,6 +263,8 @@ table th {
   font-size: 7.5px;
   text-align: center;
   letter-spacing: 0.3px;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
 table th:first-child { border-radius: 4px 0 0 0; }
 table th:last-child { border-radius: 0 4px 0 0; }
@@ -324,6 +331,8 @@ table tr:nth-child(even) td { background: #f8f9ff; }
   font-size: 9.5px;
   font-weight: 800;
   color: #1a237e;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
 
 /* ============================
@@ -336,6 +345,8 @@ table tr:nth-child(even) td { background: #f8f9ff; }
   border-radius: 5px;
   padding: 2mm 3.5mm;
   margin-bottom: 2.5mm;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
 .note-box .note-label {
   font-size: 7px;
@@ -453,6 +464,9 @@ table tr:nth-child(even) td { background: #f8f9ff; }
   align-items: center;
   justify-content: center;
   text-align: center;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  color-adjust: exact;
 }
 .cover::before {
   content: '';

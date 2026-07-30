@@ -5889,91 +5889,161 @@ table tr:nth-child(even) td { background: #f8f9ff; }
 <div class="page">
   <div class="page-title">
     <h1>Drill A &mdash; Pause vs Reversal</h1>
-    <div class="sub">Quick reps &bull; 10-15 min &bull; Different past day each time</div>
+    <div class="sub">10-15 min &bull; Chart replay or cover right side &bull; Log BEFORE revealing</div>
   </div>
-  <div class="section"><div class="section-body">
-    <div class="row">
-      <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Chart day:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Index:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>TF:</label><span class="line line-sm"></span></div>
-    </div>
-  </div></div>
+
   <div class="section sec-indigo">
-    <div class="section-body" style="font-size:8.5px;line-height:1.5;">
-      <strong>RULE:</strong> <strong>PAUSE</strong> = structural point intact, small orderly candles. <strong>REVERSAL</strong> = structural point breaks, bigger body, changed character. <em>Don't act until it actually breaks.</em>
+    <div class="section-head">Setup</div>
+    <div class="section-body">
+      <div class="row">
+        <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Chart day used:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Index:</label><span class="pills"><span class="pill">Nifty</span><span class="pill">BNifty</span></span></div>
+        <div class="field"><label>TF:</label><span class="pills"><span class="pill">5m</span><span class="pill">15m</span></span></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Day context (trend/range/volatile?):</label><span class="line line-xl"></span></div>
+      </div>
     </div>
   </div>
+
   <div class="section sec-navy">
-    <div class="section-head">Log &mdash; Call BEFORE revealing</div>
-    <div class="section-body">
-      <table>
-        <thead><tr><th>#</th><th>Time</th><th>Move Before</th><th>P/R</th><th>Reason</th><th>Struct Pt</th><th>H/B</th><th>OK?</th></tr></thead>
+    <div class="section-body" style="font-size:8px;line-height:1.5;background:#e8eaf6;">
+      <strong>THE RULE:</strong> A <strong>PAUSE</strong> keeps the last structural point (HL or LH) intact &mdash; small orderly candles, low volume feel.
+      A <strong>REVERSAL</strong> breaks the structural point decisively &mdash; bigger body, changed character, often increased volume.
+      <em>&rarr; Don&rsquo;t act until the structural point actually breaks.</em>
+    </div>
+  </div>
+
+  <div class="section sec-blue">
+    <div class="section-head">Log &mdash; Write each row BEFORE uncovering next candles</div>
+    <div class="section-body" style="padding:1.5mm 2mm;">
+      <table style="font-size:8px;">
+        <thead>
+          <tr>
+            <th style="width:4%;">#</th>
+            <th style="width:7%;">Time</th>
+            <th style="width:17%;">Move Before Pause</th>
+            <th style="width:8%;">My Call<br>(P/R)</th>
+            <th style="width:20%;">WHY I think so (1 line)</th>
+            <th style="width:12%;">Structural<br>Point (price)</th>
+            <th style="width:16%;">Next 3-5 candles:<br>what happened?</th>
+            <th style="width:8%;">Held /<br>Broke</th>
+            <th style="width:8%;">Correct?</th>
+          </tr>
+        </thead>
         <tbody>
-          <tr><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>2</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>3</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>4</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>6</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>7</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>8</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>2</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>3</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>4</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>6</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
         </tbody>
       </table>
     </div>
   </div>
-  <div class="tally"><span>Pause: ___ / ___ correct</span><span>Reversal: ___ / ___ correct</span></div>
-  <div class="section" style="margin-top:2.5mm;"><div class="section-body">
-    <div class="row"><div class="field"><label>Pattern noticed:</label><span class="line line-xl"></span></div></div>
-    <div class="row"><div class="field"><label>What fooled me:</label><span class="line line-xl"></span></div></div>
-  </div></div>
+
+  <div class="tally">
+    <span>Pause calls: ___ / ___ correct</span>
+    <span>Reversal calls: ___ / ___ correct</span>
+  </div>
+
+  <div class="section sec-pink" style="margin-top:2.5mm;">
+    <div class="section-head">After Drill &mdash; What Did I Learn?</div>
+    <div class="section-body">
+      <div class="row"><div class="field"><label>Pattern I noticed (what did pauses have in common?):</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>What fooled me (why did I get the wrong ones wrong?):</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>One clue I&rsquo;ll watch for next time:</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+    </div>
+  </div>
+
+  <div class="warning-strip" style="margin-top:2mm;">&#9888; Honesty check: Did I write my call BEFORE revealing? Suspiciously perfect scores = cheating yourself.</div>
+
   <div class="page-foot">Drill A &mdash; Page 1 of 10 &bull; Page 53</div>
 </div>
-
-
 
 <!-- ====== DRILL A: PAGE 2 of 10 ====== -->
 <div class="page">
   <div class="page-title">
     <h1>Drill A &mdash; Pause vs Reversal</h1>
-    <div class="sub">Quick reps &bull; 10-15 min &bull; Different past day each time</div>
+    <div class="sub">10-15 min &bull; Chart replay or cover right side &bull; Log BEFORE revealing</div>
   </div>
-  <div class="section"><div class="section-body">
-    <div class="row">
-      <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Chart day:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Index:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>TF:</label><span class="line line-sm"></span></div>
-    </div>
-  </div></div>
+
   <div class="section sec-indigo">
-    <div class="section-body" style="font-size:8.5px;line-height:1.5;">
-      <strong>RULE:</strong> <strong>PAUSE</strong> = structural point intact, small orderly candles. <strong>REVERSAL</strong> = structural point breaks, bigger body, changed character. <em>Don&rsquo;t act until it actually breaks.</em>
+    <div class="section-head">Setup</div>
+    <div class="section-body">
+      <div class="row">
+        <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Chart day used:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Index:</label><span class="pills"><span class="pill">Nifty</span><span class="pill">BNifty</span></span></div>
+        <div class="field"><label>TF:</label><span class="pills"><span class="pill">5m</span><span class="pill">15m</span></span></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Day context (trend/range/volatile?):</label><span class="line line-xl"></span></div>
+      </div>
     </div>
   </div>
+
   <div class="section sec-navy">
-    <div class="section-head">Log &mdash; Call BEFORE revealing</div>
-    <div class="section-body">
-      <table>
-        <thead><tr><th>#</th><th>Time</th><th>Move Before</th><th>P/R</th><th>Reason</th><th>Struct Pt</th><th>H/B</th><th>OK?</th></tr></thead>
+    <div class="section-body" style="font-size:8px;line-height:1.5;background:#e8eaf6;">
+      <strong>THE RULE:</strong> A <strong>PAUSE</strong> keeps the last structural point (HL or LH) intact &mdash; small orderly candles, low volume feel.
+      A <strong>REVERSAL</strong> breaks the structural point decisively &mdash; bigger body, changed character, often increased volume.
+      <em>&rarr; Don&rsquo;t act until the structural point actually breaks.</em>
+    </div>
+  </div>
+
+  <div class="section sec-blue">
+    <div class="section-head">Log &mdash; Write each row BEFORE uncovering next candles</div>
+    <div class="section-body" style="padding:1.5mm 2mm;">
+      <table style="font-size:8px;">
+        <thead>
+          <tr>
+            <th style="width:4%;">#</th>
+            <th style="width:7%;">Time</th>
+            <th style="width:17%;">Move Before Pause</th>
+            <th style="width:8%;">My Call<br>(P/R)</th>
+            <th style="width:20%;">WHY I think so (1 line)</th>
+            <th style="width:12%;">Structural<br>Point (price)</th>
+            <th style="width:16%;">Next 3-5 candles:<br>what happened?</th>
+            <th style="width:8%;">Held /<br>Broke</th>
+            <th style="width:8%;">Correct?</th>
+          </tr>
+        </thead>
         <tbody>
-          <tr><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>2</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>3</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>4</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>6</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>7</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>8</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>2</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>3</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>4</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>6</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
         </tbody>
       </table>
     </div>
   </div>
-  <div class="tally"><span>Pause: ___ / ___ correct</span><span>Reversal: ___ / ___ correct</span></div>
-  <div class="section" style="margin-top:2.5mm;"><div class="section-body">
-    <div class="row"><div class="field"><label>Pattern noticed:</label><span class="line line-xl"></span></div></div>
-    <div class="row"><div class="field"><label>What fooled me:</label><span class="line line-xl"></span></div></div>
-  </div></div>
+
+  <div class="tally">
+    <span>Pause calls: ___ / ___ correct</span>
+    <span>Reversal calls: ___ / ___ correct</span>
+  </div>
+
+  <div class="section sec-pink" style="margin-top:2.5mm;">
+    <div class="section-head">After Drill &mdash; What Did I Learn?</div>
+    <div class="section-body">
+      <div class="row"><div class="field"><label>Pattern I noticed (what did pauses have in common?):</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>What fooled me (why did I get the wrong ones wrong?):</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>One clue I&rsquo;ll watch for next time:</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+    </div>
+  </div>
+
+  <div class="warning-strip" style="margin-top:2mm;">&#9888; Honesty check: Did I write my call BEFORE revealing? Suspiciously perfect scores = cheating yourself.</div>
+
   <div class="page-foot">Drill A &mdash; Page 2 of 10 &bull; Page 54</div>
 </div>
 
@@ -5981,44 +6051,80 @@ table tr:nth-child(even) td { background: #f8f9ff; }
 <div class="page">
   <div class="page-title">
     <h1>Drill A &mdash; Pause vs Reversal</h1>
-    <div class="sub">Quick reps &bull; 10-15 min &bull; Different past day each time</div>
+    <div class="sub">10-15 min &bull; Chart replay or cover right side &bull; Log BEFORE revealing</div>
   </div>
-  <div class="section"><div class="section-body">
-    <div class="row">
-      <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Chart day:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Index:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>TF:</label><span class="line line-sm"></span></div>
-    </div>
-  </div></div>
+
   <div class="section sec-indigo">
-    <div class="section-body" style="font-size:8.5px;line-height:1.5;">
-      <strong>RULE:</strong> <strong>PAUSE</strong> = structural point intact, small orderly candles. <strong>REVERSAL</strong> = structural point breaks, bigger body, changed character. <em>Don&rsquo;t act until it actually breaks.</em>
+    <div class="section-head">Setup</div>
+    <div class="section-body">
+      <div class="row">
+        <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Chart day used:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Index:</label><span class="pills"><span class="pill">Nifty</span><span class="pill">BNifty</span></span></div>
+        <div class="field"><label>TF:</label><span class="pills"><span class="pill">5m</span><span class="pill">15m</span></span></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Day context (trend/range/volatile?):</label><span class="line line-xl"></span></div>
+      </div>
     </div>
   </div>
+
   <div class="section sec-navy">
-    <div class="section-head">Log &mdash; Call BEFORE revealing</div>
-    <div class="section-body">
-      <table>
-        <thead><tr><th>#</th><th>Time</th><th>Move Before</th><th>P/R</th><th>Reason</th><th>Struct Pt</th><th>H/B</th><th>OK?</th></tr></thead>
+    <div class="section-body" style="font-size:8px;line-height:1.5;background:#e8eaf6;">
+      <strong>THE RULE:</strong> A <strong>PAUSE</strong> keeps the last structural point (HL or LH) intact &mdash; small orderly candles, low volume feel.
+      A <strong>REVERSAL</strong> breaks the structural point decisively &mdash; bigger body, changed character, often increased volume.
+      <em>&rarr; Don&rsquo;t act until the structural point actually breaks.</em>
+    </div>
+  </div>
+
+  <div class="section sec-blue">
+    <div class="section-head">Log &mdash; Write each row BEFORE uncovering next candles</div>
+    <div class="section-body" style="padding:1.5mm 2mm;">
+      <table style="font-size:8px;">
+        <thead>
+          <tr>
+            <th style="width:4%;">#</th>
+            <th style="width:7%;">Time</th>
+            <th style="width:17%;">Move Before Pause</th>
+            <th style="width:8%;">My Call<br>(P/R)</th>
+            <th style="width:20%;">WHY I think so (1 line)</th>
+            <th style="width:12%;">Structural<br>Point (price)</th>
+            <th style="width:16%;">Next 3-5 candles:<br>what happened?</th>
+            <th style="width:8%;">Held /<br>Broke</th>
+            <th style="width:8%;">Correct?</th>
+          </tr>
+        </thead>
         <tbody>
-          <tr><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>2</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>3</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>4</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>6</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>7</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>8</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>2</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>3</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>4</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>6</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
         </tbody>
       </table>
     </div>
   </div>
-  <div class="tally"><span>Pause: ___ / ___ correct</span><span>Reversal: ___ / ___ correct</span></div>
-  <div class="section" style="margin-top:2.5mm;"><div class="section-body">
-    <div class="row"><div class="field"><label>Pattern noticed:</label><span class="line line-xl"></span></div></div>
-    <div class="row"><div class="field"><label>What fooled me:</label><span class="line line-xl"></span></div></div>
-  </div></div>
+
+  <div class="tally">
+    <span>Pause calls: ___ / ___ correct</span>
+    <span>Reversal calls: ___ / ___ correct</span>
+  </div>
+
+  <div class="section sec-pink" style="margin-top:2.5mm;">
+    <div class="section-head">After Drill &mdash; What Did I Learn?</div>
+    <div class="section-body">
+      <div class="row"><div class="field"><label>Pattern I noticed (what did pauses have in common?):</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>What fooled me (why did I get the wrong ones wrong?):</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>One clue I&rsquo;ll watch for next time:</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+    </div>
+  </div>
+
+  <div class="warning-strip" style="margin-top:2mm;">&#9888; Honesty check: Did I write my call BEFORE revealing? Suspiciously perfect scores = cheating yourself.</div>
+
   <div class="page-foot">Drill A &mdash; Page 3 of 10 &bull; Page 55</div>
 </div>
 
@@ -6026,44 +6132,80 @@ table tr:nth-child(even) td { background: #f8f9ff; }
 <div class="page">
   <div class="page-title">
     <h1>Drill A &mdash; Pause vs Reversal</h1>
-    <div class="sub">Quick reps &bull; 10-15 min &bull; Different past day each time</div>
+    <div class="sub">10-15 min &bull; Chart replay or cover right side &bull; Log BEFORE revealing</div>
   </div>
-  <div class="section"><div class="section-body">
-    <div class="row">
-      <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Chart day:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Index:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>TF:</label><span class="line line-sm"></span></div>
-    </div>
-  </div></div>
+
   <div class="section sec-indigo">
-    <div class="section-body" style="font-size:8.5px;line-height:1.5;">
-      <strong>RULE:</strong> <strong>PAUSE</strong> = structural point intact, small orderly candles. <strong>REVERSAL</strong> = structural point breaks, bigger body, changed character. <em>Don&rsquo;t act until it actually breaks.</em>
+    <div class="section-head">Setup</div>
+    <div class="section-body">
+      <div class="row">
+        <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Chart day used:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Index:</label><span class="pills"><span class="pill">Nifty</span><span class="pill">BNifty</span></span></div>
+        <div class="field"><label>TF:</label><span class="pills"><span class="pill">5m</span><span class="pill">15m</span></span></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Day context (trend/range/volatile?):</label><span class="line line-xl"></span></div>
+      </div>
     </div>
   </div>
+
   <div class="section sec-navy">
-    <div class="section-head">Log &mdash; Call BEFORE revealing</div>
-    <div class="section-body">
-      <table>
-        <thead><tr><th>#</th><th>Time</th><th>Move Before</th><th>P/R</th><th>Reason</th><th>Struct Pt</th><th>H/B</th><th>OK?</th></tr></thead>
+    <div class="section-body" style="font-size:8px;line-height:1.5;background:#e8eaf6;">
+      <strong>THE RULE:</strong> A <strong>PAUSE</strong> keeps the last structural point (HL or LH) intact &mdash; small orderly candles, low volume feel.
+      A <strong>REVERSAL</strong> breaks the structural point decisively &mdash; bigger body, changed character, often increased volume.
+      <em>&rarr; Don&rsquo;t act until the structural point actually breaks.</em>
+    </div>
+  </div>
+
+  <div class="section sec-blue">
+    <div class="section-head">Log &mdash; Write each row BEFORE uncovering next candles</div>
+    <div class="section-body" style="padding:1.5mm 2mm;">
+      <table style="font-size:8px;">
+        <thead>
+          <tr>
+            <th style="width:4%;">#</th>
+            <th style="width:7%;">Time</th>
+            <th style="width:17%;">Move Before Pause</th>
+            <th style="width:8%;">My Call<br>(P/R)</th>
+            <th style="width:20%;">WHY I think so (1 line)</th>
+            <th style="width:12%;">Structural<br>Point (price)</th>
+            <th style="width:16%;">Next 3-5 candles:<br>what happened?</th>
+            <th style="width:8%;">Held /<br>Broke</th>
+            <th style="width:8%;">Correct?</th>
+          </tr>
+        </thead>
         <tbody>
-          <tr><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>2</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>3</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>4</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>6</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>7</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>8</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>2</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>3</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>4</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>6</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
         </tbody>
       </table>
     </div>
   </div>
-  <div class="tally"><span>Pause: ___ / ___ correct</span><span>Reversal: ___ / ___ correct</span></div>
-  <div class="section" style="margin-top:2.5mm;"><div class="section-body">
-    <div class="row"><div class="field"><label>Pattern noticed:</label><span class="line line-xl"></span></div></div>
-    <div class="row"><div class="field"><label>What fooled me:</label><span class="line line-xl"></span></div></div>
-  </div></div>
+
+  <div class="tally">
+    <span>Pause calls: ___ / ___ correct</span>
+    <span>Reversal calls: ___ / ___ correct</span>
+  </div>
+
+  <div class="section sec-pink" style="margin-top:2.5mm;">
+    <div class="section-head">After Drill &mdash; What Did I Learn?</div>
+    <div class="section-body">
+      <div class="row"><div class="field"><label>Pattern I noticed (what did pauses have in common?):</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>What fooled me (why did I get the wrong ones wrong?):</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>One clue I&rsquo;ll watch for next time:</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+    </div>
+  </div>
+
+  <div class="warning-strip" style="margin-top:2mm;">&#9888; Honesty check: Did I write my call BEFORE revealing? Suspiciously perfect scores = cheating yourself.</div>
+
   <div class="page-foot">Drill A &mdash; Page 4 of 10 &bull; Page 56</div>
 </div>
 
@@ -6071,44 +6213,80 @@ table tr:nth-child(even) td { background: #f8f9ff; }
 <div class="page">
   <div class="page-title">
     <h1>Drill A &mdash; Pause vs Reversal</h1>
-    <div class="sub">Quick reps &bull; 10-15 min &bull; Different past day each time</div>
+    <div class="sub">10-15 min &bull; Chart replay or cover right side &bull; Log BEFORE revealing</div>
   </div>
-  <div class="section"><div class="section-body">
-    <div class="row">
-      <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Chart day:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Index:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>TF:</label><span class="line line-sm"></span></div>
-    </div>
-  </div></div>
+
   <div class="section sec-indigo">
-    <div class="section-body" style="font-size:8.5px;line-height:1.5;">
-      <strong>RULE:</strong> <strong>PAUSE</strong> = structural point intact, small orderly candles. <strong>REVERSAL</strong> = structural point breaks, bigger body, changed character. <em>Don&rsquo;t act until it actually breaks.</em>
+    <div class="section-head">Setup</div>
+    <div class="section-body">
+      <div class="row">
+        <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Chart day used:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Index:</label><span class="pills"><span class="pill">Nifty</span><span class="pill">BNifty</span></span></div>
+        <div class="field"><label>TF:</label><span class="pills"><span class="pill">5m</span><span class="pill">15m</span></span></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Day context (trend/range/volatile?):</label><span class="line line-xl"></span></div>
+      </div>
     </div>
   </div>
+
   <div class="section sec-navy">
-    <div class="section-head">Log &mdash; Call BEFORE revealing</div>
-    <div class="section-body">
-      <table>
-        <thead><tr><th>#</th><th>Time</th><th>Move Before</th><th>P/R</th><th>Reason</th><th>Struct Pt</th><th>H/B</th><th>OK?</th></tr></thead>
+    <div class="section-body" style="font-size:8px;line-height:1.5;background:#e8eaf6;">
+      <strong>THE RULE:</strong> A <strong>PAUSE</strong> keeps the last structural point (HL or LH) intact &mdash; small orderly candles, low volume feel.
+      A <strong>REVERSAL</strong> breaks the structural point decisively &mdash; bigger body, changed character, often increased volume.
+      <em>&rarr; Don&rsquo;t act until the structural point actually breaks.</em>
+    </div>
+  </div>
+
+  <div class="section sec-blue">
+    <div class="section-head">Log &mdash; Write each row BEFORE uncovering next candles</div>
+    <div class="section-body" style="padding:1.5mm 2mm;">
+      <table style="font-size:8px;">
+        <thead>
+          <tr>
+            <th style="width:4%;">#</th>
+            <th style="width:7%;">Time</th>
+            <th style="width:17%;">Move Before Pause</th>
+            <th style="width:8%;">My Call<br>(P/R)</th>
+            <th style="width:20%;">WHY I think so (1 line)</th>
+            <th style="width:12%;">Structural<br>Point (price)</th>
+            <th style="width:16%;">Next 3-5 candles:<br>what happened?</th>
+            <th style="width:8%;">Held /<br>Broke</th>
+            <th style="width:8%;">Correct?</th>
+          </tr>
+        </thead>
         <tbody>
-          <tr><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>2</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>3</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>4</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>6</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>7</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>8</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>2</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>3</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>4</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>6</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
         </tbody>
       </table>
     </div>
   </div>
-  <div class="tally"><span>Pause: ___ / ___ correct</span><span>Reversal: ___ / ___ correct</span></div>
-  <div class="section" style="margin-top:2.5mm;"><div class="section-body">
-    <div class="row"><div class="field"><label>Pattern noticed:</label><span class="line line-xl"></span></div></div>
-    <div class="row"><div class="field"><label>What fooled me:</label><span class="line line-xl"></span></div></div>
-  </div></div>
+
+  <div class="tally">
+    <span>Pause calls: ___ / ___ correct</span>
+    <span>Reversal calls: ___ / ___ correct</span>
+  </div>
+
+  <div class="section sec-pink" style="margin-top:2.5mm;">
+    <div class="section-head">After Drill &mdash; What Did I Learn?</div>
+    <div class="section-body">
+      <div class="row"><div class="field"><label>Pattern I noticed (what did pauses have in common?):</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>What fooled me (why did I get the wrong ones wrong?):</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>One clue I&rsquo;ll watch for next time:</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+    </div>
+  </div>
+
+  <div class="warning-strip" style="margin-top:2mm;">&#9888; Honesty check: Did I write my call BEFORE revealing? Suspiciously perfect scores = cheating yourself.</div>
+
   <div class="page-foot">Drill A &mdash; Page 5 of 10 &bull; Page 57</div>
 </div>
 
@@ -6116,44 +6294,80 @@ table tr:nth-child(even) td { background: #f8f9ff; }
 <div class="page">
   <div class="page-title">
     <h1>Drill A &mdash; Pause vs Reversal</h1>
-    <div class="sub">Quick reps &bull; 10-15 min &bull; Different past day each time</div>
+    <div class="sub">10-15 min &bull; Chart replay or cover right side &bull; Log BEFORE revealing</div>
   </div>
-  <div class="section"><div class="section-body">
-    <div class="row">
-      <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Chart day:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Index:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>TF:</label><span class="line line-sm"></span></div>
-    </div>
-  </div></div>
+
   <div class="section sec-indigo">
-    <div class="section-body" style="font-size:8.5px;line-height:1.5;">
-      <strong>RULE:</strong> <strong>PAUSE</strong> = structural point intact, small orderly candles. <strong>REVERSAL</strong> = structural point breaks, bigger body, changed character. <em>Don&rsquo;t act until it actually breaks.</em>
+    <div class="section-head">Setup</div>
+    <div class="section-body">
+      <div class="row">
+        <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Chart day used:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Index:</label><span class="pills"><span class="pill">Nifty</span><span class="pill">BNifty</span></span></div>
+        <div class="field"><label>TF:</label><span class="pills"><span class="pill">5m</span><span class="pill">15m</span></span></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Day context (trend/range/volatile?):</label><span class="line line-xl"></span></div>
+      </div>
     </div>
   </div>
+
   <div class="section sec-navy">
-    <div class="section-head">Log &mdash; Call BEFORE revealing</div>
-    <div class="section-body">
-      <table>
-        <thead><tr><th>#</th><th>Time</th><th>Move Before</th><th>P/R</th><th>Reason</th><th>Struct Pt</th><th>H/B</th><th>OK?</th></tr></thead>
+    <div class="section-body" style="font-size:8px;line-height:1.5;background:#e8eaf6;">
+      <strong>THE RULE:</strong> A <strong>PAUSE</strong> keeps the last structural point (HL or LH) intact &mdash; small orderly candles, low volume feel.
+      A <strong>REVERSAL</strong> breaks the structural point decisively &mdash; bigger body, changed character, often increased volume.
+      <em>&rarr; Don&rsquo;t act until the structural point actually breaks.</em>
+    </div>
+  </div>
+
+  <div class="section sec-blue">
+    <div class="section-head">Log &mdash; Write each row BEFORE uncovering next candles</div>
+    <div class="section-body" style="padding:1.5mm 2mm;">
+      <table style="font-size:8px;">
+        <thead>
+          <tr>
+            <th style="width:4%;">#</th>
+            <th style="width:7%;">Time</th>
+            <th style="width:17%;">Move Before Pause</th>
+            <th style="width:8%;">My Call<br>(P/R)</th>
+            <th style="width:20%;">WHY I think so (1 line)</th>
+            <th style="width:12%;">Structural<br>Point (price)</th>
+            <th style="width:16%;">Next 3-5 candles:<br>what happened?</th>
+            <th style="width:8%;">Held /<br>Broke</th>
+            <th style="width:8%;">Correct?</th>
+          </tr>
+        </thead>
         <tbody>
-          <tr><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>2</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>3</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>4</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>6</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>7</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>8</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>2</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>3</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>4</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>6</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
         </tbody>
       </table>
     </div>
   </div>
-  <div class="tally"><span>Pause: ___ / ___ correct</span><span>Reversal: ___ / ___ correct</span></div>
-  <div class="section" style="margin-top:2.5mm;"><div class="section-body">
-    <div class="row"><div class="field"><label>Pattern noticed:</label><span class="line line-xl"></span></div></div>
-    <div class="row"><div class="field"><label>What fooled me:</label><span class="line line-xl"></span></div></div>
-  </div></div>
+
+  <div class="tally">
+    <span>Pause calls: ___ / ___ correct</span>
+    <span>Reversal calls: ___ / ___ correct</span>
+  </div>
+
+  <div class="section sec-pink" style="margin-top:2.5mm;">
+    <div class="section-head">After Drill &mdash; What Did I Learn?</div>
+    <div class="section-body">
+      <div class="row"><div class="field"><label>Pattern I noticed (what did pauses have in common?):</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>What fooled me (why did I get the wrong ones wrong?):</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>One clue I&rsquo;ll watch for next time:</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+    </div>
+  </div>
+
+  <div class="warning-strip" style="margin-top:2mm;">&#9888; Honesty check: Did I write my call BEFORE revealing? Suspiciously perfect scores = cheating yourself.</div>
+
   <div class="page-foot">Drill A &mdash; Page 6 of 10 &bull; Page 58</div>
 </div>
 
@@ -6161,44 +6375,80 @@ table tr:nth-child(even) td { background: #f8f9ff; }
 <div class="page">
   <div class="page-title">
     <h1>Drill A &mdash; Pause vs Reversal</h1>
-    <div class="sub">Quick reps &bull; 10-15 min &bull; Different past day each time</div>
+    <div class="sub">10-15 min &bull; Chart replay or cover right side &bull; Log BEFORE revealing</div>
   </div>
-  <div class="section"><div class="section-body">
-    <div class="row">
-      <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Chart day:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Index:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>TF:</label><span class="line line-sm"></span></div>
-    </div>
-  </div></div>
+
   <div class="section sec-indigo">
-    <div class="section-body" style="font-size:8.5px;line-height:1.5;">
-      <strong>RULE:</strong> <strong>PAUSE</strong> = structural point intact, small orderly candles. <strong>REVERSAL</strong> = structural point breaks, bigger body, changed character. <em>Don&rsquo;t act until it actually breaks.</em>
+    <div class="section-head">Setup</div>
+    <div class="section-body">
+      <div class="row">
+        <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Chart day used:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Index:</label><span class="pills"><span class="pill">Nifty</span><span class="pill">BNifty</span></span></div>
+        <div class="field"><label>TF:</label><span class="pills"><span class="pill">5m</span><span class="pill">15m</span></span></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Day context (trend/range/volatile?):</label><span class="line line-xl"></span></div>
+      </div>
     </div>
   </div>
+
   <div class="section sec-navy">
-    <div class="section-head">Log &mdash; Call BEFORE revealing</div>
-    <div class="section-body">
-      <table>
-        <thead><tr><th>#</th><th>Time</th><th>Move Before</th><th>P/R</th><th>Reason</th><th>Struct Pt</th><th>H/B</th><th>OK?</th></tr></thead>
+    <div class="section-body" style="font-size:8px;line-height:1.5;background:#e8eaf6;">
+      <strong>THE RULE:</strong> A <strong>PAUSE</strong> keeps the last structural point (HL or LH) intact &mdash; small orderly candles, low volume feel.
+      A <strong>REVERSAL</strong> breaks the structural point decisively &mdash; bigger body, changed character, often increased volume.
+      <em>&rarr; Don&rsquo;t act until the structural point actually breaks.</em>
+    </div>
+  </div>
+
+  <div class="section sec-blue">
+    <div class="section-head">Log &mdash; Write each row BEFORE uncovering next candles</div>
+    <div class="section-body" style="padding:1.5mm 2mm;">
+      <table style="font-size:8px;">
+        <thead>
+          <tr>
+            <th style="width:4%;">#</th>
+            <th style="width:7%;">Time</th>
+            <th style="width:17%;">Move Before Pause</th>
+            <th style="width:8%;">My Call<br>(P/R)</th>
+            <th style="width:20%;">WHY I think so (1 line)</th>
+            <th style="width:12%;">Structural<br>Point (price)</th>
+            <th style="width:16%;">Next 3-5 candles:<br>what happened?</th>
+            <th style="width:8%;">Held /<br>Broke</th>
+            <th style="width:8%;">Correct?</th>
+          </tr>
+        </thead>
         <tbody>
-          <tr><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>2</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>3</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>4</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>6</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>7</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>8</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>2</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>3</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>4</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>6</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
         </tbody>
       </table>
     </div>
   </div>
-  <div class="tally"><span>Pause: ___ / ___ correct</span><span>Reversal: ___ / ___ correct</span></div>
-  <div class="section" style="margin-top:2.5mm;"><div class="section-body">
-    <div class="row"><div class="field"><label>Pattern noticed:</label><span class="line line-xl"></span></div></div>
-    <div class="row"><div class="field"><label>What fooled me:</label><span class="line line-xl"></span></div></div>
-  </div></div>
+
+  <div class="tally">
+    <span>Pause calls: ___ / ___ correct</span>
+    <span>Reversal calls: ___ / ___ correct</span>
+  </div>
+
+  <div class="section sec-pink" style="margin-top:2.5mm;">
+    <div class="section-head">After Drill &mdash; What Did I Learn?</div>
+    <div class="section-body">
+      <div class="row"><div class="field"><label>Pattern I noticed (what did pauses have in common?):</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>What fooled me (why did I get the wrong ones wrong?):</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>One clue I&rsquo;ll watch for next time:</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+    </div>
+  </div>
+
+  <div class="warning-strip" style="margin-top:2mm;">&#9888; Honesty check: Did I write my call BEFORE revealing? Suspiciously perfect scores = cheating yourself.</div>
+
   <div class="page-foot">Drill A &mdash; Page 7 of 10 &bull; Page 59</div>
 </div>
 
@@ -6206,44 +6456,80 @@ table tr:nth-child(even) td { background: #f8f9ff; }
 <div class="page">
   <div class="page-title">
     <h1>Drill A &mdash; Pause vs Reversal</h1>
-    <div class="sub">Quick reps &bull; 10-15 min &bull; Different past day each time</div>
+    <div class="sub">10-15 min &bull; Chart replay or cover right side &bull; Log BEFORE revealing</div>
   </div>
-  <div class="section"><div class="section-body">
-    <div class="row">
-      <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Chart day:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Index:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>TF:</label><span class="line line-sm"></span></div>
-    </div>
-  </div></div>
+
   <div class="section sec-indigo">
-    <div class="section-body" style="font-size:8.5px;line-height:1.5;">
-      <strong>RULE:</strong> <strong>PAUSE</strong> = structural point intact, small orderly candles. <strong>REVERSAL</strong> = structural point breaks, bigger body, changed character. <em>Don&rsquo;t act until it actually breaks.</em>
+    <div class="section-head">Setup</div>
+    <div class="section-body">
+      <div class="row">
+        <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Chart day used:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Index:</label><span class="pills"><span class="pill">Nifty</span><span class="pill">BNifty</span></span></div>
+        <div class="field"><label>TF:</label><span class="pills"><span class="pill">5m</span><span class="pill">15m</span></span></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Day context (trend/range/volatile?):</label><span class="line line-xl"></span></div>
+      </div>
     </div>
   </div>
+
   <div class="section sec-navy">
-    <div class="section-head">Log &mdash; Call BEFORE revealing</div>
-    <div class="section-body">
-      <table>
-        <thead><tr><th>#</th><th>Time</th><th>Move Before</th><th>P/R</th><th>Reason</th><th>Struct Pt</th><th>H/B</th><th>OK?</th></tr></thead>
+    <div class="section-body" style="font-size:8px;line-height:1.5;background:#e8eaf6;">
+      <strong>THE RULE:</strong> A <strong>PAUSE</strong> keeps the last structural point (HL or LH) intact &mdash; small orderly candles, low volume feel.
+      A <strong>REVERSAL</strong> breaks the structural point decisively &mdash; bigger body, changed character, often increased volume.
+      <em>&rarr; Don&rsquo;t act until the structural point actually breaks.</em>
+    </div>
+  </div>
+
+  <div class="section sec-blue">
+    <div class="section-head">Log &mdash; Write each row BEFORE uncovering next candles</div>
+    <div class="section-body" style="padding:1.5mm 2mm;">
+      <table style="font-size:8px;">
+        <thead>
+          <tr>
+            <th style="width:4%;">#</th>
+            <th style="width:7%;">Time</th>
+            <th style="width:17%;">Move Before Pause</th>
+            <th style="width:8%;">My Call<br>(P/R)</th>
+            <th style="width:20%;">WHY I think so (1 line)</th>
+            <th style="width:12%;">Structural<br>Point (price)</th>
+            <th style="width:16%;">Next 3-5 candles:<br>what happened?</th>
+            <th style="width:8%;">Held /<br>Broke</th>
+            <th style="width:8%;">Correct?</th>
+          </tr>
+        </thead>
         <tbody>
-          <tr><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>2</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>3</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>4</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>6</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>7</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>8</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>2</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>3</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>4</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>6</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
         </tbody>
       </table>
     </div>
   </div>
-  <div class="tally"><span>Pause: ___ / ___ correct</span><span>Reversal: ___ / ___ correct</span></div>
-  <div class="section" style="margin-top:2.5mm;"><div class="section-body">
-    <div class="row"><div class="field"><label>Pattern noticed:</label><span class="line line-xl"></span></div></div>
-    <div class="row"><div class="field"><label>What fooled me:</label><span class="line line-xl"></span></div></div>
-  </div></div>
+
+  <div class="tally">
+    <span>Pause calls: ___ / ___ correct</span>
+    <span>Reversal calls: ___ / ___ correct</span>
+  </div>
+
+  <div class="section sec-pink" style="margin-top:2.5mm;">
+    <div class="section-head">After Drill &mdash; What Did I Learn?</div>
+    <div class="section-body">
+      <div class="row"><div class="field"><label>Pattern I noticed (what did pauses have in common?):</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>What fooled me (why did I get the wrong ones wrong?):</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>One clue I&rsquo;ll watch for next time:</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+    </div>
+  </div>
+
+  <div class="warning-strip" style="margin-top:2mm;">&#9888; Honesty check: Did I write my call BEFORE revealing? Suspiciously perfect scores = cheating yourself.</div>
+
   <div class="page-foot">Drill A &mdash; Page 8 of 10 &bull; Page 60</div>
 </div>
 
@@ -6251,44 +6537,80 @@ table tr:nth-child(even) td { background: #f8f9ff; }
 <div class="page">
   <div class="page-title">
     <h1>Drill A &mdash; Pause vs Reversal</h1>
-    <div class="sub">Quick reps &bull; 10-15 min &bull; Different past day each time</div>
+    <div class="sub">10-15 min &bull; Chart replay or cover right side &bull; Log BEFORE revealing</div>
   </div>
-  <div class="section"><div class="section-body">
-    <div class="row">
-      <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Chart day:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Index:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>TF:</label><span class="line line-sm"></span></div>
-    </div>
-  </div></div>
+
   <div class="section sec-indigo">
-    <div class="section-body" style="font-size:8.5px;line-height:1.5;">
-      <strong>RULE:</strong> <strong>PAUSE</strong> = structural point intact, small orderly candles. <strong>REVERSAL</strong> = structural point breaks, bigger body, changed character. <em>Don&rsquo;t act until it actually breaks.</em>
+    <div class="section-head">Setup</div>
+    <div class="section-body">
+      <div class="row">
+        <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Chart day used:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Index:</label><span class="pills"><span class="pill">Nifty</span><span class="pill">BNifty</span></span></div>
+        <div class="field"><label>TF:</label><span class="pills"><span class="pill">5m</span><span class="pill">15m</span></span></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Day context (trend/range/volatile?):</label><span class="line line-xl"></span></div>
+      </div>
     </div>
   </div>
+
   <div class="section sec-navy">
-    <div class="section-head">Log &mdash; Call BEFORE revealing</div>
-    <div class="section-body">
-      <table>
-        <thead><tr><th>#</th><th>Time</th><th>Move Before</th><th>P/R</th><th>Reason</th><th>Struct Pt</th><th>H/B</th><th>OK?</th></tr></thead>
+    <div class="section-body" style="font-size:8px;line-height:1.5;background:#e8eaf6;">
+      <strong>THE RULE:</strong> A <strong>PAUSE</strong> keeps the last structural point (HL or LH) intact &mdash; small orderly candles, low volume feel.
+      A <strong>REVERSAL</strong> breaks the structural point decisively &mdash; bigger body, changed character, often increased volume.
+      <em>&rarr; Don&rsquo;t act until the structural point actually breaks.</em>
+    </div>
+  </div>
+
+  <div class="section sec-blue">
+    <div class="section-head">Log &mdash; Write each row BEFORE uncovering next candles</div>
+    <div class="section-body" style="padding:1.5mm 2mm;">
+      <table style="font-size:8px;">
+        <thead>
+          <tr>
+            <th style="width:4%;">#</th>
+            <th style="width:7%;">Time</th>
+            <th style="width:17%;">Move Before Pause</th>
+            <th style="width:8%;">My Call<br>(P/R)</th>
+            <th style="width:20%;">WHY I think so (1 line)</th>
+            <th style="width:12%;">Structural<br>Point (price)</th>
+            <th style="width:16%;">Next 3-5 candles:<br>what happened?</th>
+            <th style="width:8%;">Held /<br>Broke</th>
+            <th style="width:8%;">Correct?</th>
+          </tr>
+        </thead>
         <tbody>
-          <tr><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>2</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>3</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>4</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>6</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>7</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>8</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>2</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>3</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>4</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>6</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
         </tbody>
       </table>
     </div>
   </div>
-  <div class="tally"><span>Pause: ___ / ___ correct</span><span>Reversal: ___ / ___ correct</span></div>
-  <div class="section" style="margin-top:2.5mm;"><div class="section-body">
-    <div class="row"><div class="field"><label>Pattern noticed:</label><span class="line line-xl"></span></div></div>
-    <div class="row"><div class="field"><label>What fooled me:</label><span class="line line-xl"></span></div></div>
-  </div></div>
+
+  <div class="tally">
+    <span>Pause calls: ___ / ___ correct</span>
+    <span>Reversal calls: ___ / ___ correct</span>
+  </div>
+
+  <div class="section sec-pink" style="margin-top:2.5mm;">
+    <div class="section-head">After Drill &mdash; What Did I Learn?</div>
+    <div class="section-body">
+      <div class="row"><div class="field"><label>Pattern I noticed (what did pauses have in common?):</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>What fooled me (why did I get the wrong ones wrong?):</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>One clue I&rsquo;ll watch for next time:</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+    </div>
+  </div>
+
+  <div class="warning-strip" style="margin-top:2mm;">&#9888; Honesty check: Did I write my call BEFORE revealing? Suspiciously perfect scores = cheating yourself.</div>
+
   <div class="page-foot">Drill A &mdash; Page 9 of 10 &bull; Page 61</div>
 </div>
 
@@ -6296,44 +6618,80 @@ table tr:nth-child(even) td { background: #f8f9ff; }
 <div class="page">
   <div class="page-title">
     <h1>Drill A &mdash; Pause vs Reversal</h1>
-    <div class="sub">Quick reps &bull; 10-15 min &bull; Different past day each time</div>
+    <div class="sub">10-15 min &bull; Chart replay or cover right side &bull; Log BEFORE revealing</div>
   </div>
-  <div class="section"><div class="section-body">
-    <div class="row">
-      <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Chart day:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Index:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>TF:</label><span class="line line-sm"></span></div>
-    </div>
-  </div></div>
+
   <div class="section sec-indigo">
-    <div class="section-body" style="font-size:8.5px;line-height:1.5;">
-      <strong>RULE:</strong> <strong>PAUSE</strong> = structural point intact, small orderly candles. <strong>REVERSAL</strong> = structural point breaks, bigger body, changed character. <em>Don&rsquo;t act until it actually breaks.</em>
+    <div class="section-head">Setup</div>
+    <div class="section-body">
+      <div class="row">
+        <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Chart day used:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Index:</label><span class="pills"><span class="pill">Nifty</span><span class="pill">BNifty</span></span></div>
+        <div class="field"><label>TF:</label><span class="pills"><span class="pill">5m</span><span class="pill">15m</span></span></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Day context (trend/range/volatile?):</label><span class="line line-xl"></span></div>
+      </div>
     </div>
   </div>
+
   <div class="section sec-navy">
-    <div class="section-head">Log &mdash; Call BEFORE revealing</div>
-    <div class="section-body">
-      <table>
-        <thead><tr><th>#</th><th>Time</th><th>Move Before</th><th>P/R</th><th>Reason</th><th>Struct Pt</th><th>H/B</th><th>OK?</th></tr></thead>
+    <div class="section-body" style="font-size:8px;line-height:1.5;background:#e8eaf6;">
+      <strong>THE RULE:</strong> A <strong>PAUSE</strong> keeps the last structural point (HL or LH) intact &mdash; small orderly candles, low volume feel.
+      A <strong>REVERSAL</strong> breaks the structural point decisively &mdash; bigger body, changed character, often increased volume.
+      <em>&rarr; Don&rsquo;t act until the structural point actually breaks.</em>
+    </div>
+  </div>
+
+  <div class="section sec-blue">
+    <div class="section-head">Log &mdash; Write each row BEFORE uncovering next candles</div>
+    <div class="section-body" style="padding:1.5mm 2mm;">
+      <table style="font-size:8px;">
+        <thead>
+          <tr>
+            <th style="width:4%;">#</th>
+            <th style="width:7%;">Time</th>
+            <th style="width:17%;">Move Before Pause</th>
+            <th style="width:8%;">My Call<br>(P/R)</th>
+            <th style="width:20%;">WHY I think so (1 line)</th>
+            <th style="width:12%;">Structural<br>Point (price)</th>
+            <th style="width:16%;">Next 3-5 candles:<br>what happened?</th>
+            <th style="width:8%;">Held /<br>Broke</th>
+            <th style="width:8%;">Correct?</th>
+          </tr>
+        </thead>
         <tbody>
-          <tr><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>2</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>3</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>4</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>6</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>7</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-          <tr><td>8</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>2</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>3</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>4</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td>6</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
         </tbody>
       </table>
     </div>
   </div>
-  <div class="tally"><span>Pause: ___ / ___ correct</span><span>Reversal: ___ / ___ correct</span></div>
-  <div class="section" style="margin-top:2.5mm;"><div class="section-body">
-    <div class="row"><div class="field"><label>Pattern noticed:</label><span class="line line-xl"></span></div></div>
-    <div class="row"><div class="field"><label>What fooled me:</label><span class="line line-xl"></span></div></div>
-  </div></div>
+
+  <div class="tally">
+    <span>Pause calls: ___ / ___ correct</span>
+    <span>Reversal calls: ___ / ___ correct</span>
+  </div>
+
+  <div class="section sec-pink" style="margin-top:2.5mm;">
+    <div class="section-head">After Drill &mdash; What Did I Learn?</div>
+    <div class="section-body">
+      <div class="row"><div class="field"><label>Pattern I noticed (what did pauses have in common?):</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>What fooled me (why did I get the wrong ones wrong?):</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>One clue I&rsquo;ll watch for next time:</label></div></div>
+      <div class="row"><div class="field"><span class="line line-xl"></span></div></div>
+    </div>
+  </div>
+
+  <div class="warning-strip" style="margin-top:2mm;">&#9888; Honesty check: Did I write my call BEFORE revealing? Suspiciously perfect scores = cheating yourself.</div>
+
   <div class="page-foot">Drill A &mdash; Page 10 of 10 &bull; Page 62</div>
 </div>
 
@@ -6341,59 +6699,93 @@ table tr:nth-child(even) td { background: #f8f9ff; }
 <div class="page">
   <div class="page-title">
     <h1>Drill B &mdash; Call Before I Knew</h1>
-    <div class="sub">Narrative drill &bull; 20-30 min &bull; Deep practice</div>
+    <div class="sub">20-30 min &bull; Write the day as a story &bull; Predict at EVERY turning point</div>
   </div>
-  <div class="section"><div class="section-body">
-    <div class="row">
-      <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Chart day:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Index:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>TF:</label><span class="line line-sm"></span></div>
+
+  <div class="section sec-indigo">
+    <div class="section-head">Setup</div>
+    <div class="section-body">
+      <div class="row">
+        <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Chart day used:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Index:</label><span class="pills"><span class="pill">Nifty</span><span class="pill">BNifty</span></span></div>
+        <div class="field"><label>TF:</label><span class="pills"><span class="pill">5m</span><span class="pill">15m</span></span></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Opening context (gap? near level? overnight news?):</label><span class="line line-xl"></span></div>
+      </div>
     </div>
-  </div></div>
+  </div>
 
-  <div class="narr-block">
-    <div class="narr-label">Turn 1 &mdash; Move:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">My Call (BEFORE revealing):</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
-    <div class="narr-line"></div>
+  <div class="section sec-navy">
+    <div class="section-body" style="font-size:8px;line-height:1.5;background:#e8eaf6;">
+      <strong>METHOD:</strong> Uncover the chart one move at a time. At each turning point, STOP. Write what you expect next + WHY before revealing. This trains real-time judgment &mdash; not hindsight wisdom. <em>Never reconstruct a call after seeing the outcome.</em>
+    </div>
   </div>
-  <div class="narr-block">
-    <div class="narr-label">Turn 2 &mdash; Move:</div>
+
+  <div class="narr-block" style="border-left-color:#1976d2;">
+    <div class="narr-label" style="color:#1976d2;">Turn 1 &mdash; Describe the move you see:</div>
     <div class="narr-line"></div>
-    <div class="narr-label">My Call:</div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call (what I expect next + WHY):</div>
     <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
     <div class="narr-line"></div>
-  </div>
-  <div class="narr-block">
-    <div class="narr-label">Turn 3 &mdash; Move:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">My Call:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
-    <div class="narr-line"></div>
-  </div>
-  <div class="narr-block">
-    <div class="narr-label">Turn 4 &mdash; Move:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">My Call:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
-    <div class="narr-line"></div>
-  </div>
-  <div class="narr-block">
-    <div class="narr-label">Turn 5 &mdash; Move:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">My Call:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal (what actually happened):</div>
     <div class="narr-line"></div>
   </div>
 
-  <div class="tally"><span>SCORE: ___ / ___ correct</span><span>BIGGEST LESSON: ____________________________</span></div>
+  <div class="narr-block" style="border-left-color:#7b1fa2;">
+    <div class="narr-label" style="color:#7b1fa2;">Turn 2 &mdash; Next move:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call + WHY:</div>
+    <div class="narr-line"></div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal:</div>
+    <div class="narr-line"></div>
+  </div>
+
+  <div class="narr-block" style="border-left-color:#e65100;">
+    <div class="narr-label" style="color:#e65100;">Turn 3 &mdash; Next move:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call + WHY:</div>
+    <div class="narr-line"></div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal:</div>
+    <div class="narr-line"></div>
+  </div>
+
+  <div class="narr-block" style="border-left-color:#00897b;">
+    <div class="narr-label" style="color:#00897b;">Turn 4 &mdash; Next move:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call + WHY:</div>
+    <div class="narr-line"></div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal:</div>
+    <div class="narr-line"></div>
+  </div>
+
+  <div class="narr-block" style="border-left-color:#ad1457;">
+    <div class="narr-label" style="color:#ad1457;">Turn 5 &mdash; Next move (if applicable):</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call + WHY:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal:</div>
+    <div class="narr-line"></div>
+  </div>
+
+  <div class="tally">
+    <span>SCORE: ___ / ___ turns called correctly</span>
+  </div>
+
+  <div class="section sec-pink" style="margin-top:2.5mm;">
+    <div class="section-head">Biggest Lesson From This Day</div>
+    <div class="section-body">
+      <div class="narr-line"></div>
+      <div class="narr-line"></div>
+      <div class="row"><div class="field"><label>What surprised me most:</label><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>Clue I missed that I&rsquo;ll watch for next time:</label><span class="line line-xl"></span></div></div>
+    </div>
+  </div>
+
   <div class="page-foot">Drill B &mdash; Page 1 of 6 &bull; Page 63</div>
 </div>
 
@@ -6401,59 +6793,93 @@ table tr:nth-child(even) td { background: #f8f9ff; }
 <div class="page">
   <div class="page-title">
     <h1>Drill B &mdash; Call Before I Knew</h1>
-    <div class="sub">Narrative drill &bull; 20-30 min &bull; Deep practice</div>
+    <div class="sub">20-30 min &bull; Write the day as a story &bull; Predict at EVERY turning point</div>
   </div>
-  <div class="section"><div class="section-body">
-    <div class="row">
-      <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Chart day:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Index:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>TF:</label><span class="line line-sm"></span></div>
+
+  <div class="section sec-indigo">
+    <div class="section-head">Setup</div>
+    <div class="section-body">
+      <div class="row">
+        <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Chart day used:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Index:</label><span class="pills"><span class="pill">Nifty</span><span class="pill">BNifty</span></span></div>
+        <div class="field"><label>TF:</label><span class="pills"><span class="pill">5m</span><span class="pill">15m</span></span></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Opening context (gap? near level? overnight news?):</label><span class="line line-xl"></span></div>
+      </div>
     </div>
-  </div></div>
+  </div>
 
-  <div class="narr-block">
-    <div class="narr-label">Turn 1 &mdash; Move:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">My Call (BEFORE revealing):</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
-    <div class="narr-line"></div>
+  <div class="section sec-navy">
+    <div class="section-body" style="font-size:8px;line-height:1.5;background:#e8eaf6;">
+      <strong>METHOD:</strong> Uncover the chart one move at a time. At each turning point, STOP. Write what you expect next + WHY before revealing. This trains real-time judgment &mdash; not hindsight wisdom. <em>Never reconstruct a call after seeing the outcome.</em>
+    </div>
   </div>
-  <div class="narr-block">
-    <div class="narr-label">Turn 2 &mdash; Move:</div>
+
+  <div class="narr-block" style="border-left-color:#1976d2;">
+    <div class="narr-label" style="color:#1976d2;">Turn 1 &mdash; Describe the move you see:</div>
     <div class="narr-line"></div>
-    <div class="narr-label">My Call:</div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call (what I expect next + WHY):</div>
     <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
     <div class="narr-line"></div>
-  </div>
-  <div class="narr-block">
-    <div class="narr-label">Turn 3 &mdash; Move:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">My Call:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
-    <div class="narr-line"></div>
-  </div>
-  <div class="narr-block">
-    <div class="narr-label">Turn 4 &mdash; Move:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">My Call:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
-    <div class="narr-line"></div>
-  </div>
-  <div class="narr-block">
-    <div class="narr-label">Turn 5 &mdash; Move:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">My Call:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal (what actually happened):</div>
     <div class="narr-line"></div>
   </div>
 
-  <div class="tally"><span>SCORE: ___ / ___ correct</span><span>BIGGEST LESSON: ____________________________</span></div>
+  <div class="narr-block" style="border-left-color:#7b1fa2;">
+    <div class="narr-label" style="color:#7b1fa2;">Turn 2 &mdash; Next move:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call + WHY:</div>
+    <div class="narr-line"></div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal:</div>
+    <div class="narr-line"></div>
+  </div>
+
+  <div class="narr-block" style="border-left-color:#e65100;">
+    <div class="narr-label" style="color:#e65100;">Turn 3 &mdash; Next move:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call + WHY:</div>
+    <div class="narr-line"></div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal:</div>
+    <div class="narr-line"></div>
+  </div>
+
+  <div class="narr-block" style="border-left-color:#00897b;">
+    <div class="narr-label" style="color:#00897b;">Turn 4 &mdash; Next move:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call + WHY:</div>
+    <div class="narr-line"></div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal:</div>
+    <div class="narr-line"></div>
+  </div>
+
+  <div class="narr-block" style="border-left-color:#ad1457;">
+    <div class="narr-label" style="color:#ad1457;">Turn 5 &mdash; Next move (if applicable):</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call + WHY:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal:</div>
+    <div class="narr-line"></div>
+  </div>
+
+  <div class="tally">
+    <span>SCORE: ___ / ___ turns called correctly</span>
+  </div>
+
+  <div class="section sec-pink" style="margin-top:2.5mm;">
+    <div class="section-head">Biggest Lesson From This Day</div>
+    <div class="section-body">
+      <div class="narr-line"></div>
+      <div class="narr-line"></div>
+      <div class="row"><div class="field"><label>What surprised me most:</label><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>Clue I missed that I&rsquo;ll watch for next time:</label><span class="line line-xl"></span></div></div>
+    </div>
+  </div>
+
   <div class="page-foot">Drill B &mdash; Page 2 of 6 &bull; Page 64</div>
 </div>
 
@@ -6461,59 +6887,93 @@ table tr:nth-child(even) td { background: #f8f9ff; }
 <div class="page">
   <div class="page-title">
     <h1>Drill B &mdash; Call Before I Knew</h1>
-    <div class="sub">Narrative drill &bull; 20-30 min &bull; Deep practice</div>
+    <div class="sub">20-30 min &bull; Write the day as a story &bull; Predict at EVERY turning point</div>
   </div>
-  <div class="section"><div class="section-body">
-    <div class="row">
-      <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Chart day:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Index:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>TF:</label><span class="line line-sm"></span></div>
+
+  <div class="section sec-indigo">
+    <div class="section-head">Setup</div>
+    <div class="section-body">
+      <div class="row">
+        <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Chart day used:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Index:</label><span class="pills"><span class="pill">Nifty</span><span class="pill">BNifty</span></span></div>
+        <div class="field"><label>TF:</label><span class="pills"><span class="pill">5m</span><span class="pill">15m</span></span></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Opening context (gap? near level? overnight news?):</label><span class="line line-xl"></span></div>
+      </div>
     </div>
-  </div></div>
+  </div>
 
-  <div class="narr-block">
-    <div class="narr-label">Turn 1 &mdash; Move:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">My Call (BEFORE revealing):</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
-    <div class="narr-line"></div>
+  <div class="section sec-navy">
+    <div class="section-body" style="font-size:8px;line-height:1.5;background:#e8eaf6;">
+      <strong>METHOD:</strong> Uncover the chart one move at a time. At each turning point, STOP. Write what you expect next + WHY before revealing. This trains real-time judgment &mdash; not hindsight wisdom. <em>Never reconstruct a call after seeing the outcome.</em>
+    </div>
   </div>
-  <div class="narr-block">
-    <div class="narr-label">Turn 2 &mdash; Move:</div>
+
+  <div class="narr-block" style="border-left-color:#1976d2;">
+    <div class="narr-label" style="color:#1976d2;">Turn 1 &mdash; Describe the move you see:</div>
     <div class="narr-line"></div>
-    <div class="narr-label">My Call:</div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call (what I expect next + WHY):</div>
     <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
     <div class="narr-line"></div>
-  </div>
-  <div class="narr-block">
-    <div class="narr-label">Turn 3 &mdash; Move:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">My Call:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
-    <div class="narr-line"></div>
-  </div>
-  <div class="narr-block">
-    <div class="narr-label">Turn 4 &mdash; Move:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">My Call:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
-    <div class="narr-line"></div>
-  </div>
-  <div class="narr-block">
-    <div class="narr-label">Turn 5 &mdash; Move:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">My Call:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal (what actually happened):</div>
     <div class="narr-line"></div>
   </div>
 
-  <div class="tally"><span>SCORE: ___ / ___ correct</span><span>BIGGEST LESSON: ____________________________</span></div>
+  <div class="narr-block" style="border-left-color:#7b1fa2;">
+    <div class="narr-label" style="color:#7b1fa2;">Turn 2 &mdash; Next move:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call + WHY:</div>
+    <div class="narr-line"></div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal:</div>
+    <div class="narr-line"></div>
+  </div>
+
+  <div class="narr-block" style="border-left-color:#e65100;">
+    <div class="narr-label" style="color:#e65100;">Turn 3 &mdash; Next move:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call + WHY:</div>
+    <div class="narr-line"></div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal:</div>
+    <div class="narr-line"></div>
+  </div>
+
+  <div class="narr-block" style="border-left-color:#00897b;">
+    <div class="narr-label" style="color:#00897b;">Turn 4 &mdash; Next move:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call + WHY:</div>
+    <div class="narr-line"></div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal:</div>
+    <div class="narr-line"></div>
+  </div>
+
+  <div class="narr-block" style="border-left-color:#ad1457;">
+    <div class="narr-label" style="color:#ad1457;">Turn 5 &mdash; Next move (if applicable):</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call + WHY:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal:</div>
+    <div class="narr-line"></div>
+  </div>
+
+  <div class="tally">
+    <span>SCORE: ___ / ___ turns called correctly</span>
+  </div>
+
+  <div class="section sec-pink" style="margin-top:2.5mm;">
+    <div class="section-head">Biggest Lesson From This Day</div>
+    <div class="section-body">
+      <div class="narr-line"></div>
+      <div class="narr-line"></div>
+      <div class="row"><div class="field"><label>What surprised me most:</label><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>Clue I missed that I&rsquo;ll watch for next time:</label><span class="line line-xl"></span></div></div>
+    </div>
+  </div>
+
   <div class="page-foot">Drill B &mdash; Page 3 of 6 &bull; Page 65</div>
 </div>
 
@@ -6521,59 +6981,93 @@ table tr:nth-child(even) td { background: #f8f9ff; }
 <div class="page">
   <div class="page-title">
     <h1>Drill B &mdash; Call Before I Knew</h1>
-    <div class="sub">Narrative drill &bull; 20-30 min &bull; Deep practice</div>
+    <div class="sub">20-30 min &bull; Write the day as a story &bull; Predict at EVERY turning point</div>
   </div>
-  <div class="section"><div class="section-body">
-    <div class="row">
-      <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Chart day:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Index:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>TF:</label><span class="line line-sm"></span></div>
+
+  <div class="section sec-indigo">
+    <div class="section-head">Setup</div>
+    <div class="section-body">
+      <div class="row">
+        <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Chart day used:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Index:</label><span class="pills"><span class="pill">Nifty</span><span class="pill">BNifty</span></span></div>
+        <div class="field"><label>TF:</label><span class="pills"><span class="pill">5m</span><span class="pill">15m</span></span></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Opening context (gap? near level? overnight news?):</label><span class="line line-xl"></span></div>
+      </div>
     </div>
-  </div></div>
+  </div>
 
-  <div class="narr-block">
-    <div class="narr-label">Turn 1 &mdash; Move:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">My Call (BEFORE revealing):</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
-    <div class="narr-line"></div>
+  <div class="section sec-navy">
+    <div class="section-body" style="font-size:8px;line-height:1.5;background:#e8eaf6;">
+      <strong>METHOD:</strong> Uncover the chart one move at a time. At each turning point, STOP. Write what you expect next + WHY before revealing. This trains real-time judgment &mdash; not hindsight wisdom. <em>Never reconstruct a call after seeing the outcome.</em>
+    </div>
   </div>
-  <div class="narr-block">
-    <div class="narr-label">Turn 2 &mdash; Move:</div>
+
+  <div class="narr-block" style="border-left-color:#1976d2;">
+    <div class="narr-label" style="color:#1976d2;">Turn 1 &mdash; Describe the move you see:</div>
     <div class="narr-line"></div>
-    <div class="narr-label">My Call:</div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call (what I expect next + WHY):</div>
     <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
     <div class="narr-line"></div>
-  </div>
-  <div class="narr-block">
-    <div class="narr-label">Turn 3 &mdash; Move:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">My Call:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
-    <div class="narr-line"></div>
-  </div>
-  <div class="narr-block">
-    <div class="narr-label">Turn 4 &mdash; Move:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">My Call:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
-    <div class="narr-line"></div>
-  </div>
-  <div class="narr-block">
-    <div class="narr-label">Turn 5 &mdash; Move:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">My Call:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal (what actually happened):</div>
     <div class="narr-line"></div>
   </div>
 
-  <div class="tally"><span>SCORE: ___ / ___ correct</span><span>BIGGEST LESSON: ____________________________</span></div>
+  <div class="narr-block" style="border-left-color:#7b1fa2;">
+    <div class="narr-label" style="color:#7b1fa2;">Turn 2 &mdash; Next move:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call + WHY:</div>
+    <div class="narr-line"></div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal:</div>
+    <div class="narr-line"></div>
+  </div>
+
+  <div class="narr-block" style="border-left-color:#e65100;">
+    <div class="narr-label" style="color:#e65100;">Turn 3 &mdash; Next move:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call + WHY:</div>
+    <div class="narr-line"></div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal:</div>
+    <div class="narr-line"></div>
+  </div>
+
+  <div class="narr-block" style="border-left-color:#00897b;">
+    <div class="narr-label" style="color:#00897b;">Turn 4 &mdash; Next move:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call + WHY:</div>
+    <div class="narr-line"></div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal:</div>
+    <div class="narr-line"></div>
+  </div>
+
+  <div class="narr-block" style="border-left-color:#ad1457;">
+    <div class="narr-label" style="color:#ad1457;">Turn 5 &mdash; Next move (if applicable):</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call + WHY:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal:</div>
+    <div class="narr-line"></div>
+  </div>
+
+  <div class="tally">
+    <span>SCORE: ___ / ___ turns called correctly</span>
+  </div>
+
+  <div class="section sec-pink" style="margin-top:2.5mm;">
+    <div class="section-head">Biggest Lesson From This Day</div>
+    <div class="section-body">
+      <div class="narr-line"></div>
+      <div class="narr-line"></div>
+      <div class="row"><div class="field"><label>What surprised me most:</label><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>Clue I missed that I&rsquo;ll watch for next time:</label><span class="line line-xl"></span></div></div>
+    </div>
+  </div>
+
   <div class="page-foot">Drill B &mdash; Page 4 of 6 &bull; Page 66</div>
 </div>
 
@@ -6581,59 +7075,93 @@ table tr:nth-child(even) td { background: #f8f9ff; }
 <div class="page">
   <div class="page-title">
     <h1>Drill B &mdash; Call Before I Knew</h1>
-    <div class="sub">Narrative drill &bull; 20-30 min &bull; Deep practice</div>
+    <div class="sub">20-30 min &bull; Write the day as a story &bull; Predict at EVERY turning point</div>
   </div>
-  <div class="section"><div class="section-body">
-    <div class="row">
-      <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Chart day:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Index:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>TF:</label><span class="line line-sm"></span></div>
+
+  <div class="section sec-indigo">
+    <div class="section-head">Setup</div>
+    <div class="section-body">
+      <div class="row">
+        <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Chart day used:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Index:</label><span class="pills"><span class="pill">Nifty</span><span class="pill">BNifty</span></span></div>
+        <div class="field"><label>TF:</label><span class="pills"><span class="pill">5m</span><span class="pill">15m</span></span></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Opening context (gap? near level? overnight news?):</label><span class="line line-xl"></span></div>
+      </div>
     </div>
-  </div></div>
+  </div>
 
-  <div class="narr-block">
-    <div class="narr-label">Turn 1 &mdash; Move:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">My Call (BEFORE revealing):</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
-    <div class="narr-line"></div>
+  <div class="section sec-navy">
+    <div class="section-body" style="font-size:8px;line-height:1.5;background:#e8eaf6;">
+      <strong>METHOD:</strong> Uncover the chart one move at a time. At each turning point, STOP. Write what you expect next + WHY before revealing. This trains real-time judgment &mdash; not hindsight wisdom. <em>Never reconstruct a call after seeing the outcome.</em>
+    </div>
   </div>
-  <div class="narr-block">
-    <div class="narr-label">Turn 2 &mdash; Move:</div>
+
+  <div class="narr-block" style="border-left-color:#1976d2;">
+    <div class="narr-label" style="color:#1976d2;">Turn 1 &mdash; Describe the move you see:</div>
     <div class="narr-line"></div>
-    <div class="narr-label">My Call:</div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call (what I expect next + WHY):</div>
     <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
     <div class="narr-line"></div>
-  </div>
-  <div class="narr-block">
-    <div class="narr-label">Turn 3 &mdash; Move:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">My Call:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
-    <div class="narr-line"></div>
-  </div>
-  <div class="narr-block">
-    <div class="narr-label">Turn 4 &mdash; Move:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">My Call:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
-    <div class="narr-line"></div>
-  </div>
-  <div class="narr-block">
-    <div class="narr-label">Turn 5 &mdash; Move:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">My Call:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal (what actually happened):</div>
     <div class="narr-line"></div>
   </div>
 
-  <div class="tally"><span>SCORE: ___ / ___ correct</span><span>BIGGEST LESSON: ____________________________</span></div>
+  <div class="narr-block" style="border-left-color:#7b1fa2;">
+    <div class="narr-label" style="color:#7b1fa2;">Turn 2 &mdash; Next move:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call + WHY:</div>
+    <div class="narr-line"></div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal:</div>
+    <div class="narr-line"></div>
+  </div>
+
+  <div class="narr-block" style="border-left-color:#e65100;">
+    <div class="narr-label" style="color:#e65100;">Turn 3 &mdash; Next move:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call + WHY:</div>
+    <div class="narr-line"></div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal:</div>
+    <div class="narr-line"></div>
+  </div>
+
+  <div class="narr-block" style="border-left-color:#00897b;">
+    <div class="narr-label" style="color:#00897b;">Turn 4 &mdash; Next move:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call + WHY:</div>
+    <div class="narr-line"></div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal:</div>
+    <div class="narr-line"></div>
+  </div>
+
+  <div class="narr-block" style="border-left-color:#ad1457;">
+    <div class="narr-label" style="color:#ad1457;">Turn 5 &mdash; Next move (if applicable):</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call + WHY:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal:</div>
+    <div class="narr-line"></div>
+  </div>
+
+  <div class="tally">
+    <span>SCORE: ___ / ___ turns called correctly</span>
+  </div>
+
+  <div class="section sec-pink" style="margin-top:2.5mm;">
+    <div class="section-head">Biggest Lesson From This Day</div>
+    <div class="section-body">
+      <div class="narr-line"></div>
+      <div class="narr-line"></div>
+      <div class="row"><div class="field"><label>What surprised me most:</label><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>Clue I missed that I&rsquo;ll watch for next time:</label><span class="line line-xl"></span></div></div>
+    </div>
+  </div>
+
   <div class="page-foot">Drill B &mdash; Page 5 of 6 &bull; Page 67</div>
 </div>
 
@@ -6641,59 +7169,93 @@ table tr:nth-child(even) td { background: #f8f9ff; }
 <div class="page">
   <div class="page-title">
     <h1>Drill B &mdash; Call Before I Knew</h1>
-    <div class="sub">Narrative drill &bull; 20-30 min &bull; Deep practice</div>
+    <div class="sub">20-30 min &bull; Write the day as a story &bull; Predict at EVERY turning point</div>
   </div>
-  <div class="section"><div class="section-body">
-    <div class="row">
-      <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Chart day:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>Index:</label><span class="line line-sm"></span></div>
-      <div class="field"><label>TF:</label><span class="line line-sm"></span></div>
+
+  <div class="section sec-indigo">
+    <div class="section-head">Setup</div>
+    <div class="section-body">
+      <div class="row">
+        <div class="field"><label>Date:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Chart day used:</label><span class="line line-sm"></span></div>
+        <div class="field"><label>Index:</label><span class="pills"><span class="pill">Nifty</span><span class="pill">BNifty</span></span></div>
+        <div class="field"><label>TF:</label><span class="pills"><span class="pill">5m</span><span class="pill">15m</span></span></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Opening context (gap? near level? overnight news?):</label><span class="line line-xl"></span></div>
+      </div>
     </div>
-  </div></div>
+  </div>
 
-  <div class="narr-block">
-    <div class="narr-label">Turn 1 &mdash; Move:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">My Call (BEFORE revealing):</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
-    <div class="narr-line"></div>
+  <div class="section sec-navy">
+    <div class="section-body" style="font-size:8px;line-height:1.5;background:#e8eaf6;">
+      <strong>METHOD:</strong> Uncover the chart one move at a time. At each turning point, STOP. Write what you expect next + WHY before revealing. This trains real-time judgment &mdash; not hindsight wisdom. <em>Never reconstruct a call after seeing the outcome.</em>
+    </div>
   </div>
-  <div class="narr-block">
-    <div class="narr-label">Turn 2 &mdash; Move:</div>
+
+  <div class="narr-block" style="border-left-color:#1976d2;">
+    <div class="narr-label" style="color:#1976d2;">Turn 1 &mdash; Describe the move you see:</div>
     <div class="narr-line"></div>
-    <div class="narr-label">My Call:</div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call (what I expect next + WHY):</div>
     <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
     <div class="narr-line"></div>
-  </div>
-  <div class="narr-block">
-    <div class="narr-label">Turn 3 &mdash; Move:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">My Call:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
-    <div class="narr-line"></div>
-  </div>
-  <div class="narr-block">
-    <div class="narr-label">Turn 4 &mdash; Move:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">My Call:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
-    <div class="narr-line"></div>
-  </div>
-  <div class="narr-block">
-    <div class="narr-label">Turn 5 &mdash; Move:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">My Call:</div>
-    <div class="narr-line"></div>
-    <div class="narr-label">Reveal:</div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal (what actually happened):</div>
     <div class="narr-line"></div>
   </div>
 
-  <div class="tally"><span>SCORE: ___ / ___ correct</span><span>BIGGEST LESSON: ____________________________</span></div>
+  <div class="narr-block" style="border-left-color:#7b1fa2;">
+    <div class="narr-label" style="color:#7b1fa2;">Turn 2 &mdash; Next move:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call + WHY:</div>
+    <div class="narr-line"></div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal:</div>
+    <div class="narr-line"></div>
+  </div>
+
+  <div class="narr-block" style="border-left-color:#e65100;">
+    <div class="narr-label" style="color:#e65100;">Turn 3 &mdash; Next move:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call + WHY:</div>
+    <div class="narr-line"></div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal:</div>
+    <div class="narr-line"></div>
+  </div>
+
+  <div class="narr-block" style="border-left-color:#00897b;">
+    <div class="narr-label" style="color:#00897b;">Turn 4 &mdash; Next move:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call + WHY:</div>
+    <div class="narr-line"></div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal:</div>
+    <div class="narr-line"></div>
+  </div>
+
+  <div class="narr-block" style="border-left-color:#ad1457;">
+    <div class="narr-label" style="color:#ad1457;">Turn 5 &mdash; Next move (if applicable):</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#c62828;">&#9998; My Call + WHY:</div>
+    <div class="narr-line"></div>
+    <div class="narr-label" style="color:#2e7d32;">&#10003; Reveal:</div>
+    <div class="narr-line"></div>
+  </div>
+
+  <div class="tally">
+    <span>SCORE: ___ / ___ turns called correctly</span>
+  </div>
+
+  <div class="section sec-pink" style="margin-top:2.5mm;">
+    <div class="section-head">Biggest Lesson From This Day</div>
+    <div class="section-body">
+      <div class="narr-line"></div>
+      <div class="narr-line"></div>
+      <div class="row"><div class="field"><label>What surprised me most:</label><span class="line line-xl"></span></div></div>
+      <div class="row"><div class="field"><label>Clue I missed that I&rsquo;ll watch for next time:</label><span class="line line-xl"></span></div></div>
+    </div>
+  </div>
+
   <div class="page-foot">Drill B &mdash; Page 6 of 6 &bull; Page 68</div>
 </div>
 

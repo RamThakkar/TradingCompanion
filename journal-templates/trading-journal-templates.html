@@ -697,48 +697,66 @@ table tr:nth-child(even) td { background: #f8f9ff; }
   </div>
 
   <div class="rules-card">
-    <h3>Golden Rules</h3>
+    <h3>Golden Rules &mdash; Never Break These</h3>
     <div class="rule-item">
       <div class="rule-num">1</div>
-      <div class="rule-text"><strong>SL is decided BEFORE entry.</strong> Structure-based, not arbitrary. "SL hit" means "I paid a small known cost to find out if this was real."</div>
+      <div class="rule-text"><strong>Never trade inside a range.</strong> Wait for a 15-min candle to CLOSE outside with body &gt;65%. CLOSES &mdash; not touches, not wick pokes. Chop is where I lose money. If stuck in 50pt range for 1hr+ = NO ENTRY.</div>
     </div>
     <div class="rule-item">
       <div class="rule-num">2</div>
-      <div class="rule-text"><strong>Flat 20 EMA = No trade.</strong> If EMA is flat, market is chopping. My biggest losses come from trading chop out of impatience. I will sit out.</div>
+      <div class="rule-text"><strong>Max 4 trades/day. Stop after 2 consecutive losses.</strong> After 2 losses = 30 min break. After 4 trades = done. Trade 5 and 6 are always revenge. The market will be here tomorrow.</div>
     </div>
     <div class="rule-item">
       <div class="rule-num">3</div>
-      <div class="rule-text"><strong>Wait for price to come to ME.</strong> I don't chase. I identify zones (pivot/support/resistance), wait for price to arrive, and confirm before entering.</div>
+      <div class="rule-text"><strong>Risk 1% per trade. Daily loss limit = -5K or -200 pts = STOP.</strong> Lots = Risk / SL distance. After 2 losses = reduce to 0.5%. One bad day must NOT wipe a good week.</div>
     </div>
     <div class="rule-item">
       <div class="rule-num">4</div>
-      <div class="rule-text"><strong>No trade after 2:30 PM.</strong> Late-day moves have less conviction and more noise. I protect my day's gains by stopping early.</div>
+      <div class="rule-text"><strong>Only enter on 15-min candle CLOSE.</strong> A candle still forming can do anything. 15-min = decision TF. 5-min = fine-tuning only. If 15-min is boring = market is boring. Period.</div>
     </div>
     <div class="rule-item">
       <div class="rule-num">5</div>
-      <div class="rule-text"><strong>Max 3 trades per day.</strong> If all 3 hit SL, I'm done. No revenge trading. The market will be here tomorrow.</div>
+      <div class="rule-text"><strong>No trading 11:00 AM - 1:00 PM (lunch zone).</strong> Volume drops 40%. Moves are fake. Wicks are long. Exception: A/A+ signal with R:R &gt;2:1 and ADX &gt;25.</div>
+    </div>
+    <div class="rule-item">
+      <div class="rule-num">6</div>
+      <div class="rule-text"><strong>Minimum R:R = 1:1.5. No trade below this.</strong> SL 30pts = target must be 45pts+. If price already moved &gt;50% toward target = too late, wait for pullback or skip entirely.</div>
+    </div>
+    <div class="rule-item">
+      <div class="rule-num">7</div>
+      <div class="rule-text"><strong>Never average a loser. Never move SL backward.</strong> Adding to losing = turns -2K into -10K. SL only moves IN your favor (breakeven/trail). Wrong = accept small loss, move on.</div>
     </div>
   </div>
 
   <div class="rules-card">
-    <h3>Agreement Table (for quick reference)</h3>
+    <h3>Flow Move vs Fake Move &mdash; Quick Test</h3>
     <table class="guide-table">
-      <tr><th>Agreement</th><th>Confidence</th><th>Action</th></tr>
-      <tr><td>4/4 align</td><td><strong>HIGH</strong></td><td>Trade normal size</td></tr>
-      <tr><td>3/4 align</td><td>Moderate</td><td>Reduced size, tighter invalidation</td></tr>
-      <tr><td>2/4 or split</td><td>Low</td><td>No bias — reduce size or sit out</td></tr>
+      <tr><th>Check</th><th>FAKE (don't trade)</th><th>FLOW (enter + ride)</th></tr>
+      <tr><td><strong>Speed</strong></td><td>1-3 min sudden spike</td><td>Builds over 10-30 min steady</td></tr>
+      <tr><td><strong>15-min candle</strong></td><td>Just a WICK (shadow, tiny body)</td><td>Full BODY close outside level</td></tr>
+      <tr><td><strong>Location</strong></td><td>At PDH/PDL/round# (SL cluster)</td><td>Mid-range breakout</td></tr>
+      <tr><td><strong>After 5 min</strong></td><td>Price COMES BACK to start</td><td>Price STAYS at new level</td></tr>
+      <tr><td><strong>Volume</strong></td><td>One burst then dies</td><td>Sustained or increasing</td></tr>
     </table>
+    <p style="font-size:8px;margin-top:1.5mm;color:#c62828;font-weight:700;">Sudden + Wick + Reverses = FAKE | Gradual + Bodies + Stays = FLOW (enter on pullback)</p>
   </div>
 
   <div class="rules-card">
-    <h3>Exit Codes (for trade table)</h3>
+    <h3>Reference</h3>
     <table class="guide-table">
-      <tr><th>Code</th><th>Meaning</th></tr>
-      <tr><td><strong>R</strong></td><td>Rule triggered (SL hit, target hit, trailing hit)</td></tr>
-      <tr><td><strong>F</strong></td><td>Fear (exited early because scared)</td></tr>
-      <tr><td><strong>FOMO</strong></td><td>Entered too early / chased / impatience</td></tr>
-      <tr><td><strong>O</strong></td><td>Other (news event, technical issue, etc.)</td></tr>
+      <tr><th>Agreement</th><th>Confidence</th><th>Action</th></tr>
+      <tr><td>4/4 align</td><td><strong>HIGH</strong></td><td>Trade normal size</td></tr>
+      <tr><td>3/4 align</td><td>Moderate</td><td>Reduced size, tighter SL</td></tr>
+      <tr><td>2/4 or split</td><td>Low</td><td>No bias = sit out</td></tr>
     </table>
+    <table class="guide-table" style="margin-top:2mm;">
+      <tr><th>Exit Code</th><th>Meaning</th><th>Best Windows</th><th></th></tr>
+      <tr><td><strong>R</strong></td><td>Rule triggered</td><td>9:45-10:30</td><td>Trend reveals</td></tr>
+      <tr><td><strong>F</strong></td><td>Fear (early exit)</td><td>2:00-2:30</td><td>Range breaks</td></tr>
+      <tr><td><strong>FOMO</strong></td><td>Chased / jumped</td><td>11-1 PM</td><td>AVOID (trap)</td></tr>
+      <tr><td><strong>O</strong></td><td>Other</td><td>3:20+</td><td>TOO LATE</td></tr>
+    </table>
+    <p style="font-size:8px;margin-top:1.5mm;color:#4a4a6a;"><strong>Trail:</strong> SL to breakeven at +0.5xATR. Start trailing at +0.8xATR. Trail = 0.5xATR behind best price.</p>
   </div>
 
   <div class="page-foot">Inside Cover &mdash; Read every morning</div>

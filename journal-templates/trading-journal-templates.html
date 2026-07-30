@@ -458,7 +458,7 @@ table tr:nth-child(even) td { background: #f8f9ff; }
   page-break-after: always;
   position: relative;
   overflow: hidden;
-  background: linear-gradient(160deg, #0d1b2a, #1b2838, #1a237e);
+  background: #1a237e;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -469,20 +469,10 @@ table tr:nth-child(even) td { background: #f8f9ff; }
   color-adjust: exact;
 }
 .cover::before {
-  content: '';
-  position: absolute;
-  top: 0; left: 0; right: 0; bottom: 0;
-  background:
-    repeating-linear-gradient(45deg, transparent, transparent 35px, rgba(255,255,255,0.02) 35px, rgba(255,255,255,0.02) 70px),
-    repeating-linear-gradient(-45deg, transparent, transparent 35px, rgba(255,255,255,0.015) 35px, rgba(255,255,255,0.015) 70px);
+  content: none;
 }
 .cover::after {
-  content: '';
-  position: absolute;
-  bottom: -50mm; right: -50mm;
-  width: 200mm; height: 200mm;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(102,126,234,0.15), transparent 70%);
+  content: none;
 }
 .cover * { position: relative; z-index: 1; }
 .cover h1 {
@@ -662,7 +652,6 @@ table tr:nth-child(even) td { background: #f8f9ff; }
 
 <!-- ====== PAGE 1: FRONT COVER ====== -->
 <div class="cover">
-  <div class="cover-badge">V1</div>
   <h1>TRADING<br>JOURNAL</h1>
   <div class="cover-line"></div>
   <div class="cover-sub">DAILY READ &bull; TRADE LOG &bull; DRILLS &bull; REVIEW</div>
